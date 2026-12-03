@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>AROMAKER LONDON · 倫敦世界</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  quiet luxury, a London evening walk
+   IDEA   a playable brand world: the flagship district of AROMAKER LONDON
+   PICTURE the live 3D city fills the screen; UI is glass-and-ivory game HUD
+   COLOUR deep racing green #12302a glass panels, ivory text, brushed gold accent
+   TYPE   Cormorant Garamond for brand marks, Noto Sans TC for UI */
+:root{--gold:#d8bb82;--gold2:#f1dfb4;--green:#10302a;--green2:#1b4a40;--ivory:#f7f1e3;--glass:rgba(14,40,35,.82);--line:rgba(216,187,130,.42);--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--sal:env(safe-area-inset-left);--sar:env(safe-area-inset-right)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1512;color:var(--ivory);font:15px/1.5 "Noto Sans TC",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible{outline:2px solid var(--gold2);outline-offset:2px}
+.serif{font-family:"Cormorant Garamond",Georgia,serif}
+.glass{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.hide{display:none!important}
+/* brand */
+#brand{position:fixed;top:calc(18px + var(--sat));left:calc(22px + var(--sal));z-index:20;display:flex;align-items:center;gap:12px;pointer-events:none;filter:drop-shadow(0 2px 8px rgba(0,0,0,.35))}
+#brand svg{width:26px;height:34px}
+#brand .w{line-height:1;text-align:center}
+#brand b{display:block;font:600 25px/1 "Cormorant Garamond",serif;letter-spacing:.2em;color:#fff}
+#brand small{display:block;font:500 8.5px/1 "Cormorant Garamond",serif;letter-spacing:.62em;margin-top:6px;color:#fff;opacity:.9}
+/* top bar */
+#top{position:fixed;top:calc(16px + var(--sat));right:calc(16px + var(--sar));z-index:20;display:flex;gap:2px;border-radius:16px;padding:6px}
+#top button{display:flex;align-items:center;gap:8px;padding:10px 14px;border-radius:11px;font-size:13.5px;font-weight:500;white-space:nowrap;min-height:44px}
+#top button:hover{background:rgba(255,255,255,.07)}
+#top svg{width:17px;height:17px;flex:none}
+/* title card */
+#title{position:fixed;left:calc(24px + var(--sal));bottom:calc(24px + var(--sab));z-index:22;width:min(330px,calc(100vw - 48px));border-radius:20px;padding:20px 20px 16px}
+#title h1{margin:0;font:500 27px/1.1 "Noto Sans TC";letter-spacing:.06em}
+#title .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#trips{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:9px 13px;font-size:14px;font-weight:500;min-height:44px}
+#tripMenu{margin-top:10px;display:grid;gap:6px}
+#tripMenu button{text-align:left;border:1px solid rgba(216,187,130,.22);border-radius:11px;padding:10px 12px;font-size:13.5px}
+#tripMenu button small{display:block;color:#cdbf9f;font-size:12px}
+#title .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.cta{border-radius:13px;padding:13px 10px;font-weight:700;font-size:15px;min-height:50px;letter-spacing:.04em}
+.cta.gold{background:linear-gradient(160deg,#f4e3bd,#d6b678);color:#1c2b25;box-shadow:inset 0 1px 0 #fff8,0 6px 20px rgba(214,182,120,.25)}
+.cta.dark{background:var(--green2);border:1px solid var(--line)}
+#title p{margin:12px 0 0;font-size:12.5px;color:#d9d0bd;line-height:1.55}
+#prog{height:2px;background:rgba(255,255,255,.12);border-radius:2px;margin-top:10px;overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:var(--gold);transition:width .3s}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:15;pointer-events:none}
+#hud>*{pointer-events:auto}
+#quest{position:fixed;left:calc(18px + var(--sal));bottom:calc(18px + var(--sab));width:min(290px,calc(100vw - 200px));border-radius:16px;padding:14px 16px}
+#quest h3{margin:0 0 8px;font-size:12.5px;font-weight:500;color:var(--gold2);display:flex;justify-content:space-between;letter-spacing:.06em}
+#quest ul{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+#quest li{font-size:13.5px;display:flex;gap:9px;align-items:flex-start;line-height:1.4}
+#quest li i{flex:none;width:14px;height:14px;border:1.5px solid var(--gold);border-radius:4px;margin-top:3px;display:grid;place-items:center}
+#quest li.done{color:#9faea6;text-decoration:line-through}
+#quest li.done i{background:var(--gold)}
+#quest li.cur{color:#fff;font-weight:500}
+#qmin{font-size:12px;color:var(--gold)}
+#clock{position:fixed;top:calc(84px + var(--sat));right:calc(18px + var(--sar));font-size:12.5px;padding:6px 12px;border-radius:999px;display:flex;gap:8px;align-items:center}
+#mini{position:fixed;top:calc(124px + var(--sat));right:calc(18px + var(--sar));width:132px;height:132px;border-radius:50%;overflow:hidden;padding:0}
+#mini canvas{width:100%;height:100%;display:block}
+#orbs{position:fixed;top:calc(84px + var(--sat));left:calc(22px + var(--sal));padding:7px 13px;border-radius:999px;font-size:13px;display:flex;align-items:center;gap:8px}
+#orbs b{color:var(--gold2);font-size:15px}
+#orbs .o{width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff7dc,#e2bd6a 55%,#8c6a2a);box-shadow:0 0 10px #f0cf86}
+#prompt{position:fixed;left:50%;bottom:calc(120px + var(--sab));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:9px 16px 9px 9px;border-radius:999px;font-size:14px;font-weight:500;transition:opacity .2s;white-space:nowrap}
+#prompt kbd{display:grid;place-items:center;min-width:30px;height:30px;border-radius:8px;background:var(--gold);color:#1c2b25;font:700 13px "Noto Sans TC"}
+#toast{position:fixed;top:calc(80px + var(--sat));left:50%;transform:translate(-50%,-10px);opacity:0;transition:.35s;padding:10px 18px;border-radius:14px;font-size:14px;pointer-events:none;text-align:center;max-width:86vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#help{position:fixed;left:50%;bottom:calc(18px + var(--sab));transform:translateX(-50%);font-size:12px;color:#f3ead6;opacity:.85;padding:6px 14px;border-radius:999px;white-space:nowrap;pointer-events:none}
+/* touch controls */
+#joy{position:fixed;left:calc(30px + var(--sal));bottom:calc(40px + var(--sab));width:132px;height:132px;border-radius:50%;background:rgba(10,30,26,.35);border:1px solid rgba(241,223,180,.35);touch-action:none}
+#joy i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#f6e8c8,#caa86a);box-shadow:0 4px 16px rgba(0,0,0,.35)}
+#tbtn{position:fixed;right:calc(24px + var(--sar));bottom:calc(36px + var(--sab));display:grid;grid-template-columns:auto auto;gap:12px;align-items:end}
+#tbtn button{width:64px;height:64px;border-radius:50%;font-size:13px;font-weight:700;background:rgba(10,30,26,.55);border:1px solid rgba(241,223,180,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+#tbtn button.on{background:var(--gold);color:#1c2b25}
+#bAct{background:linear-gradient(160deg,#f4e3bd,#d6b678)!important;color:#1c2b25}
+body.talk #quest,body.talk #help,body.talk #joy,body.talk #prompt{opacity:0;pointer-events:none}
+body.touch #quest{bottom:auto;top:calc(168px + var(--sat));width:min(232px,58vw);padding:10px 12px;cursor:pointer}
+body.touch #quest li:not(.cur){display:none}body.touch #quest.open li{display:flex}body.touch #quest h3{margin-bottom:4px}body.touch #quest li{font-size:13px}
+body.touch #help{display:none}
+body.touch #prompt{bottom:calc(190px + var(--sab))}
+/* panels */
+.panel{position:fixed;z-index:40;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 28px));max-height:calc(100vh - 40px);overflow:auto;border-radius:22px;padding:22px}
+.panel h2{margin:0 0 4px;font:600 26px/1.15 "Cormorant Garamond",serif;letter-spacing:.06em;color:var(--gold2)}
+.panel .sub{font-size:13px;color:#cfc4ab;margin-bottom:14px}
+.x{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:12px;font-size:22px;line-height:44px;text-align:center}
+.x:hover{background:rgba(255,255,255,.08)}
+#scrim{position:fixed;inset:0;z-index:39;background:rgba(5,12,10,.45)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 16px}
+.seg button{border:1px solid rgba(216,187,130,.3);border-radius:11px;padding:9px 14px;font-size:14px;min-height:44px}
+.seg button.on{background:var(--gold);color:#1c2b25;border-color:var(--gold);font-weight:700}
+.lab{font-size:12.5px;color:var(--gold2);letter-spacing:.06em}
+.cartbar{position:sticky;bottom:-2px;margin-top:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(13,36,31,.95);border:1px solid rgba(216,187,130,.35);color:#f1dfb4;font-size:14px}.cartbar button{border:1px solid #d8bb82;background:#d8bb82;color:#10302a;font-weight:700;border-radius:10px;padding:8px 16px;min-height:40px}.card .pr{color:#e4c98f;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.card{border:1px solid rgba(216,187,130,.25);border-radius:16px;padding:12px;background:rgba(255,255,255,.03)}
+.card .bt{height:104px;border-radius:11px;display:grid;place-items:center;margin-bottom:10px}
+.card b{display:block;font-size:14.5px}.card small{display:block;color:#cdbf9f;font-size:12px;line-height:1.45}
+.card .p{color:var(--gold2);font-size:14px;margin-top:6px;display:flex;justify-content:space-between;align-items:center}
+.card .p button{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;min-height:36px}
+.note{font-size:12px;color:#a9a08c;margin-top:12px}
+#mapCv{width:100%;aspect-ratio:1.15;border-radius:14px;display:block;background:#1b2b26;touch-action:none}
+.poi{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.poi button{border:1px solid rgba(216,187,130,.3);border-radius:10px;padding:8px 12px;font-size:13px;min-height:40px}
+/* dialogue */
+#dlg{position:fixed;z-index:38;left:50%;bottom:calc(24px + var(--sab));transform:translateX(-50%);width:min(620px,calc(100vw - 24px));border-radius:20px;padding:16px 20px 14px}
+#dlg .who{font:600 19px "Cormorant Garamond",serif;letter-spacing:.08em;color:var(--gold2)}
+#dlg .who small{font:400 12px "Noto Sans TC";color:#cdbf9f;margin-left:8px;letter-spacing:0}
+#dlg p{margin:6px 0 10px;font-size:15.5px;line-height:1.65;min-height:3.2em}
+#dlg .ch{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+#dlg .ch button{border:1px solid var(--line);border-radius:11px;padding:9px 14px;font-size:14px;min-height:44px}
+#dlg .ch button.pri{background:var(--gold);color:#1c2b25;font-weight:700;border-color:var(--gold)}
+/* fade + badge */
+#xfade{position:fixed;inset:0;width:100%;height:100%;z-index:58;pointer-events:none;opacity:0}
+#welcome{position:fixed;inset:0;z-index:57;display:flex;align-items:flex-end;justify-content:center;padding:0 20px calc(46px + var(--sab));background:linear-gradient(180deg,rgba(7,17,14,.55) 0%,rgba(7,17,14,0) 22%,rgba(7,17,14,0) 55%,rgba(7,17,14,.72) 100%);cursor:pointer;transition:opacity .6s}
+#welcome.hide{opacity:0;pointer-events:none}
+#welcome .wl{max-width:620px;width:100%;text-align:center;color:#f6ead0;animation:wlin 1s cubic-bezier(.2,.8,.2,1)}
+@keyframes wlin{from{opacity:0;transform:translateY(18px)}}
+#welcome small{letter-spacing:.42em;font-size:12px;color:#d8bb82}
+#welcome h2{margin:6px 0 2px;font:500 clamp(30px,6vw,54px)/1.05 "Cormorant Garamond",Georgia,serif;letter-spacing:.06em;color:#f3dcab;text-shadow:0 2px 24px rgba(0,0,0,.45)}
+#welcome p{margin:0 0 14px;font-size:14px;letter-spacing:.12em;color:#e8d5ad}
+#welcome .wq{display:inline-block;text-align:left;max-width:560px;padding:12px 16px;border-radius:16px;background:rgba(13,36,31,.78);border:1px solid rgba(216,187,130,.4);backdrop-filter:blur(8px);font-size:15px;line-height:1.6}
+#welcome .wq b{display:block;font-size:12px;color:#d8bb82;letter-spacing:.08em;margin-bottom:2px}
+#welcome em{display:block;margin-top:10px;font-style:normal;font-size:11px;opacity:.6;letter-spacing:.2em}
+body.cine #hud .glass:not(#aiFeed),body.cine #joy,body.cine #tbtn,body.cine #prompt{opacity:0;pointer-events:none}
+#fade{position:fixed;inset:0;z-index:60;background:radial-gradient(ellipse at 50% 55%,rgba(16,32,28,.9) 0%,#07110e 75%);opacity:0;pointer-events:none;transition:opacity .42s cubic-bezier(.4,0,.2,1)}
+#aiFeed{position:fixed;right:calc(18px + var(--sar));top:calc(270px + var(--sat));width:300px;padding:12px 14px;border-radius:16px;z-index:20;font-size:12px;color:#efe3c6;pointer-events:none}
+#aiFeed h4{margin:0 0 6px;font-size:13px;color:#e4c98f;letter-spacing:.04em;display:flex;align-items:center;gap:8px}#aiFeed h4 i{width:8px;height:8px;border-radius:50%;background:#5be39a;box-shadow:0 0 8px #5be39a;animation:pl 1.4s infinite}@keyframes pl{50%{opacity:.35}}
+#aiFeed .st{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}#aiFeed .st div{background:rgba(255,255,255,.06);border-radius:10px;padding:6px;text-align:center}#aiFeed .st b{display:block;font-size:15px;color:#fff4dc}#aiFeed .st span{font-size:10px;opacity:.75}
+#aiFeed ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}#aiFeed li{line-height:1.35;opacity:.92;animation:fi .5s}#aiFeed li em{font-style:normal;color:#9fdcff;margin-right:4px}#aiFeed li.ap em{color:#ffb347}#aiFeed li.sg em{color:#5be39a}@keyframes fi{from{opacity:0;transform:translateY(-4px)}}
+@media (max-width:760px),(pointer:coarse){#aiFeed{top:auto;bottom:calc(150px + var(--sab));right:calc(10px + var(--sar));width:220px;font-size:10.5px;padding:9px 10px}#aiFeed li:nth-child(n+3){display:none}#aiFeed .st b{font-size:13px}}
+#fade.on{opacity:1}
+#badge{position:fixed;z-index:45;left:50%;top:44%;transform:translate(-50%,-50%);text-align:center;padding:30px 34px;border-radius:26px;width:min(400px,90vw)}
+#badge .medal{width:110px;height:110px;margin:0 auto 12px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff4d6,#d9b46a 50%,#7c5b22);display:grid;place-items:center;box-shadow:0 0 50px rgba(240,207,134,.55)}
+#badge h2{margin:0;font:600 30px "Cormorant Garamond",serif;color:var(--gold2);letter-spacing:.08em}
+#loadTxt{font-size:12px;color:#d9d0bd;margin-top:6px}
+@media (max-width:640px){
+  #brand b{font-size:19px}#brand svg{width:20px;height:27px}
+  #top{padding:4px;gap:0}#top button{padding:8px 9px;font-size:12px;gap:5px}#top button span{display:none}
+  #top button svg{width:20px;height:20px}
+  #mini{width:104px;height:104px;top:calc(76px + var(--sat))}
+  #clock{top:auto;bottom:auto;right:auto;left:calc(22px + var(--sal));top:calc(124px + var(--sat))}
+  #orbs{top:calc(80px + var(--sat))}
+  #title{left:12px;right:12px;width:auto;bottom:calc(12px + var(--sab))}
+}
+@media (prefers-reduced-motion:reduce){#toast,#fade,#prog i{transition:none}}
+
+#quest .qh{display:grid;grid-template-columns:1fr auto;align-items:end;gap:0 8px;margin-bottom:8px}
+#quest .qh .qc{grid-column:1/3;font-size:11px;letter-spacing:.14em;color:var(--gold)}
+#quest .qh b{font:600 21px/1.15 "Cormorant Garamond","Noto Serif TC",serif;color:var(--gold2);letter-spacing:.04em}
+#quest .qh em{font:italic 12px "Cormorant Garamond",serif;color:#bfb08c;justify-self:end}
+#quest .qbar{height:3px;border-radius:3px;background:rgba(216,187,130,.18);margin-bottom:10px;overflow:hidden}
+#quest .qbar i{display:block;height:100%;background:linear-gradient(90deg,#b8955a,#f1dfb4);box-shadow:0 0 10px #f1dfb4;transition:width .8s}
+#quest li span{flex:1}#quest li small{margin-left:auto;font-size:11px;color:var(--gold);white-space:nowrap;padding-left:6px}
+#quest li.cur i{border-color:#f1dfb4;box-shadow:0 0 8px #f1dfb4;animation:qp 1.6s infinite}
+@keyframes qp{50%{box-shadow:0 0 2px #f1dfb4}}
+#orbDots{display:flex;gap:2px;margin-left:4px}#orbDots i{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(216,187,130,.35)}
+#noteCard{position:fixed;z-index:44;top:calc(130px + var(--sat));left:50%;transform:translate(-50%,-14px) scale(.96);opacity:0;transition:.45s cubic-bezier(.2,.9,.3,1.2);display:flex;align-items:center;gap:14px;padding:12px 22px 12px 14px;border-radius:999px;pointer-events:none}
+#noteCard.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#noteCard i{width:34px;height:34px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.6)}
+#noteCard small{display:block;font-size:10.5px;letter-spacing:.16em;color:var(--gold)}#noteCard b{font:600 20px "Noto Serif TC",serif;color:#fff}#noteCard em{font:italic 14px "Cormorant Garamond",serif;color:#d8cba8;margin-left:8px}
+#chap{position:fixed;inset:0;z-index:46;display:grid;place-items:center;pointer-events:none;background:radial-gradient(ellipse at center,rgba(8,20,18,.72),rgba(8,20,18,0) 70%);opacity:0;transition:opacity .7s}
+#chap.on{opacity:1}#chap .w{transform:scale(1.04);transition:transform 4s ease-out}#chap.on .w{transform:scale(1)}
+#chap.hide{display:none}
+#chap .w{text-align:center;padding:0 24px}
+#chap .k{font-size:13px;letter-spacing:.5em;color:var(--gold);margin-bottom:10px}
+#chap .t{font:600 clamp(40px,9vw,72px)/1.05 "Noto Serif TC","Cormorant Garamond",serif;color:#fff6dc;letter-spacing:.12em;text-shadow:0 0 30px rgba(241,223,180,.6)}
+#chap .e{font:italic 22px "Cormorant Garamond",serif;color:var(--gold2);margin-top:6px}
+#chap .ln{width:180px;height:1px;margin:16px auto;background:linear-gradient(90deg,transparent,#f1dfb4,transparent)}
+#chap .d{font-size:14px;color:#e6dcc4}
+#chap.done .t{color:var(--gold2)}
+@keyframes chIn{0%{opacity:0;transform:scale(1.04)}14%{opacity:1;transform:scale(1)}82%{opacity:1}100%{opacity:0}}
+#pf{position:fixed;inset:0;z-index:47;display:grid;place-items:center;background:rgba(6,16,14,.55);backdrop-filter:blur(6px)}
+#pf.hide{display:none}
+#pf .card{width:min(560px,94vw);max-height:92vh;overflow:auto;border-radius:24px;padding:22px 22px 18px;position:relative}
+#pf h2{margin:0;font:600 26px "Cormorant Garamond","Noto Serif TC",serif;color:var(--gold2);letter-spacing:.06em;text-align:center}
+#pf .sub{text-align:center;font-size:12.5px;color:#cfc4a6;margin:2px 0 12px}
+#pf .stage{display:grid;grid-template-columns:150px 1fr;gap:16px;align-items:center}
+#pfBottle,#pfResB{display:grid;place-items:center;filter:drop-shadow(0 10px 24px rgba(241,223,180,.35))}
+#pf .pfr{display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:center;margin-bottom:9px}
+#pf .pfr label b{display:block;color:var(--gold2);font-size:14px}#pf .pfr label small{font-size:9.5px;letter-spacing:.14em;color:#a99a76}
+#pf .chips{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#pf .chip{display:flex;align-items:center;gap:7px;padding:7px 9px;border-radius:12px;border:1px solid rgba(216,187,130,.3);background:rgba(255,255,255,.04);color:#efe6d0;font:13px "Noto Sans TC",sans-serif;cursor:pointer;text-align:left}
+#pf .chip i{width:13px;height:13px;border-radius:50%;flex:none}
+#pf .chip.on{border-color:#f1dfb4;background:rgba(241,223,180,.16);box-shadow:0 0 14px rgba(241,223,180,.25)}
+#pf .chip.lock{opacity:.45;cursor:default}
+#pf .nm{text-align:center;margin:10px 0 2px;font:600 22px "Noto Serif TC",serif;color:#fff}
+#pf .en{text-align:center;font:italic 14px "Cormorant Garamond",serif;color:#cdbf98;margin-bottom:12px}
+#pf .x{position:absolute;right:12px;top:10px}
+#pfRes{text-align:center}#pfRes .k{font-size:12px;letter-spacing:.3em;color:var(--gold)}
+#pfResB svg .fill{animation:fillUp 1.6s ease-out}
+@keyframes fillUp{from{transform:scaleY(0);transform-origin:50% 100%}to{transform:scaleY(1);transform-origin:50% 100%}}
+#badge .eb{display:grid;place-items:center;filter:drop-shadow(0 0 30px rgba(241,223,180,.45))}
+#badge .ek{font-size:11px;letter-spacing:.24em;color:var(--gold);margin:6px 0}
+#badge .en{font:italic 16px "Cormorant Garamond",serif;color:#cdbf98;margin:2px 0 8px}
+#badge h2{font-size:clamp(24px,6.6vw,30px);white-space:nowrap}#pfResB svg .fill,#badge svg .fill{transform-box:fill-box}
+#badge .et{color:#e6dcc4;margin:0 0 16px;font-size:14px}
+@media (max-width:520px){#pf .stage{grid-template-columns:1fr}#pfBottle{display:none}#quest .qh b{font-size:18px}}
+
+#intro{position:fixed;inset:0;z-index:60;background:#05080a;display:grid;place-items:center;overflow:hidden}
+#intro.hide{display:none}
+#intro .bg{position:absolute;inset:-40px;background:url(sprites/world_first.webp) center/cover;filter:blur(30px) brightness(.45)}
+#intro video{position:relative;height:100%;max-width:100%;aspect-ratio:9/16;object-fit:contain;background:#000;box-shadow:0 0 80px rgba(0,0,0,.6)}
+#intro .ib{position:absolute;top:calc(16px + var(--sat));right:calc(16px + var(--sar));display:flex;gap:10px}
+#intro .ib button{font:600 14px "Noto Sans TC",sans-serif;color:#f6ead0;background:rgba(10,24,21,.62);border:1px solid rgba(216,187,130,.55);border-radius:999px;padding:9px 16px;backdrop-filter:blur(8px);cursor:pointer}
+#intro .ip{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.12)}#intro .ip i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8955a,#f1dfb4)}
+#intro .it{position:absolute;bottom:calc(60px + var(--sab));left:50%;transform:translateX(-50%);color:#f1dfb4;font-size:14px;letter-spacing:.2em;display:none}
+#intro.tap .it{display:block}
+#title .film{margin-top:12px;background:none;border:0;color:var(--gold2);font:500 14px "Noto Sans TC",sans-serif;letter-spacing:.08em;cursor:pointer;text-decoration:underline;text-underline-offset:4px}
+
+#rank{position:fixed;top:calc(124px + var(--sat));left:calc(22px + var(--sal));display:grid;grid-template-columns:auto auto;align-items:center;gap:0 8px;padding:6px 12px 7px;border-radius:14px;font-size:12px}
+#rank b{font:600 13px "Cormorant Garamond",serif;color:#1a1206;background:linear-gradient(135deg,#fff1cf,#d8bb82);border-radius:6px;padding:0 6px;letter-spacing:.04em}
+#rank span{color:var(--gold2);letter-spacing:.06em}
+#rank em{grid-column:1/3;height:3px;border-radius:3px;background:rgba(216,187,130,.2);margin-top:5px;overflow:hidden}#rank em i{display:block;height:100%;width:0;background:linear-gradient(90deg,#b8955a,#f1dfb4);transition:width .8s}
+#rank small{grid-column:1/3;margin-top:3px;color:#cdbf98;font-size:11px}#rank small u{text-decoration:none;color:var(--gold2)}
+@media (max-width:760px){#rank{left:auto;right:calc(18px + var(--sar));top:calc(188px + var(--sat))}}
+.xpop{position:fixed;left:50%;top:42%;transform:translate(-50%,0);z-index:44;font:600 20px "Noto Sans TC",sans-serif;color:#fff2cf;text-shadow:0 0 14px rgba(241,200,120,.9),0 2px 6px rgba(0,0,0,.4);pointer-events:none;animation:xp 1.5s ease-out forwards}
+@keyframes xp{0%{opacity:0;transform:translate(-50%,10px) scale(.8)}15%{opacity:1;transform:translate(-50%,0) scale(1.08)}100%{opacity:0;transform:translate(-50%,-70px) scale(1)}}
+#sChar button.lock{opacity:.45}#sChar button.lock::after{content:" 🔒"}
+body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tbtn{opacity:0!important;pointer-events:none!important}
+#photo{position:fixed;inset:0;z-index:40;pointer-events:none}#photo.hide{display:none}
+#photo .fr{position:absolute;inset:calc(14px + var(--sat)) calc(14px + var(--sar)) calc(14px + var(--sab)) calc(14px + var(--sal));border:1.5px solid rgba(241,223,180,.85);border-radius:6px;box-shadow:0 0 0 2000px rgba(0,0,0,.08)}
+#photo .pl{position:absolute;left:0;right:0;bottom:calc(120px + var(--sab));text-align:center;color:#f1dfb4;display:grid;justify-items:center;gap:2px;text-shadow:0 2px 10px rgba(0,0,0,.5)}
+#photo .pl b{font:500 18px "Cormorant Garamond",serif;letter-spacing:.42em}#photo .pl small{font-size:11px;letter-spacing:.12em;opacity:.85}
+#phExit{position:absolute;top:calc(28px + var(--sat));right:calc(28px + var(--sar));pointer-events:auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(241,223,180,.6);background:rgba(10,24,21,.55);color:#f1dfb4;font-size:18px;cursor:pointer}
+#phShoot{position:absolute;left:50%;bottom:calc(36px + var(--sab));transform:translateX(-50%);pointer-events:auto;width:68px;height:68px;border-radius:50%;border:4px solid #f1dfb4;background:radial-gradient(circle,#fff 0 55%,rgba(255,255,255,.2) 56%);box-shadow:0 0 24px rgba(241,223,180,.6);cursor:pointer}
+#photo .ht{position:absolute;left:0;right:0;bottom:calc(178px + var(--sab));text-align:center;font-size:12px;color:#f1dfb4;opacity:.85;letter-spacing:.1em}
+#flash{position:fixed;inset:0;z-index:48;background:#fff;opacity:0;pointer-events:none}#flash.on{animation:fl .5s ease-out}@keyframes fl{0%{opacity:.9}100%{opacity:0}}
+#shot{position:fixed;inset:0;z-index:49;display:grid;place-items:center;background:rgba(6,16,14,.6);backdrop-filter:blur(6px)}#shot.hide{display:none}
+#shot .card{width:min(420px,90vw);padding:16px;border-radius:20px;text-align:center}#shot img{width:100%;max-height:62vh;object-fit:contain;border-radius:10px;-webkit-touch-callout:default;user-select:auto}
+#shot p{font-size:12.5px;color:#d8cba8;margin:10px 0}
+
+.mtabs{display:flex;gap:6px;overflow-x:auto;margin:4px 0 14px;padding-bottom:2px}.mtabs button{flex:none;padding:8px 13px;border-radius:999px;border:1px solid rgba(216,187,130,.35);background:none;color:#e8dcc0;font:500 13px "Noto Sans TC",sans-serif;cursor:pointer}.mtabs button.on{background:linear-gradient(135deg,#f1dfb4,#c9a465);color:#1a1206;border-color:transparent}
+.mcard{position:relative;border-radius:18px;padding:18px 20px;min-height:170px;display:grid;align-content:space-between;color:#2a2010;background:linear-gradient(135deg,#f8f1e2,#e2cfa6);box-shadow:0 10px 30px rgba(0,0,0,.3);overflow:hidden}
+.mcard::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.35) 50%,transparent 60%)}
+.mcard.t1{background:linear-gradient(135deg,#d9c6f0,#8a63b8);color:#1d1030}.mcard.t2{background:linear-gradient(135deg,#fff0c4,#c99b3e);color:#2a1a04}.mcard.t3{background:linear-gradient(135deg,#2a2a2e,#0b0b0d);color:#f1dfb4;border:1px solid rgba(241,223,180,.4)}
+.mcard .mt{display:flex;align-items:center;gap:8px;font:600 13px "Cormorant Garamond",serif;letter-spacing:.3em}.mcard .mt svg{fill:currentColor}
+.mcard .mn{font:600 24px "Noto Serif TC",serif;margin-top:22px}.mcard .mtier{font-size:13px;letter-spacing:.08em;opacity:.85}.mcard .mno{font:13px monospace;letter-spacing:.12em;opacity:.7;margin-top:6px}
+.mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.mstats div{border:1px solid rgba(216,187,130,.25);border-radius:12px;padding:10px;text-align:center}.mstats b{display:block;font:600 20px "Cormorant Garamond",serif;color:var(--gold2)}.mstats span{font-size:11.5px;color:#cfc4ab}
+.mprog,.mperk{font-size:13px;color:#e6dcc4;margin:8px 0;line-height:1.55}.mperk{color:#cfc4ab}
+.binp{width:100%;margin:10px 0 4px;padding:11px 14px;border-radius:12px;border:1px solid rgba(216,187,130,.4);background:rgba(0,0,0,.25);color:#fff;font:14px "Noto Sans TC",sans-serif;user-select:auto;-webkit-user-select:auto}
+.bnote{font-size:12px;color:#a99f88;margin:8px 0;line-height:1.5}.bk{font-size:12px;letter-spacing:.14em;color:var(--gold);margin:14px 0 8px}.bq{font:600 19px "Noto Serif TC",serif;color:#fff;margin-bottom:12px}
+.bopts{display:grid;gap:8px}.bopts .chip,.bprop{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(216,187,130,.35);background:rgba(255,255,255,.04);color:#f3ead4;font:14px "Noto Sans TC",sans-serif;text-align:left;cursor:pointer;margin-bottom:8px}
+.bprop:hover,.bopts .chip:hover{border-color:#f1dfb4;background:rgba(241,223,180,.1)}
+.bb svg{width:54px;height:72px}.bt2{display:grid;gap:3px}.bt2 small{font-size:11px;color:var(--gold);letter-spacing:.06em}.bt2 b{font:600 16px "Noto Serif TC",serif;color:#fff}.bt2 em{font-style:normal;font-size:12.5px;color:#cfc4ab;line-height:1.45}.bt2 strong{color:var(--gold2);font-size:14px}
+.bsum{display:flex;gap:12px;align-items:center;padding:12px;border:1px solid rgba(216,187,130,.35);border-radius:14px}
+.drow{display:flex;gap:10px;align-items:center;padding:11px 12px;border-radius:12px;border:1px solid rgba(216,187,130,.2);margin-bottom:8px;font-size:14px}.drow i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--gold)}.drow.ok{color:#9faea6}.drow.ok i{background:var(--gold)}.drow.ok span{text-decoration:line-through}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}.vit{border:1px solid rgba(216,187,130,.25);border-radius:12px;padding:8px;text-align:center}.vit .vb svg{width:48px;height:64px}.vit b{display:block;font-size:12.5px;color:#fff;margin-top:4px}.vit small{font-size:10.5px;color:#a99f88}.vtw{width:48px;height:48px;border-radius:12px;margin:8px auto;display:grid;place-items:center;font-size:24px;border:1px solid rgba(241,223,180,.5)}
+.ord{border:1px solid rgba(216,187,130,.25);border-radius:12px;padding:10px 12px;margin-bottom:8px}.ord .oh{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}.ord .oh b{color:#fff;font-weight:500}.ord .oh span{color:var(--gold2)}.ord small{font-size:11.5px;color:#a99f88}
+.ord .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:8px}.ord .steps i{font-style:normal;font-size:11px;text-align:center;padding:5px 2px;border-radius:8px;background:rgba(255,255,255,.05);color:#8f8670}.ord .steps i.on{background:rgba(241,223,180,.18);color:var(--gold2)}
+.icode{font:600 28px monospace;letter-spacing:.16em;text-align:center;color:var(--gold2);padding:16px;border:1px dashed rgba(241,223,180,.5);border-radius:14px;user-select:all;-webkit-user-select:all}
+#pMember .cta,#pBes .cta{margin-top:8px}
+@media (max-width:760px){#top button span{display:none}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+
+<div id="brand">
+  <svg viewBox="0 0 46 60" aria-hidden="true"><g fill="#fff"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></svg>
+  <div class="w"><b>AROMAKER</b><small>LONDON</small></div>
+</div>
+
+<nav id="top" class="glass">
+  <button id="bTime" title="切換時段"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/></svg><span id="timeLbl">自動日景</span></button>
+  <button id="bMember"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h4"/></svg><span>會員</span></button>
+  <button id="bPhoto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg><span>拍照</span></button>
+  <button id="bMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5l5.5-2.5 7 2.5 5.5-2.5v13.5l-5.5 2.5-7-2.5-5.5 2.5z"/><path d="M8.5 4v13.5M15.5 6.5V20"/></svg><span>世界地圖</span></button>
+  <button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span>品牌設定</span></button>
+</nav>
+
+<section id="title" class="glass">
+  <div class="row"><h1>探索倫敦</h1><button id="trips">其他旅程 <span aria-hidden="true" style="font-size:18px;line-height:1">＋</span></button></div>
+  <div id="tripMenu" class="hide">
+    <button data-trip="night">夜遊倫敦<small>從 21:30 開始，街燈與窗光全開</small></button>
+    <button data-trip="rain">雨中倫敦<small>細雨中的濕地反光與霧氣</small></button>
+    <button data-trip="hunt">香氣尋寶<small>直接開始收集 12 個香氣精華</small></button>
+  </div>
+  <div class="acts"><button class="cta gold" id="bEnter">進入世界</button><button class="cta dark" id="bOffice">參觀辦公室</button></div>
+  <button class="film" id="bFilm">▶ 觀看世界觀影片 · 90 秒</button>
+  <p id="loadTxt">正在建造倫敦…</p>
+  <div id="prog"><i></i></div>
+</section>
+
+<div id="hud" class="hide">
+  <div id="orbs" class="glass"><span class="o"></span>香氣精華 <b id="orbN">0</b>/12<span id="orbDots"></span></div>
+  <div id="noteCard" class="glass"><i></i><div><small></small><b></b><em></em></div></div>
+  <div id="rank" class="glass"><b>Lv.1</b><span>見習調香師</span><em><i></i></em><small>✦ <u id="vaultN">0</u>/9</small></div>
+  <div id="clock" class="glass"><span id="clockT">--:--</span><span id="wx">晴</span></div>
+  <div id="mini" class="glass"><canvas id="miniCv" width="264" height="264"></canvas></div>
+  <div id="quest" class="glass"><h3><span>倫敦任務</span><span id="qmin">0/5</span></h3><ul id="qList"></ul></div>
+  <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
+  <div id="help" class="glass">WASD 移動 · Shift 奔跑 · 空白鍵 跳躍 · E 互動 · F 表情 · 拖曳 轉視角 · M 地圖</div>
+  <div id="joy" class="hide"><i></i></div>
+  <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">表情</button><button id="bJump">跳躍</button></div>
+</div>
+<div id="toast" class="glass"></div>
+
+<div id="scrim" class="hide"></div>
+<section id="pMap" class="panel glass hide" role="dialog" aria-label="世界地圖">
+  <button class="x" data-close aria-label="關閉">×</button>
+  <h2>世界地圖</h2><div class="sub">點選地點即可快速移動</div>
+  <canvas id="mapCv" width="920" height="800"></canvas>
+  <div class="poi" id="poiList"></div>
+</section>
+<section id="pSet" class="panel glass hide" role="dialog" aria-label="品牌設定">
+  <button class="x" data-close aria-label="關閉">×</button>
+  <h2>品牌設定</h2><div class="sub">外觀、畫質與世界設定會記在此瀏覽器</div>
+  <div class="lab">角色造型</div><div class="seg" id="sChar"><button data-v="black">經典黑皮革</button><button data-v="wine">酒紅</button><button data-v="ivory">象牙白</button></div>
+  <div class="lab">品牌主色</div><div class="seg" id="sAcc"><button data-v="gold">香檳金</button><button data-v="rose">玫瑰金</button><button data-v="emerald">翡翠綠</button></div>
+  <div class="lab">天氣</div><div class="seg" id="sWx"><button data-v="clear">晴</button><button data-v="cloud">陰</button><button data-v="rain">雨</button></div>
+  <div class="lab">畫質</div><div class="seg" id="sQ"><button data-v="low">流暢</button><button data-v="mid">均衡</button><button data-v="high">精緻</button></div>
+  <div class="lab">音效</div><div class="seg" id="sSnd"><button data-v="on">開啟</button><button data-v="off">關閉</button></div>
+  <div class="seg"><button id="bFilm2">播放世界觀影片</button></div>
+  <div class="seg"><button id="bReset">重設遊戲進度</button><button id="bTitle">回到標題</button></div>
+</section>
+<section id="pMember" class="panel glass hide" role="dialog" aria-label="會員中心">
+  <button class="x" data-close aria-label="關閉">×</button>
+  <h2>AROMAKER Society</h2><div class="sub">會員、A 點數、每日任務、梳妝間與私人訂製</div>
+  <div id="memTabs" class="mtabs"><button data-t="card">會員卡</button><button data-t="daily">每日任務</button><button data-t="vanity">梳妝間</button><button data-t="orders">訂單與訂製</button><button data-t="invite">邀請</button></div>
+  <div id="memBody"></div>
+</section>
+<section id="pBes" class="panel glass hide" role="dialog" aria-label="私人訂製">
+  <button class="x" id="besClose" aria-label="關閉">×</button>
+  <h2>私人訂製 · Bespoke</h2><div class="sub">AI 提案 · 真人調香師簽核</div>
+  <div id="besBody"></div>
+</section>
+<section id="pShop" class="panel glass hide" role="dialog">
+  <button class="x" data-close aria-label="關閉">×</button>
+  <h2 id="shopT"></h2><div class="sub" id="shopS"></div>
+  <div class="grid" id="shopG"></div>
+  <div class="cartbar" id="cartBar"><span id="cartTxt">購物袋是空的</span><button id="bCheckout">結帳</button></div>
+  <div class="note">展示用商品資料，之後可直接串接 AROMAKER 官網的商品與購物系統。</div>
+</section>
+<section id="dlg" class="glass hide"><div class="who" id="dWho"></div><p id="dTxt"></p><div class="ch" id="dCh"></div></section>
+<section id="intro" class="hide"><div class="bg"></div><video id="introV" playsinline webkit-playsinline preload="none" poster="sprites/world_first.webp"></video>
+  <div class="ib"><button id="introMute" aria-label="聲音">🔊</button><button id="introSkip">略過 ›</button></div><div class="ip"><i id="introBar"></i></div><div class="it" id="introTap">點一下開始播放</div></section>
+<section id="photo" class="hide"><div class="fr"></div><div class="pl"><svg viewBox="0 0 46 60" width="22" height="28"><use href="#em"/></svg><b>AROMAKER LONDON</b><small id="phPlace"></small></div><button id="phExit" aria-label="離開拍照">✕</button><button id="phShoot" aria-label="拍照"></button><div class="ht">拖曳轉換角度 · 按表情擺姿勢</div></section>
+<div id="flash"></div>
+<section id="shot" class="hide"><div class="card glass"><img id="shotImg" alt="AROMAKER LONDON 照片"><p>長按圖片即可儲存或分享</p><button class="cta gold" id="shotX">繼續拍照</button></div></section>
+<section id="chap" class="hide"><div class="w"><div class="k" id="chK"></div><div class="t" id="chT"></div><div class="e" id="chE"></div><div class="ln"></div><div class="d" id="chD"></div></div></section>
+<section id="pf" class="hide"><div class="card glass"><button class="x" id="pfClose" aria-label="關閉">×</button>
+  <div id="pfMain"><h2>AROMAKER 調香吧</h2><div class="sub">選擇前調、中調、基調，調一瓶只屬於你的香水</div>
+  <div class="stage"><div id="pfBottle"></div><div id="pfRows"></div></div>
+  <div class="nm" id="pfName"></div><div class="en" id="pfEn"></div><button class="cta gold" style="width:100%" id="pfGo">調製香水</button></div>
+  <div id="pfRes" class="hide"><div class="k">YOUR SIGNATURE SCENT</div><div id="pfResB"></div><div class="nm" id="pfResN"></div><div class="en" id="pfResE"></div><button class="cta gold" style="width:100%" id="pfOk">收進購物袋</button></div>
+</div></section>
+<section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>倫敦調香師</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
+<section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 即時營運</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
+<div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
+<div id="fade"></div>
+<svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
+<script src="app.js"></script>
+</body>
+</html>
