@@ -1,0 +1,7 @@
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+	@media path /sprites/* /world.mp4 /app.js
+	header @media Cache-Control "public, max-age=86400"
+	file_server
+}
