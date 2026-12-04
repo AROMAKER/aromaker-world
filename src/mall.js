@@ -4,6 +4,7 @@ import * as T from './tex.js';
 import { mergeStatic } from './batch.js';
 import { mergeAll, RB, rectLight } from './deco.js';
 import * as K from './mallkit.js';
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 const PI = Math.PI;
 
 /* AROMAKER LONDON — a sky-high luxury atrium over the Thames (built from the five concept images):
@@ -395,15 +396,45 @@ export function buildMall(renderer, goldM) {
     niche(U(2.4), za + .14, 0); dressForm(U(2.4), za + 1.5, 0, '#e6d7bf', true, 1.05); screen(U(6.6), 3.2, za + .06, 0, 2.4, 2); glow(U(8.9), zc - 3.4, 2.6, 2.6, 0xfff0d8, .8);
     add(new THREE.CircleGeometry(3, 72).rotateX(-PI / 2), M({ map: T.tex(K.rugCanvas()), roughness: 1 }), U(6.4), .012, zc - 1, { cast: false });
     { const mx = U(8.9), mz = zc - 3.4, ry = faceTo(mx, mz, U(5.4), zc - .6); const g = new THREE.Group(); g.position.set(mx, 0, mz); g.rotation.y = ry; scene.add(g);
-      const fr = new THREE.Shape(), rr = .22, w = .7, h = 1.45; const rrect = (p, W, H, r) => { p.moveTo(-W + r, -H); p.lineTo(W - r, -H); p.quadraticCurveTo(W, -H, W, -H + r); p.lineTo(W, H - r); p.quadraticCurveTo(W, H, W - r, H); p.lineTo(-W + r, H); p.quadraticCurveTo(-W, H, -W, H - r); p.lineTo(-W, -H + r); p.quadraticCurveTo(-W, -H, -W + r, -H); };
-      rrect(fr, w + .08, h + .08, rr + .06); const hole = new THREE.Path(); rrect(hole, w, h, rr); fr.holes.push(hole);
-      const f = new THREE.Mesh(new THREE.ExtrudeGeometry(fr, { depth: .14, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, curveSegments: 12 }), goldM); f.position.set(0, h + .12, -.07); f.castShadow = true; g.add(f);
-      const mt = T.tex(K.screenCanvas('mirror')); const scr = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, h * 2), M({ map: mt, emissive: 0xffffff, emissiveMap: mt, emissiveIntensity: .85, roughness: .1, metalness: .3 })); scr.position.set(0, h + .12, .0); g.add(scr);
+      const fr = new THREE.Shape(), rr = .13, w = .64, h = 1.33; const rrect = (p, W, H, r) => { p.moveTo(-W + r, -H); p.lineTo(W - r, -H); p.quadraticCurveTo(W, -H, W, -H + r); p.lineTo(W, H - r); p.quadraticCurveTo(W, H, W - r, H); p.lineTo(-W + r, H); p.quadraticCurveTo(-W, H, -W, H - r); p.lineTo(-W, -H + r); p.quadraticCurveTo(-W, -H, -W + r, -H); };
+      rrect(fr, w + .075, h + .075, rr + .06); const hole = new THREE.Path(); rrect(hole, w, h, rr); fr.holes.push(hole);
+      const f = new THREE.Mesh(new THREE.ExtrudeGeometry(fr, { depth: .12, bevelEnabled: true, bevelSize: .018, bevelThickness: .018, curveSegments: 16 }), PM({ color: 0xffe2a6, metalness: 1, roughness: .13, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 2.4, emissive: 0x6a4a1c, emissiveIntensity: .55 })); f.position.set(0, h + .12, -.06); f.castShadow = true; g.add(f);
+      // a real mirror: the room and whoever stands on the podium are reflected live
+      { const ms = new THREE.Shape(); rrect(ms, w, h, rr); const mg = new THREE.ShapeGeometry(ms, 16); const mir = new Reflector(mg, { textureWidth: 640, textureHeight: 1280, color: 0xd9dde2, clipBias: .003 }); mir.position.set(0, h + .12, -.005); mir.userData.dyn = true; g.add(mir); O.mirror = mir; }
+      // smart-mirror glass UI: AROMAKER mark, VIRTUAL FITTING, a column of gown suggestions on the right
+      { const ui = T.canvas(512, 1024, (c, W2, H2) => { c.clearRect(0, 0, W2, H2); c.fillStyle = 'rgba(255,255,255,.03)'; c.fillRect(0, 0, W2, H2); const gl = c.createLinearGradient(0, 0, W2, H2); gl.addColorStop(0, 'rgba(255,255,255,.10)'); gl.addColorStop(.35, 'rgba(255,255,255,0)'); gl.addColorStop(.6, 'rgba(255,255,255,0)'); gl.addColorStop(.62, 'rgba(255,255,255,.05)'); gl.addColorStop(.7, 'rgba(255,255,255,0)'); c.fillStyle = gl; c.fillRect(0, 0, W2, H2);
+          c.fillStyle = 'rgba(241,223,180,.95)'; c.textAlign = 'center'; c.lineWidth = 3; c.strokeStyle = 'rgba(241,223,180,.95)'; c.beginPath(); c.moveTo(W2 / 2 - 16, 74); c.lineTo(W2 / 2, 34); c.lineTo(W2 / 2 + 16, 74); c.moveTo(W2 / 2 - 22, 50); c.lineTo(W2 / 2 + 22, 66); c.stroke(); c.font = '500 16px "Noto Sans TC", sans-serif'; c.fillText('V I R T U A L   F I T T I N G', W2 / 2, 104);
+          const cols = ['#ece4d6', '#d9c7e6', '#f3ebe0', '#e2cfa4', '#cfd6e2', '#efe2d2'];
+          for (let i = 0; i < 6; i++) { const x = W2 - 92, y = 160 + i * 104; c.fillStyle = 'rgba(20,24,30,.38)'; c.strokeStyle = 'rgba(241,223,180,.7)'; c.lineWidth = 2; c.beginPath(); c.roundRect(x, y, 72, 94, 8); c.fill(); c.stroke();
+            c.fillStyle = cols[i]; c.beginPath(); c.moveTo(x + 30, y + 18); c.quadraticCurveTo(x + 36, y + 22, x + 42, y + 18); c.lineTo(x + 44, y + 44); c.lineTo(x + 58, y + 84); c.lineTo(x + 14, y + 84); c.lineTo(x + 28, y + 44); c.closePath(); c.fill(); }
+          for (let i = 0; i < 2; i++) { c.fillStyle = 'rgba(20,24,30,.38)'; c.beginPath(); c.roundRect(W2 - 92, 790 + i * 54, 72, 44, 12); c.fill(); c.strokeStyle = 'rgba(143,232,255,.8)'; c.lineWidth = 2.5; c.beginPath(); c.arc(W2 - 56, 812 + i * 54, 9, 0, 7); c.stroke(); }
+          c.fillStyle = 'rgba(232,248,255,.75)'; c.font = '500 18px "Noto Sans TC", sans-serif'; c.fillText('站上試衣台 · 上傳照片試穿', W2 / 2 - 40, 960); });
+        const ut = T.tex(ui, { srgb: true }); const ov = new THREE.Mesh(new THREE.PlaneGeometry(w * 2, h * 2), new THREE.MeshBasicMaterial({ map: ut, transparent: true, depthWrite: false })); ov.position.set(0, h + .12, .012); ov.renderOrder = 3; g.add(ov); }
       const back = new THREE.Mesh(RB(w * 2 + .1, h * 2 + .1, .1), blackG); back.position.set(0, h + .12, -.1); g.add(back);
-      const fx = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-w - .1, .1, .02), V(-w - .1, h * 2 + .14, .02), V(w + .1, h * 2 + .14, .02), V(w + .1, .1, .02)]), 60, .02, 5), led); g.add(fx);
-      const tl = T.tex(K.logoCanvas(null, '#d9b878', 256, 256)); const lg = new THREE.Mesh(new THREE.PlaneGeometry(.26, .26), M({ map: tl, transparent: true, emissive: 0xffd9a0, emissiveMap: tl })); lg.position.set(0, h * 2 + .02, .09); g.add(lg);
-      circ(mx, mz, .9); sh.counter = V(U(6.6), 0, zc - 1.6); }
+      { const loop = (W, H, r, z) => { const sp = new THREE.Shape(); rrect(sp, W, H, r); return new THREE.CatmullRomCurve3(sp.getSpacedPoints(160).map((p) => V(p.x, p.y + h + .12, z)), true); };
+        const warm = new THREE.MeshBasicMaterial({ color: 0xfff0cc, toneMapped: false }); g.add(new THREE.Mesh(new THREE.TubeGeometry(loop(w + .09, h + .09, rr + .07, .0), 240, .017, 6, true), warm));
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(loop(w + .006, h + .006, rr + .004, .03), 240, .005, 5, true), new THREE.MeshBasicMaterial({ color: 0xffe6b0, toneMapped: false })));
+        const pl = new THREE.PointLight(0xffe2b0, 2.2, 3.2, 2); pl.position.set(0, h + .4, .5); g.add(pl);
+        g.add(new THREE.Mesh(RB(w * 2 + .34, .08, .52), PM({ color: 0xe0c68e, metalness: 1, roughness: .2, clearcoat: 1 })).translateY(.04).translateZ(-.04)); }
+      
+      circ(mx, mz, .9); sh.counter = V(U(3.1), 0, zc + 3.0); }
+    { const lo = matchMedia('(pointer:coarse)').matches; const fg = new THREE.PlaneGeometry(9.8, zb - za - .4); const shader = { uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uOp: { value: .34 } },
+        vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; varying vec2 vP; void main(){ vUv = textureMatrix * vec4(position,1.); vP = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
+        fragmentShader: 'uniform vec3 color; uniform sampler2D tDiffuse; uniform float uOp; varying vec4 vUv; varying vec2 vP; void main(){ vec2 st = vUv.xy / vUv.w; vec3 c = vec3(0.); c += texture2D(tDiffuse, st).rgb * .4; c += texture2D(tDiffuse, st + vec2(.0025, .004)).rgb * .15; c += texture2D(tDiffuse, st - vec2(.0025, .004)).rgb * .15; c += texture2D(tDiffuse, st + vec2(-.003, .002)).rgb * .15; c += texture2D(tDiffuse, st + vec2(.003, -.002)).rgb * .15; float e = smoothstep(0., .08, vP.x) * smoothstep(1., .92, vP.x) * smoothstep(0., .06, vP.y) * smoothstep(1., .94, vP.y); gl_FragColor = vec4(c * color, uOp * e); #include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' };
+      const fr2 = new Reflector(fg, { textureWidth: lo ? 384 : 768, textureHeight: lo ? 384 : 768, color: 0xfff6ea, clipBias: .003, shader }); fr2.material.transparent = true; fr2.material.depthWrite = false;
+      fr2.rotation.x = -PI / 2; fr2.position.set(U(5.0), .004, zc); fr2.userData.dyn = true; fr2.userData.noAO = true; fr2.renderOrder = 1; scene.add(fr2); O.floorMirror = fr2; }
     curvedSofa(U(4.8), zc - 5.2, PI / 2, boucle, 1.7, 1.05);
+    { const x = U(5.6), z = zc - 3.0; // styling table: tablet showing gowns, lilac posy, a flute of champagne
+      const tt = T.tex(T.canvas(512, 340, (c, W2, H2) => { c.fillStyle = '#0d1014'; c.fillRect(0, 0, W2, H2); const g2 = c.createLinearGradient(0, 0, 0, H2); g2.addColorStop(0, '#2a2f3a'); g2.addColorStop(1, '#14171c'); c.fillStyle = g2; c.fillRect(10, 10, W2 - 20, H2 - 20);
+        ['#efe6d8', '#d9bf8a', '#c9a8da'].forEach((col, i) => { const bx = 60 + i * 150; c.fillStyle = col; c.beginPath(); c.moveTo(bx + 40, 60); c.lineTo(bx + 52, 60); c.lineTo(bx + 58, 130); c.lineTo(bx + 86, 300); c.lineTo(bx + 6, 300); c.lineTo(bx + 34, 130); c.closePath(); c.fill(); }); }));
+      const tab = new THREE.Mesh(RB(.36, .012, .25), M({ color: 0x111111, roughness: .3, metalness: .6 })); tab.position.set(x - .1, .47, z + .05); tab.rotation.y = .3; scene.add(tab);
+      const scr2 = new THREE.Mesh(new THREE.PlaneGeometry(.33, .22), new THREE.MeshBasicMaterial({ map: tt })); scr2.rotation.set(-PI / 2, 0, .3); scr2.position.set(x - .1, .478, z + .05); scene.add(scr2);
+      add(new THREE.CylinderGeometry(.05, .035, .14, 20), PM({ color: 0xffffff, transparent: true, opacity: .35, roughness: 0 }), x + .22, .53, z - .1, { cast: false });
+      for (let k = 0; k < 9; k++) add(new THREE.SphereGeometry(.035, 8, 6), M({ color: [0xb79ae0, 0xc9a8ea, 0x9f86d0][k % 3], roughness: .7 }), x + .22 + Math.cos(k) * .06, .63 + (k % 3) * .02, z - .1 + Math.sin(k) * .06, { cast: false });
+      add(new THREE.CylinderGeometry(.006, .02, .06, 10), PM({ color: 0xffffff, transparent: true, opacity: .4, roughness: 0 }), x - .2, .49, z - .2, { cast: false });
+      add(new THREE.CylinderGeometry(.022, .004, .09, 14), PM({ color: 0xf2dc9a, transparent: true, opacity: .75, roughness: 0 }), x - .2, .565, z - .2, { cast: false }); }
+    { const fur = T.tex(T.canvas(256, 256, (c, W2, H2) => { c.fillStyle = '#cfc8c0'; c.fillRect(0, 0, W2, H2); for (let i = 0; i < 9000; i++) { const v = 170 + Math.random() * 70; c.strokeStyle = `rgba(${v},${v - 4},${v - 10},.35)`; c.lineWidth = 1; const x0 = Math.random() * W2, y0 = Math.random() * H2, a2 = Math.random() * 6.28; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0 + Math.cos(a2) * 6, y0 + Math.sin(a2) * 6); c.stroke(); } }), { rep: [3, 3] });
+      add(new THREE.CircleGeometry(2.1, 64).rotateX(-PI / 2), M({ map: fur, bumpMap: fur, bumpScale: 2, roughness: 1 }), U(8.0), .016, zc - 2.7, { cast: false }); }
     { const x = U(5.6), z = zc - 3.0; add(new THREE.CylinderGeometry(.55, .55, .04, 40), PM({ color: 0xffffff, transparent: true, opacity: .35, roughness: 0, envMapIntensity: 2 }), x, .44, z); add(new THREE.TorusGeometry(.55, .015, 6, 60).rotateX(PI / 2), goldM, x, .44, z, { cast: false }); add(new THREE.CylinderGeometry(.06, .3, .42, 16), goldM, x, .21, z); tablet(x + .15, .48, z + .1, .6, 'gown', .34); vase(x - .2, z - .15, .7, .46); circ(x, z, .65); }
     dressForm(U(3.6), zb - 2.4, PI, '#c8a8da', true, .98); dressForm(U(6.2), zb - 2.4, PI, '#f1e6d8', true, .98);
     vase(U(10.2), zb - .6, 1.3); vase(U(10.2), za + .6, 1.1);
@@ -523,6 +554,9 @@ export function buildMall(renderer, goldM) {
   O.bounds = (x, z) => [Math.max(-XF + .45, Math.min(XF - .45, x)), Math.max(-D / 2 + .6, Math.min(D / 2 - .5, z))];
   { let k = 0, t0 = 0; O.anim.push((t) => { if (!t0) t0 = t; const ph = (t - t0) % 7; if (ph < (O._ph || 0)) { k++; for (const sc of screens) { sc.m.emissiveMap = CAMP[(sc.i + k) % 5]; sc.m.needsUpdate = true; } } O._ph = ph; const f = ph < .5 ? ph / .5 : ph > 6.5 ? (7 - ph) / .5 : 1; for (const sc of screens) sc.m.emissiveIntensity = .92 * f; }); }
   O.batch = mergeStatic(scene);
+  try { const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }); const cc = new THREE.CubeCamera(.3, 140, rt); cc.position.set(SAL.atelier.U(4.5), 2.2, SAL.atelier.zc - 1);
+    const hide = [O.mirror, O.floorMirror].filter(Boolean); hide.forEach((m) => m.visible = false); scene.add(cc); cc.update(renderer, scene); scene.remove(cc); hide.forEach((m) => m.visible = true);
+    const env = pm.fromCubemap(rt.texture).texture; scene.environment = env; scene.environmentIntensity = .85; rt.dispose(); } catch (e) { console.warn('env capture', e); }
   O.L = XF * 2; O.D = D; O.H = ROOF; O.name = 'AROMAKER LONDON 購物中心';
   return O;
 }
