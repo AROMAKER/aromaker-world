@@ -517,13 +517,14 @@ const orbCoreM = new THREE.MeshStandardMaterial({ color: 0xfff2cf, emissive: 0xf
 const orbWireM = new THREE.MeshStandardMaterial({ color: 0xd8b26a, metalness: 1, roughness: .25, wireframe: true });
 function buildOrbs() {
   
+  const beamTex = T.tex(T.canvas(8, 128, (c, w, h) => { const gr = c.createLinearGradient(0, h, 0, 0); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), { srgb: false });
   ORB_POS.forEach((p, i) => {
     const g = new THREE.Group(); g.position.set(...p);
     const nc = new THREE.Color(NOTES[ORB_NOTE[i]][3]); const cm = orbCoreM.clone(); cm.emissive = nc.clone().lerp(new THREE.Color(0xffffff), .15);
     const core = new THREE.Mesh(new THREE.IcosahedronGeometry(.22, 3), cm); g.add(core);
     const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(.42, 0), orbWireM); g.add(wire);
     const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: nc, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .9 })); glow.scale.setScalar(2.2); g.add(glow);
-    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.05, .3, 14, 8, 1, true), new THREE.MeshBasicMaterial({ color: nc, transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 7; g.add(beam);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(.42, .5, 3.4, 24, 1, true), new THREE.MeshBasicMaterial({ color: nc, map: beamTex, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = .9; g.add(beam);
     g.visible = !ST.orbs[i]; scene.add(g); orbs.push({ g, wire, base: p[1], i });
   });
 }
@@ -1131,6 +1132,7 @@ function updateFly(dt, t) {
 function exitEstate() { fadeTo(() => { if (player.g.parent) player.g.parent.remove(player.g); placePlayer(ESTATE_STOP.x + 1.2, ESTATE_STOP.z - 1.2, PI, 'city'); toast('回到紫藤大道'); }); }
 function setupEstate() {
   const V = (v) => () => v;
+  if (ML.spots.mirror) addInter({ scene: 'mall', pos: V(ML.spots.mirror), r: 2.2, label: () => 'AROMAKER 智慧試衣鏡 · 上傳照片試穿服裝、珠寶、腕錶', act: () => openFitting() });
   // Members' Lounge kiosks in every district
   { const off = (v, x, z) => v ? v.clone().add(new THREE.Vector3(x, 0, z)) : null; const spots = { city: off(W.spots.flagship, -2.6, 3.2), mall: off(ML.spots.fountain || (ML.spawn && ML.spawn.clone().add(new THREE.Vector3(0, 0, -6))), -3.6, 0), lobby: off(LB.spots.reception || LB.spots.exit, 3.4, 2.4), estate: new THREE.Vector3(-4.6, 0, 30.4) };
     const sc = { city: { scene, circles: W.circles, anim: W.anim }, mall: ML, lobby: LB, estate: ES };
@@ -1304,7 +1306,7 @@ function updateMarker(t) {
 }
 
 /* ---------------- panels ---------------- */
-const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes'];
+const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit'];
 function panelOpen() { return PANELS.some(p => !$(p).classList.contains('hide')); }
 function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') { mapTab = cur === 'estate' ? 'estate' : 'world'; drawMap(); } if (id === 'pSet') syncSet(); snd('click'); } }
 function closePanels() { PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
@@ -1539,8 +1541,105 @@ if (ST.cart) for (const it of ST.cart) if (it.p < 1000) it.p *= 40;
 const CITY_KIND = [[/Parfum|Perfum/, 'perfume', '倫敦香水'], [/Couture|Silk|Mayfair/, 'dress', '女裝'], [/Leather/, 'bag', '皮件'], [/Jewel/, 'ring', '珠寶'], [/Gallery|Antique/, 'vase', '古董藝廊'], [/Atelier/, 'hat', '帽飾'], [/Café|Tea/, 'tea', '茶館'], [/Pâtisserie/, 'cake', '甜點'], [/Tailor/, 'suit', '男裝訂製'], [/Florist/, 'flower', '花藝'], [/Bridal/, 'bridal', '婚紗']];
 function storeMeta(sh) { if (sh.item) return sh; const m = CITY_KIND.find(([r]) => r.test(sh.name)) || [0, 'bag', '精品']; return Object.assign(sh, { item: m[1], kind: m[1], sub: m[2], fg: '#e4c98f' }); }
 function cartTotal() { return (ST.cart || []).reduce((a, b) => a + b.p, 0); }
-function renderCart() { const c = ST.cart || []; $('cartTxt').textContent = c.length ? `心願單 ${c.length} 件` : '心願單是空的'; }
+function renderCart() { renderBag(); }
 function toggleCart(n, shop, p) { ST.cart = ST.cart || []; const i = ST.cart.findIndex(x => x.n === n); if (i < 0) { ST.cart.push({ n, shop, p }); toast(`已加入心願單：${n}`); snd('chime'); dayEv('shop'); } else { ST.cart.splice(i, 1); toast('已從心願單移除'); } save(); renderCart(); }
+
+/* ---------------- AROMAKER Atelier smart fitting mirror ---------------- */
+const LOOK = [
+  ['g-champagne-gown', 'garment', '香檳金斜裁絲緞長禮服', '#d9bf8a'], ['g-ivory-suit', 'garment', '象牙白雙排扣西裝', '#efe6d4'], ['g-wisteria-tulle', 'garment', '紫藤薄紗層次禮服', '#b9a3d8'],
+  ['g-velvet-tuxedo', 'garment', '墨綠絲絨晚宴外套', '#1f4a3c'], ['g-black-column', 'garment', '黑色緞面極簡長洋裝', '#1b1b1e'], ['g-camel-coat', 'garment', '駝色羊絨裹身大衣', '#b88a5a'],
+  ['j-diamond-tassel', 'jewellery', '白金鑽石流蘇項鍊', '#e8eef4'], ['j-pearl-drops', 'jewellery', '南洋珍珠垂墜耳環', '#f4efe6'], ['j-sapphire-pendant', 'jewellery', '藍寶石墜飾項鍊', '#2a46b8'], ['j-rose-bangle', 'jewellery', '玫瑰金鑽石手環', '#d9a08a'],
+  ['w-rose-dress', 'watch', '玫瑰金機械正裝錶', '#d9a08a'], ['w-steel-diver', 'watch', '午夜藍鋼製潛水錶', '#1d2a5a'], ['w-pearl-ladies', 'watch', '珍珠母貝鑽圈女錶', '#f4efe6'],
+];
+const KIND_ZH = { garment: '服裝', jewellery: '珠寶', watch: '腕錶' };
+function pieceSVG(id, col) {
+  const k = id[0], g = `<defs><linearGradient id="pg${id}" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="${col}"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></linearGradient></defs>`, f = `url(#pg${id})`;
+  if (k === 'g') { const coat = id.includes('coat') || id.includes('suit') || id.includes('tuxedo');
+    return `<svg viewBox="0 0 80 110" width="66" height="92">${g}${coat ? `<path d="M26 14 L40 22 L54 14 L64 30 L60 98 L20 98 L16 30Z" fill="${f}"/><path d="M40 22 L36 60 L40 98 L44 60Z" fill="#000" opacity=".18"/><path d="M26 14 L16 30 L10 70 L18 72 L22 40" fill="${f}"/><path d="M54 14 L64 30 L70 70 L62 72 L58 40" fill="${f}"/><circle cx="44" cy="52" r="1.6" fill="#c9a25a"/><circle cx="44" cy="62" r="1.6" fill="#c9a25a"/>`
+      : `<path d="M32 10 Q40 16 48 10 L50 34 Q52 44 46 48 L60 104 L20 104 L34 48 Q28 44 30 34Z" fill="${f}"/><path d="M34 48 Q40 52 46 48" stroke="#fff" stroke-opacity=".35" fill="none"/><path d="M40 52 L38 104" stroke="#000" stroke-opacity=".12"/>`}<path d="M40 2 v8" stroke="#c9a25a" stroke-width="1.5"/></svg>`; }
+  if (k === 'j') { if (id.includes('pearl')) return `<svg viewBox="0 0 80 110" width="66" height="92">${g}<circle cx="28" cy="40" r="3" fill="#c9a25a"/><circle cx="52" cy="40" r="3" fill="#c9a25a"/><path d="M28 43v10M52 43v10" stroke="#c9a25a"/><circle cx="28" cy="62" r="9" fill="${f}"/><circle cx="52" cy="62" r="9" fill="${f}"/></svg>`;
+    if (id.includes('bangle')) return `<svg viewBox="0 0 80 110" width="66" height="92">${g}<ellipse cx="40" cy="56" rx="26" ry="14" fill="none" stroke="${f}" stroke-width="6"/><ellipse cx="40" cy="56" rx="26" ry="14" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1" stroke-dasharray="2 3"/></svg>`;
+    return `<svg viewBox="0 0 80 110" width="66" height="92">${g}<path d="M14 20 Q40 66 66 20" fill="none" stroke="#c9a25a" stroke-width="1.6"/>${id.includes('tassel') ? [0, 1, 2, 3, 4].map(i => `<path d="M${34 + i * 3} 44 v${16 + (i % 2) * 6}" stroke="#e8eef4" stroke-width="1.6"/><circle cx="${34 + i * 3}" cy="${62 + (i % 2) * 6}" r="2" fill="#fff"/>`).join('') : `<path d="M40 44 l9 12 l-9 14 l-9 -14z" fill="${f}" stroke="#e8eef4"/>`}</svg>`; }
+  return `<svg viewBox="0 0 80 110" width="66" height="92">${g}<rect x="32" y="8" width="16" height="30" rx="4" fill="#3a2a20"/><rect x="32" y="72" width="16" height="30" rx="4" fill="#3a2a20"/><circle cx="40" cy="55" r="20" fill="#c9a25a"/><circle cx="40" cy="55" r="16" fill="${f}"/><path d="M40 55 L40 44 M40 55 L48 58" stroke="#111" stroke-width="1.6"/><rect x="60" y="52" width="5" height="6" rx="1" fill="#c9a25a"/></svg>`;
+}
+const FIT = { photo: null, picks: [], tab: 'garment', ai: null, busy: false, result: null, consent: false, overlays: [] };
+async function fitAvailability() { if (FIT.ai !== null) return FIT.ai; if (!onSite) return (FIT.ai = false); try { const r = await trpcGet('fitting.availability'); FIT.ai = !!(r && r.ai); } catch (e) { FIT.ai = false; } return FIT.ai; }
+function shrinkPhoto(file) { return new Promise((res, rej) => { const img = new Image(); img.onload = () => { const m = 1024, k = Math.min(1, m / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(img.src); res(c.toDataURL('image/jpeg', .88)); }; img.onerror = rej; img.src = URL.createObjectURL(file); }); }
+async function trpcCall(path, input) { const r = await fetch(`/api/trpc/${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ json: input }) }); const j = await r.json(); if (j && j.error) throw new Error(j.error.json?.message || '服務暫時無法使用'); return j?.result?.data?.json; }
+function openFitting(preKind) {
+  closeDlg(); closePanels(); if (preKind) FIT.tab = preKind; FIT.result = null; renderFitting(); $('pFit').classList.remove('hide'); $('scrim').classList.remove('hide'); fitAvailability().then(() => renderFitting());
+}
+function renderFitting() {
+  const R = $('fitBody'); if (!R) return; const ai = FIT.ai, P = FIT.picks;
+  R.innerHTML = `<div class="fit-stage"><div class="fit-frame" id="fitFrame">${FIT.result ? `<img class="fit-img" src="${FIT.result}" alt="試穿結果">` : FIT.photo ? `<img class="fit-img" src="${FIT.photo}" alt="你的照片">` : '<div class="fit-empty"><b>上傳一張你的照片</b><span>正面或微側身、全身或半身、光線充足的照片效果最好</span></div>'}<div class="fit-ov" id="fitOv"></div>${FIT.busy ? '<div class="fit-busy"><i></i><span>AI 正在為你試穿，約需 20–40 秒…</span></div>' : ''}</div>
+    <div class="fit-acts"><label class="fit-up">📷 ${FIT.photo ? '換一張照片' : '上傳照片'}<input id="fitFile" type="file" accept="image/jpeg,image/png,image/webp" hidden></label>${FIT.result ? '<a class="fit-btn" id="fitDl" download="aromaker-fitting.jpg">下載</a><button class="fit-btn" id="fitSave">存到梳妝間</button>' : ''}</div></div>
+    <div class="fit-side"><div class="fit-tabs">${['garment', 'jewellery', 'watch'].map(k => `<button data-k="${k}" class="${FIT.tab === k ? 'on' : ''}">${KIND_ZH[k]}</button>`).join('')}</div>
+    <div class="fit-grid">${LOOK.filter(x => x[1] === FIT.tab).map(([id, , zh, col]) => `<button class="fit-card${P.includes(id) ? ' on' : ''}" data-id="${id}">${pieceSVG(id, col)}<span>${zh}</span></button>`).join('')}</div>
+    <div class="fit-picked">${P.length ? '已選：' + P.map(id => LOOK.find(x => x[0] === id)[2]).join('、') : '一次可選 1 件服裝、最多 2 件珠寶、1 支腕錶'}</div>
+    <label class="fit-consent"><input type="checkbox" id="fitOk" ${FIT.consent ? 'checked' : ''}> 這是我本人、已滿 18 歲的照片。我同意把照片送到 AI 影像服務生成試穿效果；AROMAKER 不保存你上傳的原始照片。</label>
+    <button class="fit-go" id="fitGo" ${FIT.busy ? 'disabled' : ''}>${ai ? '✨ AI 真實試穿' : '即時疊戴試穿（珠寶與腕錶）'}</button>
+    <div class="fit-note">${ai ? (MEM.user ? '生成的試穿圖是 AI 示意，實際版型、尺寸與材質以訂製成品為準。' : '使用 AI 真實試穿需要先登入會員帳號。') : onSite ? 'AI 試穿服務目前未開放，先用疊戴模式：把珠寶、腕錶拖到你照片上的位置，用下方滑桿調整大小。' : 'AI 真實試穿在 www.aromaker.com 登入會員後可使用；這裡先用疊戴模式試戴珠寶與腕錶。'}</div>
+    ${!ai && FIT.overlays.length ? '<input id="fitSize" type="range" min="20" max="220" value="' + (FIT.overlays[FIT.overlays.length - 1].s) + '">' : ''}
+    <div class="fit-buy"><button class="fit-btn" id="fitBrief">委託訂製這套</button><button class="fit-btn" id="fitPerks">會員設計簡報權益</button></div></div>`;
+  R.querySelectorAll('.fit-tabs button').forEach(b => b.onclick = () => { FIT.tab = b.dataset.k; renderFitting(); });
+  R.querySelectorAll('.fit-card').forEach(b => b.onclick = () => { const id = b.dataset.id, kind = id[0]; if (P.includes(id)) FIT.picks = P.filter(x => x !== id); else { const lim = { g: 1, j: 2, w: 1 }[kind]; const same = P.filter(x => x[0] === kind); FIT.picks = (same.length >= lim ? P.filter(x => x !== same[0]) : P).concat(id); } snd('click'); renderFitting(); });
+  $('fitFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 25e6) { toast('照片太大了，請選 25MB 以下的照片'); return; } try { FIT.photo = await shrinkPhoto(f); FIT.result = null; FIT.overlays = []; renderFitting(); } catch (er) { toast('讀不到這張照片，請換一張'); } };
+  $('fitOk').onchange = (e) => { FIT.consent = e.target.checked; };
+  if ($('fitDl')) $('fitDl').href = FIT.result;
+  if ($('fitSave')) $('fitSave').onclick = () => { ST.fits = [{ url: FIT.result, picks: FIT.picks.slice(), t: Date.now() }, ...(ST.fits || [])].slice(0, 6); save(); toast('已存到梳妝間'); };
+  $('fitBrief').onclick = () => { const names = FIT.picks.map(id => LOOK.find(x => x[0] === id)[2]); if (!names.length) { toast('先選幾件想試的單品'); return; } copyText(`AROMAKER 訂製委託：${names.join('、')}。來源：倫敦世界 Atelier 智慧試衣鏡。`); toast('已複製委託內容，貼給 aromaker.uk 設計工坊即可'); openExternal(UK + '/?view=atelier'); };
+  $('fitPerks').onclick = () => { $('pFit').classList.add('hide'); openMember('perks'); };
+  if ($('fitSize')) $('fitSize').oninput = (e) => { const o = FIT.overlays[FIT.overlays.length - 1]; if (o) { o.s = +e.target.value; drawOverlays(); } };
+  $('fitGo').onclick = fitGo; drawOverlays();
+}
+function drawOverlays() { const ov = $('fitOv'); if (!ov || FIT.result) return; ov.innerHTML = ''; FIT.overlays.forEach((o, i) => { const d = document.createElement('div'); d.className = 'fit-o'; d.style.left = o.x + '%'; d.style.top = o.y + '%'; d.style.width = o.s + 'px'; d.innerHTML = pieceSVG(o.id, LOOK.find(x => x[0] === o.id)[3]).replace(/width="66" height="92"/, 'width="100%" height="100%"');
+  d.onpointerdown = (e) => { e.preventDefault(); const r = ov.getBoundingClientRect(); const mv = (ev) => { o.x = Math.max(0, Math.min(100, (ev.clientX - r.left) / r.width * 100)); o.y = Math.max(0, Math.min(100, (ev.clientY - r.top) / r.height * 100)); d.style.left = o.x + '%'; d.style.top = o.y + '%'; }; const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); FIT.overlays.splice(i, 1); FIT.overlays.push(o); };
+  ov.append(d); }); }
+async function fitGo() {
+  if (!FIT.photo) { toast('先上傳一張你的照片'); return; } if (!FIT.picks.length) { toast('先選擇想試穿的單品'); return; }
+  if (!FIT.ai) { // on-device try-on: jewellery & watches are layered onto the photo and can be dragged into place
+    const acc = FIT.picks.filter(id => id[0] !== 'g'); if (!acc.length) { toast('服裝需要 AI 真實試穿，疊戴模式先試珠寶與腕錶'); return; }
+    FIT.overlays = acc.map((id, i) => ({ id, x: id[0] === 'w' ? 30 : 50, y: id.includes('pearl-drops') ? 24 : id[0] === 'w' ? 62 : 36 + i * 4, s: id[0] === 'w' ? 70 : 90 })); renderFitting(); toast('把單品拖到合適的位置，滑桿可調整大小'); return; }
+  if (!MEM.user) { toast('請先登入會員帳號'); location.href = siteUrl('/login'); return; }
+  if (!FIT.consent) { toast('請先勾選照片使用同意'); return; }
+  FIT.busy = true; renderFitting();
+  try { const r = await trpcCall('fitting.tryOn', { photo: FIT.photo, pieces: FIT.picks, consent: true }); FIT.result = r.url; snd('fanfare'); toast('試穿完成'); }
+  catch (e) { toast(e.message || '試穿暫時失敗，請稍後再試'); }
+  FIT.busy = false; renderFitting();
+}
+
+/* ---------------- official shopping bag & Stripe checkout ---------------- */
+let CATALOG = null;
+async function loadCatalog() { if (CATALOG) return CATALOG; if (onSite) { try { const r = await trpcGet('catalog.products'); if (Array.isArray(r) && r.length) return (CATALOG = r); } catch (e) { } }
+  return (CATALOG = [{ id: null, handle: 'nocturne-discovery-set', title: 'Nocturne Discovery Set', shortDescription: '香氛探索組', priceInPence: 9500 }, { id: null, handle: 'private-atelier-gift', title: 'Private Atelier Gift', shortDescription: '私人工坊禮盒', priceInPence: 14500 }]); }
+const pence = (p) => GBP((p / 100).toFixed(2).replace(/\.00$/, ''));
+function bagCount() { return (ST.bag || []).reduce((a, b) => a + b.qty, 0); }
+function bagTotal() { return (ST.bag || []).reduce((a, b) => a + b.qty * b.price, 0); }
+function renderBag() { const n = bagCount(); if ($('cartTxt')) $('cartTxt').textContent = n ? `購物袋 ${n} 件 · ${pence(bagTotal())}` : '購物袋是空的'; if ($('bCheckout')) $('bCheckout').textContent = n ? '查看購物袋 · 結帳' : '逛官方商品'; }
+function addToBag(p) { ST.bag = ST.bag || []; const it = ST.bag.find(x => x.handle === p.handle); if (it) it.qty = Math.min(10, it.qty + 1); else ST.bag.push({ id: p.id, handle: p.handle, title: p.title, price: p.priceInPence, qty: 1 }); save(); renderBag(); snd('chime'); toast(`已放進購物袋：${p.title}`); }
+async function openBag() {
+  await loadCatalog(); const b = ST.bag || []; closePanels();
+  $('shopT').textContent = '購物袋 · Shopping Bag'; $('shopS').textContent = '官方商品以英鎊計價，經 Stripe 安全付款';
+  const G = $('shopG'); G.innerHTML = '';
+  if (!b.length) { const e = document.createElement('div'); e.className = 'bnote'; e.textContent = '購物袋是空的。AROMAKER 旗艦店與 Parfumerie 的官方商品可以直接加入。'; G.append(e); }
+  for (const it of b) { const el = document.createElement('div'); el.className = 'card';
+    el.innerHTML = `<div class="bt" style="background:#10302a">${bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr"></span><span class="qty"><button data-d="-1">−</button><em></em><button data-d="1">＋</button></span></div>`;
+    el.querySelector('b').textContent = it.title; el.querySelector('small').textContent = `單價 ${pence(it.price)}`; el.querySelector('.pr').textContent = pence(it.price * it.qty); el.querySelector('em').textContent = it.qty;
+    el.querySelectorAll('.qty button').forEach(q => q.onclick = () => { it.qty += +q.dataset.d; if (it.qty <= 0) ST.bag = ST.bag.filter(x => x !== it); if (it.qty > 10) it.qty = 10; save(); renderBag(); openBag(); }); G.append(el); }
+  if (b.length) { const f = document.createElement('div'); f.className = 'bagfoot'; f.innerHTML = `<div><span>小計</span><b>${pence(bagTotal())}</b></div><small>運費與稅金於 Stripe 結帳頁確認</small><button class="cta gold" id="bPay">安全結帳 · Stripe</button>`; G.append(f); $('bPay').onclick = payBag; }
+  $('cartBar').style.display = 'none'; if ($('pShop').classList.contains('hide')) togglePanel('pShop');
+}
+async function payBag() {
+  const b = ST.bag || []; if (!b.length) return;
+  if (!onSite) { toast('前往 AROMAKER 官方網站完成結帳'); openExternal('https://www.aromaker.com/official-fragrances'); return; }
+  if (!MEM.user) { toast('請先登入會員帳號再結帳'); location.href = siteUrl('/login'); return; }
+  const btn = $('bPay'); if (btn) { btn.disabled = true; btn.textContent = '正在建立安全結帳…'; }
+  try { await loadCatalog(); const lines = b.map(it => { const p = CATALOG.find(c => c.handle === it.handle); if (!p || !p.id) throw new Error(`「${it.title}」目前無法購買`); return { productId: p.id, quantity: it.qty }; });
+    const order = await trpcCall('catalog.createOrderIntent', { lines }); const co = await trpcCall('catalog.createCheckout', { orderIntentReference: order.reference });
+    if (!co || !co.checkoutUrl) throw new Error('結帳頁暫時無法開啟'); ST.lastOrder = order.reference; ST.bag = []; save(); renderBag(); location.href = co.checkoutUrl; }
+  catch (e) { toast(e.message || '結帳暫時失敗，請稍後再試'); if (btn) { btn.disabled = false; btn.textContent = '安全結帳 · Stripe'; } }
+}
+
 function checkout() {
   const c = ST.cart || []; if (!c.length) { toast('心願單是空的，先逛逛吧'); return; }
   closePanels();
@@ -1561,11 +1660,18 @@ function placeOrder(items) {
   ST.cart = []; save(); renderCart(); renderQuests(); burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffd58a, 40); snd('chime');
   toast(`${items.length} 件數位分身已收進梳妝間`);
 }
-$('bCheckout').onclick = checkout;
+$('bCheckout').onclick = () => openBag();
 function openStore(sh) {
   storeMeta(sh);
   $('shopT').textContent = sh.name; $('shopS').textContent = `${sh.sub} · 展示款，加入心願單後可收藏或委託設計`;
   const G = $('shopG'); G.innerHTML = '';
+  const FASH = { couture: 'garment', atelier: 'garment', dress: 'garment', bridal: 'garment', jewel: 'jewellery', ring: 'jewellery', watch: 'watch' }, fk = FASH[sh.item];
+  if (fk) { $('shopS').textContent = `${sh.sub} · 可到 Atelier 智慧試衣鏡試穿，或委託訂製`; const list = LOOK.filter(x => x[1] === fk || (sh.item === 'jewel' && x[1] === 'watch'));
+    for (const [id, kind, zh, col] of list) { const el = document.createElement('div'); el.className = 'card'; el.innerHTML = `<div class="bt" style="background:${sh.col}">${pieceSVG(id, col)}</div><b></b><small></small><div class="p"><button class="try">試衣鏡試穿</button><button class="sv">收藏</button></div>`;
+      el.querySelector('b').textContent = zh; el.querySelector('small').textContent = `${sh.name} · 訂製款`;
+      el.querySelector('.try').onclick = () => { FIT.picks = FIT.picks.filter(x => x[0] !== id[0] || id[0] === 'j').concat(FIT.picks.includes(id) ? [] : [id]); if (cur === 'mall') openFitting(kind); else { toast('智慧試衣鏡在購物中心的 AROMAKER Atelier'); openFitting(kind); } };
+      el.querySelector('.sv').onclick = () => { placeOrder([{ n: zh, shop: sh.name, col: sh.col }]); }; G.append(el); }
+    renderBag(); $('cartBar').style.display = ''; if ($('pShop').classList.contains('hide')) togglePanel('pShop'); return; }
   (STORE_ITEMS[sh.item] || []).forEach((n) => {
     const el = document.createElement('div'); el.className = 'card'; const p = priceOf(n);
     el.innerHTML = `<div class="bt" style="background:${sh.col}"><div style="font-size:46px;line-height:1">${ITEM_ICON[sh.item] || '🛍️'}</div></div><b></b><small></small><div class="p"><span class="pr">展示款</span><button></button></div>`;
@@ -1574,17 +1680,17 @@ function openStore(sh) {
     b.onclick = () => { toggleCart(n, sh.name, p); if (ST.cart.length) ST.cart[ST.cart.length - 1].col = sh.col; openStore(sh); };
     G.append(el);
   });
-  renderCart(); $('cartBar').style.display = '';
+  renderBag(); $('cartBar').style.display = '';
   if ($('pShop').classList.contains('hide')) togglePanel('pShop');
 }
 function openShop(kind) {
   const isF = kind === 'florist'; $('shopT').textContent = isF ? 'The London Florist' : 'AROMAKER 旗艦店';
-  $('shopS').textContent = isF ? '挑一束花帶在身上，之後會出現在你的任務紀錄裡' : '倫敦系列香水 · 點選加入心願單';
+  $('shopS').textContent = isF ? '挑一束花帶在身上，之後會出現在你的任務紀錄裡' : '官方商品可加入購物袋，經 Stripe 安全結帳';
   const G = $('shopG'); G.innerHTML = '';
   if (!isF) for (const [n, d, p, c] of [['Nocturne Discovery Set', '香氛探索組 · 煙燻鳶尾、雪松、琥珀', 95, '#2a2238'], ['Private Atelier Gift', '私人工坊禮盒', 145, '#3a2a1a']]) {
     const el = document.createElement('div'); el.className = 'card';
-    el.innerHTML = `<div class="bt" style="background:${c}">${bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr">${GBP(p)}</span><button>官方購買</button></div>`;
-    el.querySelector('b').textContent = n; el.querySelector('small').textContent = d; el.querySelector('button').onclick = () => openExternal(siteUrl('/official-fragrances')); G.append(el); }
+    el.innerHTML = `<div class="bt" style="background:${c}">${bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr">${GBP(p)}</span><button>加入購物袋</button></div>`;
+    el.querySelector('b').textContent = n; el.querySelector('small').textContent = d; el.querySelector('button').onclick = async () => { await loadCatalog(); const prod = CATALOG.find(x => x.title === n) || { id: null, handle: n.toLowerCase().replace(/\s+/g, '-'), title: n, priceInPence: p * 100 }; addToBag(prod); }; G.append(el); }
   (isF ? BOUQ : BOTTLES).forEach(([n, d, c]) => {
     const el = document.createElement('div'); el.className = 'card';
     el.innerHTML = `<div class="bt" style="background:${isF ? '#f3efe5' : '#0d2420'}">${isF ? bouqSVG(c) : bottleSVG(c)}</div><b></b><small></small><div class="p"><span class="pr">${isF ? '任務花束' : '官方商店 · 英鎊'}</span><button></button></div>`;
@@ -1593,7 +1699,7 @@ function openShop(kind) {
     b.onclick = () => { if (isF) { ST.bouquet = true; ST.bouquetName = n; toast(`你挑了「${n}」`); snd('chime'); renderQuests(); } else { toggleCart(n, 'AROMAKER', 0); const it = ST.cart.find(x => x.n === n); if (it) it.col = '#10302a'; } save(); openShop(kind); };
     G.append(el);
   });
-  renderCart(); $('cartBar').style.display = isF ? 'none' : '';
+  renderBag(); $('cartBar').style.display = isF ? 'none' : '';
   if ($('pShop').classList.contains('hide')) togglePanel('pShop');
 }
 
@@ -1904,7 +2010,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   florist = spawnSpecial('v4', -17.9, 58, PI / 2, 'Olivia', '花藝師');
   W.circles.push({ x: -3.5, z: -40.6, r: .5 });
   for (const d of DEPTS) { const [x, z, f] = d.staffAt; const c = spawnSpecial(d.staff[2], x, z, f, d.staff[0], d.staff[1], ocrowd, OF.scene); OF.circles.push({ x, z, r: .45 }); c.info = d.staff; c.dept = d; OF.staff.push(c); }
-  { const c = spawnSpecial('v4', 16, 12.2, 0, 'Grace', 'AI 接待', ocrowd, OF.scene); c.info = ['Grace', 'AI 接待']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是接待 Grace。', '這一層分成兩層架構：靠窗的是策略幕僚層——市場分析、營運決策、投資；靠這側的是執行層——行銷、影音製作、客服、財務。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
+  { const c = spawnSpecial('v4', 16, 12.2, 0, 'Grace Holloway', 'Orchestrator Agent · 總機', ocrowd, OF.scene); c.info = ['Grace Holloway', 'Orchestrator Agent']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是 Grace Holloway，總機型 Agent：你交代的事先到我這裡，我判斷該派給哪一位同事。', '這一層的每一位同事都是一個 AI Agent：靠窗的是策略層——研究 Ada、規劃 Owen、數據 Vera；這一側是執行層——品牌內容 Iris、影音 Leo、會員服務 Thea、財務 Felix，還有設計工作室的 Rosa。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
   try { setupEstate(); } catch (e) { console.error('estate', e); window.__estErr = String(e && e.stack || e); }
   for (const f of [spawnOfficeStaff, updateOfficeStaff, spawnMall, spawnLobby, spawnAmbassadors, setupInteractions, buildVault, renderQuests]) { try { f(); } catch (e) { console.error(e); } }
   updateLoad();
@@ -1915,7 +2021,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   setTimeout(async () => { for (const [I, cy, k] of [[LB, 2.6, .9], [OF, 2.2, .85], [CB, 1.4, .9]]) { try { bakeRoomEnv(renderer, I.scene, 0, cy, 0, k); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } try { await warm(LB); await warm(OF); await warm(ML); } catch (e) { console.warn(e); } TT.warm = 'done'; }, 600);
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
-  window.__game = { KIOSK, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { KIOSK, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

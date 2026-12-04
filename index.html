@@ -119,6 +119,20 @@ body.skyfly #quest,body.skyfly .hint,body.skyfly #interact,body.skyfly #prompt{v
 #quest:not(.open)::after{content:'點開查看全部';display:block;font-size:10.5px;opacity:.45;margin-top:4px}
 #help{transition:opacity 1.2s}#help.gone{opacity:0}
 #clock{padding:4px 10px;font-size:11.5px}
+
+#pFit{width:min(1040px,96vw);max-height:92vh;overflow:auto}#fitBody{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+@media (max-width:760px){#fitBody{grid-template-columns:1fr}}
+.fit-frame{position:relative;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:linear-gradient(160deg,#f4ede2,#d9ccb4);box-shadow:inset 0 0 0 2px #c9a25a,0 10px 30px rgba(0,0,0,.25)}
+.fit-img{width:100%;height:100%;object-fit:contain;background:#111}.fit-empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;color:#3a2f1c;text-align:center;padding:24px}.fit-empty b{font:600 22px "Cormorant Garamond","Noto Serif TC",serif}.fit-empty span{font-size:13px;opacity:.7}
+.fit-ov{position:absolute;inset:0}.fit-o{position:absolute;transform:translate(-50%,-50%);aspect-ratio:66/92;cursor:grab;touch-action:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.45))}
+.fit-busy{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(10,24,20,.62);color:#f1dfb4;font-size:14px}.fit-busy i{width:46px;height:46px;border-radius:50%;border:3px solid rgba(241,223,180,.25);border-top-color:#f1dfb4;animation:fitspin 1s linear infinite}@keyframes fitspin{to{transform:rotate(360deg)}}
+.fit-acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.fit-up,.fit-btn{cursor:pointer;padding:9px 14px;border-radius:12px;background:rgba(216,187,130,.16);border:1px solid rgba(216,187,130,.45);color:#f1dfb4;font-size:13px;text-decoration:none}
+.fit-tabs{display:flex;gap:6px;margin-bottom:10px}.fit-tabs button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(216,187,130,.35);background:transparent;color:#e9dcbd;cursor:pointer}.fit-tabs button.on{background:#d8bb82;color:#10302a;font-weight:700}
+.fit-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fit-card{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(216,187,130,.25);color:#efe2c4;font-size:12px;cursor:pointer}.fit-card.on{border-color:#f1dfb4;box-shadow:0 0 0 2px #d8bb82;background:rgba(216,187,130,.14)}
+.fit-picked{font-size:12.5px;margin:10px 0 8px;opacity:.85}.fit-consent{display:flex;gap:8px;font-size:12px;line-height:1.5;opacity:.85;align-items:flex-start}.fit-go{width:100%;margin-top:10px;padding:13px;border-radius:14px;border:0;background:linear-gradient(135deg,#f1dfb4,#c9a25a);color:#10302a;font-weight:800;font-size:15px;cursor:pointer}.fit-go:disabled{opacity:.5}
+.fit-note{font-size:11.5px;opacity:.7;margin-top:8px;line-height:1.55}.fit-buy{display:flex;gap:8px;margin-top:12px}#fitSize{width:100%;margin-top:8px}
+.qty{display:flex;align-items:center;gap:6px}.qty button{width:26px;height:26px;border-radius:8px;border:1px solid rgba(216,187,130,.45);background:transparent;color:#f1dfb4;cursor:pointer}.qty em{font-style:normal;min-width:16px;text-align:center}
+.card .p .try,.card .p .sv{padding:6px 10px;font-size:12px}.bagfoot{grid-column:1/-1;margin-top:8px;padding:14px;border-radius:14px;background:rgba(216,187,130,.1);border:1px solid rgba(216,187,130,.35)}.bagfoot div{display:flex;justify-content:space-between;font-size:16px}.bagfoot small{display:block;opacity:.65;margin:6px 0 10px}
 #mapTabs{margin:0 0 10px}
 .pkcard{border-radius:16px;padding:16px 16px 12px;margin:10px 0;border:1px solid rgba(216,187,130,.35)}.pkcard.on{box-shadow:0 0 0 2px #d8bb82,0 0 24px rgba(216,187,130,.35)}
 .pk1{background:linear-gradient(135deg,#f6f0e4,#e3d6bc);color:#3a2f1c}.pk2{background:linear-gradient(135deg,#17191b,#3a3226);color:#efe2c4}.pk3{background:linear-gradient(135deg,#0f3a2e,#062019);color:#f1dfb4}
@@ -315,7 +329,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
     <div id="clock" class="glass"><span id="clockT">--:--</span><span id="wx">晴</span></div>
   <div id="mini" class="glass"><canvas id="miniCv" width="264" height="264"></canvas></div>
   <div id="quest" class="glass"><h3><span>倫敦任務</span><span id="qmin">0/5</span></h3><ul id="qList"></ul></div>
-  <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
+    <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
   <div id="help" class="glass">WASD 移動 · Shift 奔跑 · 空白鍵 跳躍 · E 互動 · F 表情 · 拖曳 轉視角 · M 地圖</div>
   <div id="joy" class="hide"><i></i></div>
   <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">表情</button><button id="bJump">跳躍</button></div>
@@ -323,6 +337,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="toast" class="glass"></div>
 
 <div id="scrim" class="hide"></div>
+<section id="pFit" class="panel glass hide" role="dialog" aria-label="智慧試衣鏡"><button class="x" data-close>×</button><h2>AROMAKER Atelier · 智慧試衣鏡</h2><div class="sub">上傳你的照片，試穿禮服、珠寶與腕錶</div><div id="fitBody"></div></section>
 <section id="pMap" class="panel glass hide" role="dialog" aria-label="世界地圖">
   <button class="x" data-close aria-label="關閉">×</button>
   <h2>世界地圖</h2><div class="sub">倫敦市區與科茲窩莊園 · 點選地點即可快速移動</div>
@@ -358,7 +373,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
   <h2 id="shopT"></h2><div class="sub" id="shopS"></div>
   <div class="grid" id="shopG"></div>
   <div class="cartbar" id="cartBar"><span id="cartTxt">心願單是空的</span><button id="bCheckout">收藏與購買</button></div>
-  <div class="note">展示用商品資料，之後可直接串接 AROMAKER 官網的商品與購物系統。</div>
+  <div class="note">官方商品經 Stripe 安全付款；訂製款可在 Atelier 智慧試衣鏡試穿後委託設計。</div>
 </section>
 <section id="dlg" class="glass hide"><div class="who" id="dWho"></div><p id="dTxt"></p><div class="ch" id="dCh"></div></section>
 <section id="intro" class="hide"><div class="bg"></div><video id="introV" playsinline webkit-playsinline preload="none" poster="sprites/world_first.webp"></video>

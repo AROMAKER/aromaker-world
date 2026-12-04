@@ -409,6 +409,33 @@ export function buildMall(renderer, goldM) {
     vase(U(10.2), zb - .6, 1.3); vase(U(10.2), za + .6, 1.1);
     sh.inside = new THREE.Vector2(U(3.8), zc + 1.6);
     O.clerks.push([U(7.7), zc - 1.0, faceTo(U(7.7), zc - 1.0, U(8.9), zc - 3.4)]); O.clerks.push([U(8.4), zc + .4, faceTo(U(8.4), zc + .4, U(7.4), zc - 1.6)]);
+    O.spots.mirror = V(U(7.9), 0, zc - 2.5);
+    { // fitting rooms with heavy velvet curtains, a jewellery & watch vitrine, pendant lights — a real salon, not a set
+      const velvet = new THREE.MeshPhysicalMaterial({ color: 0x4a2440, roughness: .85, sheen: 1, sheenColor: new THREE.Color(0xd9a0c8), sheenRoughness: .4 });
+      const brass = goldM, walnut = PM({ color: 0x5a3a26, roughness: .45, clearcoat: .6 });
+      for (const [z0, z1] of [[zc + .4, zc + 2.2], [zc + 2.5, zc + 4.3]]) { const zcn = (z0 + z1) / 2, w = z1 - z0;
+        add(RB(.08, 2.7, w + .1), PM({ color: 0xf2ece3, roughness: .5 }), U(8.7), 1.35, z0 - .02); add(RB(.08, 2.7, .08), PM({ color: 0xf2ece3, roughness: .5 }), U(9.7), 1.35, z0);
+        add(new THREE.CylinderGeometry(.018, .018, w, 10).rotateX(PI / 2), brass, U(8.62), 2.45, zcn, { cast: false });
+        const cg = new THREE.PlaneGeometry(w * .62, 2.35, 48, 1), cp = cg.attributes.position; for (let i = 0; i < cp.count; i++) { const x = cp.getX(i); cp.setZ(i, Math.sin(x * 26) * .045 + Math.sin(x * 9) * .02); } cg.computeVertexNormals();
+        for (const side of [-1, 1]) add(cg, velvet, U(8.6), 1.24, zcn + side * w * .2, { ry: SAL.atelier.s > 0 ? -PI / 2 : PI / 2 });
+        add(RB(.06, .5, .38), walnut, U(10.3), .25, zcn); add(new THREE.CylinderGeometry(.22, .24, .42, 24), PM({ color: 0xe9dccb, roughness: .9 }), U(10.1), .21, zcn - .45);
+        box(Math.min(U(8.6), U(10.7)), Math.max(U(8.6), U(10.7)), z0, z1); }
+      // vitrine: brass-framed glass case with velvet trays of jewellery and watches on cushions
+      const vx = U(2.1), vz = zc + 3.0;
+      add(RB(.7, .9, 1.7), walnut, vx, .45, vz); add(RB(.66, .04, 1.66), PM({ color: 0x24161f, roughness: .9 }), vx, .92, vz, { cast: false });
+      add(RB(.68, .42, 1.68), PM({ color: 0xf4faff, transparent: true, opacity: .07, roughness: 0, metalness: 0, depthWrite: false, envMapIntensity: 1.2 }), vx, 1.13, vz, { cast: false });
+      for (const [dx, dz] of [[-.34, -.84], [.34, -.84], [-.34, .84], [.34, .84]]) add(new THREE.CylinderGeometry(.012, .012, .44, 6), brass, vx + dx, 1.13, vz + dz, { cast: false });
+      const gem = PM({ color: 0xffffff, roughness: 0, metalness: .2, emissive: 0xbfe0ff, emissiveIntensity: .35, envMapIntensity: 3 }), sap = PM({ color: 0x1f3aa8, roughness: .05, emissive: 0x10206a, emissiveIntensity: .3 }), pearl = PM({ color: 0xf4efe6, roughness: .25, clearcoat: 1 });
+      for (let k = 0; k < 7; k++) { const z = vz - .7 + k * .23; add(new THREE.TorusGeometry(.06, .006, 6, 24).rotateX(PI / 2), brass, vx - .14, .95, z, { cast: false }); add(new THREE.OctahedronGeometry(.018, 0), k % 3 === 1 ? sap : gem, vx - .14, .95, z + .06, { cast: false }); }
+      for (let k = 0; k < 5; k++) { const z = vz - .6 + k * .3; add(new THREE.SphereGeometry(.016, 12, 8), pearl, vx + .02, .945, z, { cast: false }); add(new THREE.SphereGeometry(.016, 12, 8), pearl, vx + .06, .945, z, { cast: false }); }
+      for (let k = 0; k < 3; k++) { const z = vz - .55 + k * .55; add(new THREE.CylinderGeometry(.055, .055, .1, 20).rotateZ(PI / 2), PM({ color: 0x2a2420, roughness: .9 }), vx + .18, .99, z, { cast: false }); add(new THREE.TorusGeometry(.052, .012, 8, 28).rotateZ(PI / 2), [brass, PM({ color: 0xcfd4d8, metalness: 1, roughness: .2 }), brass][k], vx + .18, .99, z, { cast: false });
+        add(new THREE.CylinderGeometry(.03, .03, .012, 24).rotateZ(PI / 2), PM({ color: [0xf3ead8, 0x16224a, 0xf4efe6][k], roughness: .2 }), vx + .245, .99, z, { cast: false }); }
+      box(vx - .4, vx + .4, vz - .9, vz + .9);
+      // pendant lights over the vitrine and the fitting podium
+      for (const [px, pz] of [[vx, vz - .5], [vx, vz + .5], [U(6.4), zc - 1]]) { add(new THREE.CylinderGeometry(.004, .004, 1.6, 4), brass, px, 3.0, pz, { cast: false }); add(new THREE.ConeGeometry(.16, .2, 24, 1, true), brass, px, 2.15, pz, { cast: false }); add(new THREE.SphereGeometry(.06, 12, 8), M({ color: 0xfff6e0, emissive: 0xffd9a0, emissiveIntensity: 2.2 }), px, 2.08, pz, { cast: false }); glow(px, pz, 1.4, 1.4, 0xffd9a0, .45); }
+      // round fitting podium in front of the smart mirror
+      add(new THREE.CylinderGeometry(.75, .78, .12, 48), PM({ color: 0xf6f1ea, roughness: .25, clearcoat: .8 }), U(7.9), .06, zc - 2.5, { cast: false }); add(new THREE.TorusGeometry(.77, .015, 6, 60).rotateX(PI / 2), led, U(7.9), .125, zc - 2.5, { cast: false });
+    }
   }
   { // ⑤ PARFUM BAR — backlit black shelving, glass flower columns, stainless curved counter, cloches, tulip chairs
     const { U, zc, za, zb, aF, sh } = SAL.parfum;

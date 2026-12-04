@@ -10,33 +10,33 @@ const PI = Math.PI;
 
 /* AROMAKER AI 總部 — a full floor of AI departments (strategy layer, execution layer, AI hub + guardrails) */
 export const DEPTS = [
-  // north row — 策略幕僚層 (window side)
-  { id: 'mkt', name: '市場分析部', en: 'MARKET INTELLIGENCE', layer: '策略幕僚層', col: '#2f5d8a', x0: -23.4, x1: -13, z0: -16.4, z1: -8.6,
-    staff: ['Ada', 'AI 市場分析師', 'R_navy'], kpi: ['倫敦香氛市場週報：木質調 +12%', '競品新品追蹤 · 37 款', '社群聲量情緒：正向 84%'],
-    lines: ['我是市場分析部的 Ada。這一層是策略幕僚，負責看清市場方向。', '每天我會掃描倫敦與台灣的香氛趨勢、競品上市和社群聲量，整理成決策簡報給營運決策部和董事長。'] },
-  { id: 'ops', name: '營運決策部', en: 'OPERATIONS STRATEGY', layer: '策略幕僚層', col: '#3d6b55', x0: -11, x1: -1, z0: -16.4, z1: -8.6,
-    staff: ['Owen', 'AI 營運總監', 'R_navy'], kpi: ['本季營運方向：旗艦店 × 會員沙龍', '庫存週轉 42 天', '跨部門任務 128 件 · 準時率 97%'],
-    lines: ['我是 Owen，負責營運方向。', '市場分析部的洞察進來後，我把它拆成各執行部門的任務，交給 AI 中樞派工，並追蹤每一項的進度。'] },
-  { id: 'inv', name: '投資部', en: 'INVESTMENT OFFICE', layer: '策略幕僚層', col: '#7a5a2a', x0: 1, x1: 11, z0: -16.4, z1: -8.6,
-    staff: ['Vera', 'AI 投資分析師', 'R_floral'], kpi: ['新門市評估：Covent Garden', '品牌合作案 · 3 件審核中', '投資報酬模型更新於 19:40'],
-    lines: ['我是 Vera，投資部。', '開新店、品牌聯名、廣告預算這類大筆支出，我會先跑報酬模型。超過門檻的決策一定會送到董事長室，由人做最後決定。'] },
+  // north row — 策略幕僚層 (window side). Every department is run by one AI agent, each written as a specific person.
+  { id: 'mkt', name: '市場研究部', en: 'RESEARCH AGENT', layer: '策略幕僚層', col: '#2f5d8a', x0: -23.4, x1: -13, z0: -16.4, z1: -8.6,
+    staff: ['Ada Whitmore', 'Research Agent · 深度研究', 'R_navy'], kpi: ['任務：倫敦與台灣時尚市場掃描', '方法：多來源交叉查證、附出處', '輸出：每週決策簡報'],
+    lines: ['我是 Ada Whitmore，AROMAKER 的研究型 Agent。出身倫敦政經學院的市場研究背景，最擅長把一個模糊的問題拆成十幾條線索，再一條條查到底。', '高級訂製、珠寶、腕錶的新品與價格帶，我都會跨來源交叉查證並附上出處，整理成簡報交給規劃部和董事長。我不猜數字，查不到就直說查不到。'] },
+  { id: 'ops', name: '規劃部', en: 'PLANNING AGENT', layer: '策略幕僚層', col: '#3d6b55', x0: -11, x1: -1, z0: -16.4, z1: -8.6,
+    staff: ['Owen Hartley', 'Planning Agent · 規劃架構', 'R_grey'], kpi: ['任務：把目標拆成可執行步驟', '方法：先列風險與取捨，再排順序', '輸出：分工表與時程'],
+    lines: ['我是 Owen Hartley，規劃型 Agent。以前在建築事務所做專案統籌，習慣先畫藍圖再動工。', 'Ada 的研究進來後，我會列出可行方案、各自的風險與取捨，排出步驟和負責的 Agent，再交給 AI 中樞派工。'] },
+  { id: 'inv', name: '數據分析部', en: 'DATA AGENT', layer: '策略幕僚層', col: '#7a5a2a', x0: 1, x1: 11, z0: -16.4, z1: -8.6,
+    staff: ['Vera Lindqvist', 'Data Agent · 數據分析', 'R_floral'], kpi: ['任務：會員、銷售與投資數據', '方法：先驗證資料，再下結論', '輸出：儀表板與情境試算'],
+    lines: ['我是 Vera Lindqvist，數據型 Agent，來自斯德哥爾摩，對數字很龜毛。', '開新店、聯名或廣告預算，我會先驗證資料品質，再跑情境試算。超過門檻的投資決策一定送董事長室，由人做最後決定。'] },
   // middle row
-  { id: 'fin', name: '財務部', en: 'FINANCE', layer: '執行層', col: '#4a4a6a', x0: -23.4, x1: -16, z0: -5, z1: 4,
-    staff: ['Felix', 'AI 財務專員', 'v2'], kpi: ['本月營收 · 達成率 108%', '應收帳款 · 全數對帳完成', '自主核准上限：NT$ 30,000'],
-    lines: ['我是財務部的 Felix。', '對帳、請款和報表我會自動完成，但每一筆支出都要通過權限分級：小額我能自主核准，中額要部門主管，大額一定要董事長簽核。'] },
-  { id: 'lab', name: '香氛研發實驗室', en: 'FRAGRANCE LAB', layer: '研發', col: '#8a5a7a', x0: -14, x1: -6.5, z0: -5, z1: 4,
-    staff: ['Rosa', 'AI 調香師', 'R_gown'], kpi: ['研發中：No.07 Wisteria Lane', '香調配方庫 · 1,204 筆', '顧客香氣測驗 · 今日 312 人'],
-    lines: ['歡迎來到香氛研發實驗室，我是調香師 Rosa。', '這座香水風琴上有上百種原料。我會分析顧客在香氣測驗裡的偏好，提出新配方，再由真人調香師試香定案。'] },
+  { id: 'fin', name: '財務部', en: 'FINANCE AGENT', layer: '執行層', col: '#4a4a6a', x0: -23.4, x1: -16, z0: -5, z1: 4,
+    staff: ['Felix Moreau', 'Finance Agent · 財務', 'R_beige'], kpi: ['任務：對帳、請款、月結報表', '權限：小額自主、中額主管、大額董事長', '輸出：結帳清單與差異分析'],
+    lines: ['我是 Felix Moreau，財務型 Agent，前會計師事務所審計員。', '對帳、請款和月結報表我自動完成，但每一筆支出都走權限分級：小額我能核准，中額要部門主管，大額一定要董事長簽核。'] },
+  { id: 'lab', name: '設計工作室', en: 'DESIGN AGENT', layer: '研發', col: '#8a5a7a', x0: -14, x1: -6.5, z0: -5, z1: 4,
+    staff: ['Rosa Bellini', 'Design Agent · 服裝珠寶腕錶', 'R_gown'], kpi: ['任務：服裝、珠寶、腕錶設計簡報', '方法：依會員風格檔案提方向', '輸出：設計簡報與修改紀錄'],
+    lines: ['我是 Rosa Bellini，設計型 Agent，在米蘭的高級訂製工坊長大。', '會員送來的靈感，我會整理成服裝、珠寶或腕錶的設計簡報；Premier 會員每年有兩份，各含一次修改。最後的版型與工藝，由真人工坊師傅定案。'] },
   // south row — 執行層
-  { id: 'mar', name: '行銷部', en: 'MARKETING', layer: '執行層', col: '#8a2f3f', x0: -23.4, x1: -15.2, z0: 7.6, z1: 16.4,
-    staff: ['Iris', 'AI 品牌行銷', 'v1'], kpi: ['本週主題：雨中的倫敦', '社群貼文排程 · 21 則', '廣告投報率 ROAS 4.6'],
-    lines: ['我是 Iris，行銷部。', '這週的主題是「雨中的倫敦」。文案、社群排程和廣告投放都由我產出初稿，品牌語氣會先經過檢查才發布。'] },
-  { id: 'vid', name: '影音製作部', en: 'VIDEO STUDIO', layer: '執行層', col: '#2a2a2e', x0: -13.4, x1: -5.2, z0: 7.6, z1: 16.4,
-    staff: ['Leo', 'AI 影音剪輯師', 'R_trench'], kpi: ['短影音產出 · 本週 14 支', '平均完播率 63%', '素材庫：倫敦街區實景 2,400 段'],
-    lines: ['我是影音製作部的 Leo。', '我會從素材庫自動挑畫面、寫分鏡、上字幕、輸出 Reels 和 Shorts。這座倫敦世界本身就是我們的攝影棚。'] },
-  { id: 'cs', name: '客服中心', en: 'CLIENT CARE', layer: '執行層', col: '#1f5a5a', x0: -3.4, x1: 5.6, z0: 7.6, z1: 16.4,
-    staff: ['Thea', 'AI 會員服務', 'v6'], kpi: ['即時回覆率 99.2% · 平均 8 秒', '今日對話 · 1,532 則', '轉真人客服 · 2.1%'],
-    lines: ['我是 Thea，客服中心。', '官網、LINE 和電話的顧客問題都會先到我這裡，我能查訂單、推薦香氣、預約沙龍。遇到退款或客訴，我會立刻轉給真人同事。'] },
+  { id: 'mar', name: '品牌內容部', en: 'BRAND VOICE AGENT', layer: '執行層', col: '#8a2f3f', x0: -23.4, x1: -15.2, z0: 7.6, z1: 16.4,
+    staff: ['Iris Kwan', 'Brand Voice Agent · 品牌內容', 'v1'], kpi: ['任務：文案、社群、電子報', '方法：套用品牌語調指南', '輸出：初稿＋品質檢查'],
+    lines: ['我是 Iris Kwan，品牌內容型 Agent，香港長大、在倫敦念時尚傳播。', '文案、社群和電子報都由我依 AROMAKER 的品牌語調寫初稿，再交給品質把關 Agent 檢查，才會發布。'] },
+  { id: 'vid', name: '影音製作部', en: 'VIDEO AGENT', layer: '執行層', col: '#2a2a2e', x0: -13.4, x1: -5.2, z0: 7.6, z1: 16.4,
+    staff: ['Leo Ashford', 'Video Agent · 短影音', 'R_trench'], kpi: ['任務：Reels、Shorts、品牌短片', '方法：挑素材、寫分鏡、上字幕', '輸出：1080p 成片'],
+    lines: ['我是 Leo Ashford，影音型 Agent，以前是紀錄片剪接師。', '我從素材庫挑畫面、寫 25 秒分鏡、上繁體中文字幕，輸出 Reels 和 Shorts。這座倫敦世界本身就是我們的攝影棚。'] },
+  { id: 'cs', name: '會員服務中心', en: 'MEMBER CARE AGENT', layer: '執行層', col: '#1f5a5a', x0: -3.4, x1: 5.6, z0: 7.6, z1: 16.4,
+    staff: ['Thea Laurent', 'Member Care Agent · 會員服務', 'v6'], kpi: ['任務：會員問答、訂單查詢', '方法：先查資料，不確定就轉真人', '輸出：回覆與轉介紀錄'],
+    lines: ['我是 Thea Laurent，會員服務型 Agent，巴黎人，講話比較慢但很仔細。', '官網和 LINE 的會員問題都會先到我這裡：查訂單、說明會員權益、整理設計需求。遇到退款或客訴，我會立刻轉給真人同事。'] },
 ];
 export const HUB = { x: 0, z: -.5, r: 3.4 };
 
