@@ -36,13 +36,13 @@ const canvas = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); T.setRenderer(renderer);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NoToneMapping;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 T.setAniso(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 6000);
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb9c9d6, 90, 650);
 
-const QUAL = { low: { dpr: 1.25, sh: 1024, bloom: false, ao: false, npc: 12 }, mid: { dpr: 2, sh: 2048, bloom: true, ao: false, npc: 22 }, high: { dpr: 2.5, sh: 4096, bloom: true, ao: true, npc: 34 } };
+const QUAL = { low: { dpr: 1.5, sh: 1024, bloom: false, ao: false, npc: 12 }, mid: { dpr: 2.5, sh: 2048, bloom: true, ao: false, npc: 22 }, high: { dpr: 3, sh: 4096, bloom: true, ao: true, npc: 34 } };
 const NPCN = { low: 34, mid: 70, high: 100 };
 let composer, bloom, gtao, grade, renderPass;
 const GradeShader = {
@@ -73,11 +73,22 @@ function setupComposer() {
   grade = new ShaderPass(GradeShader); composer.addPass(grade);
 }
 setupComposer();
+// adaptive resolution: start at a safe density, step it up while frames are fast, down when they are slow
+const GOV = { dpr: 0, ema: 1 / 60, n: 0, good: 0, aoOff: false };
+const dprMax = () => Math.min(devicePixelRatio, QUAL[S.q].dpr), dprMin = () => Math.min(devicePixelRatio, S.q === 'low' ? 1 : 1.25);
+function dprNow() { if (!GOV.dpr) GOV.dpr = Math.min(dprMax(), Math.max(dprMin(), TOUCH ? 1.75 : 2)); return Math.min(GOV.dpr, dprMax()); }
+function govern(raw) {
+  if (!inGame || document.hidden || raw > .25) return; GOV.ema += (raw - GOV.ema) * .05; if (++GOV.n < 45) return; GOV.n = 0;
+  const fps = 1 / GOV.ema, cur0 = dprNow();
+  if (fps < 46) { GOV.good = 0; if (cur0 > dprMin() + .01) { GOV.dpr = Math.max(dprMin(), cur0 - .25); resize(); } else if (QUAL[S.q].ao && gtao.enabled) { gtao.enabled = false; GOV.aoOff = true; } }
+  else if (fps > 57) { if (++GOV.good >= 3 && cur0 < dprMax() - .01) { GOV.good = 0; GOV.dpr = Math.min(dprMax(), cur0 + .25); resize(); } }
+  else GOV.good = 0;
+}
 function resize() {
   const w = innerWidth, h = innerHeight, q = QUAL[S.q];
-  renderer.setPixelRatio(Math.min(devicePixelRatio, q.dpr)); renderer.setSize(w, h, false); if (grade) { const pr = renderer.getPixelRatio(); grade.uniforms.uPx.value.set(1 / (w * pr), 1 / (h * pr)); }
-  composer.setPixelRatio(Math.min(devicePixelRatio, q.dpr)); composer.setSize(w, h);
-  gtao.enabled = q.ao; bloom.enabled = q.bloom;
+  renderer.setPixelRatio(dprNow()); renderer.setSize(w, h, false); if (grade) { const pr = renderer.getPixelRatio(); grade.uniforms.uPx.value.set(1 / (w * pr), 1 / (h * pr)); }
+  composer.setPixelRatio(dprNow()); composer.setSize(w, h);
+  gtao.enabled = q.ao && !GOV.aoOff; bloom.enabled = q.bloom;
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
@@ -140,7 +151,8 @@ const goldTint = { gold: [0xc9a465, '#d8bb82', '#f1dfb4'], rose: [0xd39a86, '#e3
 /* ---------------- characters (sprites cut from the AROMAKER character sheet) ---------------- */
 const SPR = ['mascot', 'p_wine', 'p_ivory', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'people'];
 const RV = ['R_navy', 'R_navy', 'R_navy', 'R_gown', 'R_trench', 'R_trench', 'R_grey', 'R_floral'];
-const streetV = () => rpick(NPCV);
+const RVT = ['R_navy', 'R_beige', 'R_black', 'R_gown', 'R_trench', 'R_grey', 'R_floral'];
+const streetV = () => Math.random() < .45 ? rpick(RVT) : rpick(NPCV);
 const NPCV = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v1', 'v3', 'mascot'];
 let crowd = null, ocrowd = null, mcrowd = null, lcrowd = null, faceTex = [];
 const crowds = {};
@@ -226,7 +238,7 @@ let player = null, cur = 'city', inGame = false, ride = null;
 function spawnPlayer() {
   if (player) { for (const k in player.hs) crowds[k].setVariant(player.hs[k], playerVariant()); return player; }
   player = { g: new THREE.Group(), vel: new THREE.Vector3(), face: 0, y: 0, vy: 0, grounded: true, onRing: false, stepPh: 0, hs: {} };
-  for (const k in crowds) { player.hs[k] = crowds[k].add(playerVariant()); player.hs[k].visible = false; }
+  for (const k in crowds) { player.hs[k] = crowds[k].add(playerVariant()); player.hs[k].visible = false; player.hs[k].plain = true; }
   player.h = player.hs.city; player.h.visible = true; return player;
 }
 function placePlayer(x, z, face, sc = 'city', walkIn = 0) {
@@ -502,7 +514,7 @@ function updateOfficeStaff() { }
 /* ---------------- named characters + labels ---------------- */
 function labelSprite(t, sub, scale = 1) { const tx = new THREE.CanvasTexture(T.label(t, sub)); tx.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true })); s.scale.set(2 * scale, .5 * scale, 1); s.renderOrder = 10; return s; }
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
-  const c = (cr || crowd).add(variant, x, z); c.face = face;
+  const c = (cr || crowd).add(variant, x, z); c.face = face; c.plain = true;
   const l = labelSprite(name, role, .9); l.position.set(x, 2.1, z); (sc || scene).add(l); c.label = l; return c;
 }
 
@@ -1017,7 +1029,7 @@ seg('sAcc', 'acc', applyAccent); seg('sWx', 'wx', () => applyTime(S.t)); seg('sQ
 $('bReset').onclick = () => { ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0, ch: 0, rank: 0, vault: Array(9).fill(0), photos: 0, intro: true }; orbs.forEach(o => o.g.visible = true); VAULT.forEach(v => v.g.visible = true); lastXp = null; S.char = 'black'; if (player) spawnPlayer(); renderQuests(); save(); toast('遊戲進度已重設'); };
 $('bTitle').onclick = () => { closePanels(); toTitle(); };
 function applyAccent() { const a = goldTint[S.acc]; for (const m of W.gold) m.color.setHex(a[0]); document.documentElement.style.setProperty('--gold', a[1]); document.documentElement.style.setProperty('--gold2', a[2]); }
-function applyQuality() { const q = QUAL[S.q]; resize(); sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } applyNpcCount(); }
+function applyQuality() { const q = QUAL[S.q]; GOV.dpr = 0; GOV.aoOff = false; resize(); sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } applyNpcCount(); }
 
 /* ---------------- map ---------------- */
 const MAPB = { x0: -40, x1: 40, z0: -70, z1: 104 };
@@ -1160,7 +1172,7 @@ function openShop(kind) {
 /* ---------------- scenes ---------------- */
 function setScene(sc) {
   if (ML.video) { if (sc === 'mall') ML.video.play().catch(() => { }); else ML.video.pause(); }
-  cur = sc; const s = sceneOf(sc);
+  cur = sc; const s = sceneOf(sc); try { applyTime(S.t); } catch (e) { }
   renderPass.scene = s; gtao.scene = s;
   sun.castShadow = sc === 'city';
   $('aiFeed').classList.toggle('hide', sc !== 'office'); if (sc === 'office') renderFeed();
@@ -1283,7 +1295,7 @@ function rideLift(dir) {
 function exitOffice() { fadeTo(() => { if (player.g.parent) player.g.parent.remove(player.g); placePlayer(W.spots.officeDoor.x + .5, W.spots.officeDoor.z + 2, 0, 'city'); }); }
 
 const xf = document.createElement('canvas'); xf.id = 'xfade'; document.body.appendChild(xf);
-function renderNow() { const s = sceneOf(cur); if (QUAL[S.q].bloom || QUAL[S.q].ao) composer.render(); else renderer.render(s, camera); }
+function renderNow() { const s = sceneOf(cur); renderer.shadowMap.needsUpdate = true; if (QUAL[S.q].bloom || QUAL[S.q].ao) composer.render(); else renderer.render(s, camera); }
 // dissolve: freeze the current frame, swap the world underneath, and melt the old frame away while the walk continues
 function crossTo(fn) { try { renderNow(); const c = renderer.domElement; xf.width = c.width; xf.height = c.height; xf.getContext('2d').drawImage(c, 0, 0); } catch (e) { } xf.style.transition = 'none'; xf.style.opacity = '1'; fn(); requestAnimationFrame(() => requestAnimationFrame(() => { xf.style.transition = 'opacity .75s cubic-bezier(.4,0,.2,1)'; xf.style.opacity = '0'; })); }
 function fadeTo(fn) { const f = $('fade'); f.classList.add('on'); setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 120); }, 460); }
@@ -1393,9 +1405,9 @@ $('tripMenu').querySelectorAll('button').forEach(b => b.onclick = () => {
 const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime; frameNo++;
+  const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime; frameNo++; govern(raw);
   S.tmode = 19.95; S.t = 19.95;
-  if (frameNo % 3 === 0 || S.tmode !== 'auto') applyTime(S.t);
+  if (frameNo % 20 === 1) applyTime(S.t);
   overcast.position.copy(camera.position); cloudM.uniforms.uTime.value = t; clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
   for (const a of W.anim) a(t, dt);
   for (const m of W.waterMats) { m.normalMap.offset.x = t * .012; m.normalMap.offset.y = t * .02; }
@@ -1430,6 +1442,7 @@ function frame() {
   }
   const s = sceneOf(cur);
   if (W.streakU) W.streakU.value.copy(camera.position);
+  renderer.shadowMap.needsUpdate = S.q === 'high' || frameNo % 2 === 0;
   if (QUAL[S.q].bloom || QUAL[S.q].ao) composer.render(); else renderer.render(s, camera);
 }
 
