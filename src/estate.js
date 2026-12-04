@@ -611,7 +611,7 @@ export function buildEstate(renderer, goldM) {
 
   /* =========================================================== rainbow after the rain */
   const bowM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uA: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'varying vec2 vU; uniform float uA; vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); } void main(){ float t = vU.y; vec3 c = hue(t * .8); float a = smoothstep(0., .15, t) * smoothstep(1., .85, t) * uA * .35; gl_FragColor = vec4(c, a); }' });
+    fragmentShader: 'varying vec2 vU; uniform float uA; vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); } void main(){ float t = vU.y; vec3 c = hue(t * .8); float a = smoothstep(0., .15, t) * (1. - smoothstep(.85, 1., t)) * uA * .35; if (a < .002) discard; gl_FragColor = vec4(c, a); }' });
   { const g = new THREE.RingGeometry(150, 162, 96, 1, 0, PI); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setY(i, (Math.hypot(p.getX(i), p.getY(i)) - 150) / 12);
     const bow = new THREE.Mesh(g, bowM); bow.position.set(-SUN.x * 220, -30, -SUN.z * 220); bow.lookAt(0, -30, 0); bow.userData.dyn = true; bow.renderOrder = -1; scene.add(bow); }
 
@@ -686,6 +686,108 @@ export function buildEstate(renderer, goldM) {
         if (Math.abs(q.p.x) > 34 || Math.abs(q.p.z) > 34) petalSpawn(q); }
       tmp.position.copy(q.p); if (q.p.y <= .015) tmp.rotation.set(-PI / 2, 0, q.rot.z); else tmp.rotation.copy(q.rot); tmp.scale.setScalar(1); tmp.updateMatrix(); petalIM.setMatrixAt(i, tmp.matrix); }
     petalIM.instanceMatrix.needsUpdate = true;
+  });
+
+  /* =========================================================== living details: smoke, mist, butterflies, bees, birds, swans, flag, balloons, glints, lightning */
+  const softT = T.tex(cv(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.45, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); }), { srgb: false });
+  // instanced camera-facing puffs (chimney smoke, pond & meadow mist) in one draw call
+  const PUFF = 260, pOff = new Float32Array(PUFF * 3), pSA = new Float32Array(PUFF * 3), pg = new THREE.InstancedBufferGeometry(), quad = new THREE.PlaneGeometry(1, 1);
+  pg.index = quad.index; pg.setAttribute('position', quad.attributes.position); pg.setAttribute('uv', quad.attributes.uv); pg.setAttribute('aOff', new THREE.InstancedBufferAttribute(pOff, 3)); pg.setAttribute('aSA', new THREE.InstancedBufferAttribute(pSA, 3)); pg.instanceCount = PUFF;
+  const puffM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: true, uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uMap: { value: softT }, uLit: { value: 1 } }]),
+    vertexShader: 'attribute vec3 aOff; attribute vec3 aSA; varying vec2 vUv; varying float vA, vC;\n#include <fog_pars_vertex>\nvoid main(){ vUv = uv; vA = aSA.y; vC = aSA.z; vec4 mvPosition = viewMatrix * vec4(aOff, 1.); mvPosition.xy += position.xy * aSA.x; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}',
+    fragmentShader: 'uniform sampler2D uMap; uniform float uLit; varying vec2 vUv; varying float vA, vC;\n#include <fog_pars_fragment>\nvoid main(){ float a = texture2D(uMap, vUv).a * vA; if (a < .003) discard; gl_FragColor = vec4(mix(vec3(.5, .5, .53), vec3(.97, .97, .96), vC) * uLit, a);\n#include <fog_fragment>\n}' });
+  const puffMesh = new THREE.Mesh(pg, puffM); puffMesh.frustumCulled = false; puffMesh.userData.dyn = true; puffMesh.userData.noAO = true; puffMesh.renderOrder = 2; scene.add(puffMesh);
+  const puffs = Array.from({ length: PUFF }, () => ({ p: new THREE.Vector3(0, -50, 0), v: new THREE.Vector3(), age: 9, life: 1, s0: 1, s1: 2, a: .3, c: 1 })); let puffI = 0;
+  const emit = (x, y, z, vx, vy, vz, life, s0, s1, a, c) => { const q = puffs[puffI++ % PUFF]; q.p.set(x, y, z); q.v.set(vx, vy, vz); q.age = 0; q.life = life; q.s0 = s0; q.s1 = s1; q.a = a; q.c = c; };
+  const CHIM = [[-6.3, 15.8, -24.5], [6.3, 15.8, -24.5], [-12.6, 14.4, -24], [12.6, 14.4, -24], [-5.95, 6.7, 25.5], [11.6, 6.7, 25.5], [27, 6.7, 27.7], [25.9, 6.7, -27]]; const chimAcc = CHIM.map(() => r());
+
+  // butterflies that visit the flowers and rest on them
+  const wingT = T.tex(cv(64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.fillStyle = '#fff'; g.beginPath(); g.ellipse(30, 22, 30, 20, -.25, 0, 7); g.fill(); g.beginPath(); g.ellipse(22, 46, 18, 16, .4, 0, 7); g.fill(); g.fillStyle = 'rgba(20,15,10,.85)'; g.beginPath(); g.ellipse(46, 14, 12, 7, -.3, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); g.arc(50, 13, 3, 0, 7); g.fill(); g.strokeStyle = 'rgba(30,20,10,.6)'; g.lineWidth = 1.5; for (let k = 0; k < 5; k++) { g.beginPath(); g.moveTo(2, 32); g.lineTo(60 - k * 6, 6 + k * 11); g.stroke(); } }), { srgb: true });
+  const wingM = new THREE.MeshStandardMaterial({ map: wingT, alphaTest: .4, side: THREE.DoubleSide, roughness: .6 });
+  const wingG = new THREE.PlaneGeometry(1, 1).translate(.5, .5, 0).rotateX(-PI / 2);
+  const BN = 30, bL = new THREE.InstancedMesh(wingG, wingM, BN), bR = new THREE.InstancedMesh(wingG, wingM, BN); for (const m of [bL, bR]) { m.frustumCulled = false; m.userData.dyn = true; m.userData.noAO = true; scene.add(m); }
+  const flowerSpots = []; for (const k of ['peony', 'peonyW', 'hydB', 'hydW', 'lav', 'daisy', 'cone', 'rose', 'roseB', 'salvia']) for (const m of (plants[k] || [])) { if (r() < .35) { const e = m.elements; flowerSpots.push(new THREE.Vector3(e[12], e[13] + (e[5] || 1) * .85, e[14])); } }
+  { const cols = [0xff9b3a, 0xfff6e0, 0x7fb0ff, 0xffe066, 0xf6a6d0, 0xd9c0ff]; const c = new THREE.Color(); for (let i = 0; i < BN; i++) { c.setHex(cols[i % cols.length]); bL.setColorAt(i, c); bR.setColorAt(i, c); } }
+  const flies = Array.from({ length: BN }, () => ({ p: flowerSpots.length ? flowerSpots[Math.floor(r() * flowerSpots.length)].clone().add(new THREE.Vector3(0, .5, 0)) : new THREE.Vector3(), tg: null, rest: 0, h: r() * 7, ph: r() * 7, sz: rr(.07, .1) }));
+  // bees over the lavender
+  const BEE = 70, beeP = new Float32Array(BEE * 3), beeH = Array.from({ length: BEE }, () => [rr(7.5, 29.5), rr(-.5, 20.5), r() * 7]); const beeG = new THREE.BufferGeometry(); beeG.setAttribute('position', new THREE.BufferAttribute(beeP, 3));
+  const bees = new THREE.Points(beeG, new THREE.PointsMaterial({ color: 0x3a2a08, size: .035 })); bees.frustumCulled = false; bees.userData.dyn = true; bees.userData.noAO = true; scene.add(bees);
+  // a flock of birds wheeling over the estate
+  const birdM = new THREE.MeshBasicMaterial({ color: 0x2a2a2e, side: THREE.DoubleSide, fog: true }), birdG = new THREE.BufferGeometry(); birdG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.12, 0, 0, .12, .5, 0, .02], 3)); birdG.computeVertexNormals();
+  const FN2 = 16, wL = new THREE.InstancedMesh(birdG, birdM, FN2), wR = new THREE.InstancedMesh(birdG, birdM, FN2); for (const m of [wL, wR]) { m.frustumCulled = false; m.userData.dyn = true; m.userData.noAO = true; scene.add(m); }
+  const flock = Array.from({ length: FN2 }, (_, i) => ({ off: new THREE.Vector3(-Math.floor((i + 1) / 2) * 1.6, rr(-.6, .6), (i % 2 ? 1 : -1) * Math.floor((i + 1) / 2) * 1.3), ph: r() * 7 }));
+  // swans gliding on the pond, leaving a wake
+  const swans = []; { const white = M({ color: 0xf8f6f0, roughness: .55 }), beak = M({ color: 0xe0782a, roughness: .5 }), blk = M({ color: 0x111111 });
+    for (let k = 0; k < 2; k++) { const g = new THREE.Group(); g.userData.dyn = true; scene.add(g);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(.32, 18, 12).scale(1.5, .7, .9), white); body.position.y = .12; body.castShadow = true; g.add(body);
+      const tail = new THREE.Mesh(new THREE.ConeGeometry(.16, .32, 10).rotateZ(PI / 2 + .5), white); tail.position.set(-.5, .22, 0); g.add(tail);
+      const neck = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.35, .2, 0), new THREE.Vector3(.48, .45, 0), new THREE.Vector3(.4, .72, 0), new THREE.Vector3(.5, .86, 0)]), 16, .05, 8), white); neck.castShadow = true; g.add(neck);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.07, 12, 8).scale(1.3, 1, 1), white); head.position.set(.53, .87, 0); g.add(head);
+      const bk = new THREE.Mesh(new THREE.ConeGeometry(.03, .13, 8).rotateZ(-PI / 2), beak); bk.position.set(.65, .85, 0); g.add(bk); const ey = new THREE.Mesh(new THREE.SphereGeometry(.015, 6, 4), blk); ey.position.set(.57, .9, .055); g.add(ey);
+      swans.push({ g, ph: k * 2.7, rx: 2.8 - k * .7, rz: 2.2 - k * .5, wake: 0, last: new THREE.Vector3() }); } }
+  // AROMAKER house flag on the main ridge, rippling with the wind
+  { const poleY = 12.2; add(new THREE.CylinderGeometry(.05, .07, 4.4, 8), M({ color: 0xeeeeea, roughness: .4 }), 0, poleY + 2.2, -24.5); add(new THREE.SphereGeometry(.1, 10, 8), M({ color: 0xc9a25a, metalness: 1, roughness: .3 }), 0, poleY + 4.45, -24.5);
+    const flagT = T.tex(cv(512, 296, (g, w, h) => { g.fillStyle = '#1f3a2c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#c9a25a'; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.fillStyle = '#e8d3a0'; g.textAlign = 'center'; g.font = '600 70px "Cormorant Garamond", serif'; g.fillText('AROMAKER', w / 2, h / 2 + 10); g.font = '500 28px "Cormorant Garamond", serif'; g.fillText('L O N D O N', w / 2, h / 2 + 58); }));
+    const flagM = M({ map: flagT, side: THREE.DoubleSide, roughness: .85 });
+    flagM.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, WU); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT, uGust;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fu = uv.x; float amp = .06 + uGust * .22; transformed.z += (sin(fu * 7. - uT * (5. + uGust * 6.)) * .6 + sin(fu * 13. - uT * 9. + uv.y * 3.) * .25) * amp * fu * 1.4; transformed.y -= fu * fu * .45 * max(0., .6 - uGust); transformed.x -= fu * fu * .25 * max(0., .6 - uGust);'); };
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5, 28, 12).translate(1.3, -.75, 0), flagM); fl.position.set(0, poleY + 4.3, -24.5); fl.rotation.y = -Math.atan2(.5, .86); fl.castShadow = true; fl.userData.dyn = true; scene.add(fl); }
+  // hot-air balloons drifting over the Cotswold hills
+  const balloons = []; { const prof = [[0, -1.2], [.35, -1.1], [.9, -.6], [1.35, .2], [1.55, 1.1], [1.45, 1.9], [1.05, 2.55], [.5, 2.9], [0, 3]].map(([a, b]) => new THREE.Vector2(a * 5, b * 5));
+    for (const [cols, x, y, z] of [[['#c8323a', '#f2e6c8', '#2a4a8a'], -40, 62, -150], [['#1f3a2c', '#e8d3a0', '#1f3a2c'], 90, 78, -120], [['#f0a030', '#d8304a', '#f6e8b0'], -150, 70, -60]]) {
+      const tx = T.tex(cv(256, 64, (g, w, h) => { for (let i = 0; i < 12; i++) { g.fillStyle = cols[i % 3]; g.fillRect(i * w / 12, 0, w / 12 + 1, h); } }));
+      const g = new THREE.Group(); g.position.set(x, y, z); g.userData.dyn = true; scene.add(g);
+      const env = new THREE.Mesh(new THREE.LatheGeometry(prof, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: .7 })); g.add(env);
+      const bas = new THREE.Mesh(RB(1.6, 1.2, 1.6), M({ color: 0x8a6a40, roughness: .9 })); bas.position.y = -9.6; g.add(bas);
+      const rp = []; for (const [a, b] of [[-.75, -.75], [.75, -.75], [-.75, .75], [.75, .75]]) rp.push(a, -9, b, a * 2.4, -6, b * 2.4); const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); g.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x3a3028 })));
+      const burn = new THREE.Mesh(new THREE.SphereGeometry(.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0 })); burn.position.y = -7.5; g.add(burn);
+      balloons.push({ g, burn, bob: r() * 7, nextBurn: rr(2, 8) }); } }
+  // sun glints dancing on the water
+  const GL = 60, glP = new Float32Array(GL * 3), glG = new THREE.BufferGeometry(); glG.setAttribute('position', new THREE.BufferAttribute(glP, 3));
+  const glM = new THREE.PointsMaterial({ color: 0xffffff, size: .09, map: softT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }); const glints = new THREE.Points(glG, glM); glints.frustumCulled = false; glints.userData.dyn = true; glints.userData.noAO = true; scene.add(glints);
+  // lightning bolt geometry, rebuilt for each strike
+  const boltM = new THREE.MeshBasicMaterial({ color: 0xeef3ff, transparent: true, opacity: 0, fog: false, depthWrite: false }); let bolt = null, lastFlash = 0;
+  const strike = () => { if (bolt) { scene.remove(bolt); bolt.geometry.dispose(); } const a = r() * PI * 2, d = rr(90, 150), x0 = Math.cos(a) * d, z0 = Math.sin(a) * d; const parts = [];
+    const branch = (sx, sy, sz, steps, rad) => { const pts = [new THREE.Vector3(sx, sy, sz)]; let x = sx, y = sy, z = sz; for (let i = 0; i < steps; i++) { x += rr(-5, 5); z += rr(-5, 5); y -= rr(4, 8); pts.push(new THREE.Vector3(x, Math.max(y, hy(x, z)), z)); if (y <= 0) break; if (rad > .3 && r() < .18) branch(x, y, z, 5, rad * .5); }
+      parts.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), pts.length * 3, rad, 4)); };
+    branch(x0, 110, z0, 30, .7); bolt = new THREE.Mesh(mergeGeometries(parts), boltM); bolt.userData.dyn = true; bolt.userData.noAO = true; scene.add(bolt); };
+
+  O.anim.push((t, dt) => {
+    dt = Math.min(dt || .016, .05); const wv = WU.uWind.value, gust = WU.uGust.value, sunny = THREE.MathUtils.clamp(sun.intensity / 2.2, 0, 1), dry = cur.rain < .05, cam = O.getCam ? O.getCam() : null;
+    // smoke from every chimney, bent by the wind; mist over the pond and meadows in fog or after rain
+    CHIM.forEach((c, i) => { chimAcc[i] += dt * (i < 4 ? 2.2 : 1.4); while (chimAcc[i] > 1) { chimAcc[i]--; emit(c[0] + rr(-.15, .15), c[1], c[2] + rr(-.15, .15), wv.x * .3, rr(.5, .8), wv.z * .3, rr(5, 8), .5, rr(2.4, 3.6), .32 + cur.over * .15, .78); } });
+    const mist = Math.max(THREE.MathUtils.clamp((90 - cur.fogF) / 60, 0, 1), W.wet * .6 * (1 - cur.rain));
+    if (mist > .05 && r() < mist * dt * 18) { const k = r(); const [x, z] = k < .45 ? [-25 + rr(-5, 5), 6 + rr(-4, 4)] : k < .75 ? [rr(8, 29), rr(0, 20)] : [rr(-30, 30), rr(-12, 30)]; emit(x, rr(.2, .6), z, wv.x * .15, .015, wv.z * .15, rr(9, 15), 2, rr(5, 8), .13 * mist, 1); }
+    for (let i = 0; i < PUFF; i++) { const q = puffs[i]; q.age += dt; const u = q.age / q.life; const j = i * 3; if (u >= 1) { pSA[j + 1] = 0; continue; }
+      q.v.x += (wv.x * (q.c > .9 ? .3 : 1.1) - q.v.x) * .4 * dt; q.v.z += (wv.z * (q.c > .9 ? .3 : 1.1) - q.v.z) * .4 * dt; q.v.y *= 1 - .25 * dt; q.p.addScaledVector(q.v, dt);
+      pOff[j] = q.p.x; pOff[j + 1] = q.p.y; pOff[j + 2] = q.p.z; pSA[j] = q.s0 + (q.s1 - q.s0) * Math.sqrt(u); pSA[j + 1] = q.a * Math.sin(Math.min(1, u * 4) * PI / 2) * (1 - u); pSA[j + 2] = q.c; }
+    pg.attributes.aOff.needsUpdate = true; pg.attributes.aSA.needsUpdate = true; puffM.uniforms.uLit.value = .55 + sunny * .45 + hemi.intensity * .1;
+    // butterflies: steer to a flower, flutter, rest with slow wing beats, then fly on; shelter (hide) in rain
+    const bfOn = dry && sunny > .35 && cur.fogF > 60; bL.visible = bR.visible = bfOn && flowerSpots.length > 0;
+    if (bL.visible) for (let i = 0; i < BN; i++) { const f = flies[i]; let flap;
+      if (f.rest > 0) { f.rest -= dt; flap = .2 + Math.sin(t * 2 + f.ph) * .25; if (f.rest <= 0) f.tg = null; }
+      else { if (!f.tg) f.tg = flowerSpots[Math.floor(r() * flowerSpots.length)]; const d = new THREE.Vector3().subVectors(f.tg, f.p); const dist = d.length();
+        if (dist < .08) { f.rest = rr(2, 6); flap = .2; } else { const want = Math.atan2(d.x, d.z) + Math.sin(t * 3 + f.ph) * .8; f.h += Math.atan2(Math.sin(want - f.h), Math.cos(want - f.h)) * Math.min(1, dt * 3); const sp = Math.min(1.4, .3 + dist);
+          f.p.x += Math.sin(f.h) * sp * dt + wv.x * gust * .3 * dt; f.p.z += Math.cos(f.h) * sp * dt + wv.z * gust * .3 * dt; f.p.y += (f.tg.y + (dist > 1 ? .6 : 0) - f.p.y) * dt * 1.5 + Math.sin(t * 9 + f.ph) * .4 * dt; flap = .9 + Math.sin(t * 22 + f.ph) * .8; } }
+      for (const [m, s] of [[bL, 1], [bR, -1]]) { tmp.position.copy(f.p); tmp.rotation.set(0, f.h, s * flap, 'YXZ'); tmp.scale.set(f.sz * s, 1, f.sz); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); } }
+    bL.instanceMatrix.needsUpdate = bR.instanceMatrix.needsUpdate = true;
+    // bees
+    bees.visible = dry && sunny > .4; if (bees.visible) { for (let i = 0; i < BEE; i++) { const b = beeH[i]; if (r() < dt * .3) { b[0] = rr(7.5, 29.5); b[1] = rr(-.5, 20.5); } const j = i * 3; const tt = t * 2.3 + b[2]; beeP[j] = b[0] + Math.sin(tt * 3.1) * .35 + Math.sin(tt * 7.3) * .05; beeP[j + 1] = .75 + Math.sin(tt * 2.2) * .12; beeP[j + 2] = b[1] + Math.cos(tt * 2.6) * .35; } beeG.attributes.position.needsUpdate = true; }
+    // bird flock
+    const flyOn = cur.rain < .2 && cur.fogF > 70; wL.visible = wR.visible = flyOn;
+    if (flyOn) { const la = t * .045, lx = Math.cos(la) * 70, lz = Math.sin(la) * 55 - 20, ly = 32 + Math.sin(t * .2) * 4, hd = Math.atan2(-Math.sin(la) * 70, Math.cos(la) * 55);
+      for (let i = 0; i < FN2; i++) { const b = flock[i], o = b.off; const ch = Math.cos(hd), sh = Math.sin(hd); const fx = lx + o.x * sh + o.z * ch + Math.sin(t * .7 + b.ph) * .5, fz = lz + o.x * ch - o.z * sh + Math.cos(t * .6 + b.ph) * .5, fy = ly + o.y + Math.sin(t * 1.3 + b.ph) * .4;
+        const glide = Math.sin(t * .5 + b.ph) > .4, fl = glide ? .12 : Math.sin(t * 11 + b.ph) * .7;
+        for (const [m, s] of [[wL, 1], [wR, -1]]) { tmp.position.set(fx, fy, fz); tmp.rotation.set(0, hd + (s < 0 ? PI : 0), 0, 'YXZ'); tmp.rotation.z = fl * s * (s < 0 ? -1 : 1); tmp.scale.setScalar(1.3); tmp.updateMatrix(); m.setMatrixAt(i, tmp.matrix); } }
+      wL.instanceMatrix.needsUpdate = wR.instanceMatrix.needsUpdate = true; }
+    // swans
+    for (const S2 of swans) { const a = t * .06 + S2.ph, x = -25 + Math.cos(a) * S2.rx, z = 6 + Math.sin(a) * S2.rz; S2.g.position.set(x, .06 + Math.sin(t * 1.3 + S2.ph) * .015, z); S2.g.rotation.y = -Math.atan2(Math.cos(a) * S2.rz, -Math.sin(a) * S2.rx); S2.wake -= dt; if (S2.wake <= 0) { S2.wake = .55; addSplash(x - Math.cos(S2.g.rotation.y) * .5, .08, z + Math.sin(S2.g.rotation.y) * .5, .26); } }
+    // balloons drift with the wind, burners flare now and then
+    const balOn = cur.over < .45 && dry; for (const b of balloons) { b.g.visible = balOn; b.g.position.x += (.6 + wv.x * .8) * dt; b.g.position.z += wv.z * .3 * dt; if (b.g.position.x > 200) b.g.position.x = -200; b.g.position.y += Math.sin(t * .3 + b.bob) * .05 * dt * 10;
+      b.nextBurn -= dt; if (b.nextBurn < 0) { b.nextBurn = rr(4, 10); b.burnT = 1.2; } b.burnT = Math.max(0, (b.burnT || 0) - dt); b.burn.material.opacity = b.burnT > 0 ? .6 + Math.random() * .4 : 0; }
+    // water glints
+    glints.visible = sunny > .45 && cur.rain < .1; if (glints.visible) { for (let i = 0; i < GL; i++) { const j = i * 3; if (r() < .25) { if (i < 18) { const a = r() * PI * 2, d = Math.sqrt(r()) * 2.8; glP[j] = FX + Math.cos(a) * d; glP[j + 1] = .53; glP[j + 2] = FZ + Math.sin(a) * d; } else { const a = r() * PI * 2, d = Math.sqrt(r()) * 4.4; glP[j] = -25 + Math.cos(a) * d * 1.1; glP[j + 1] = .09; glP[j + 2] = 6 + Math.sin(a) * d; } } } glG.attributes.position.needsUpdate = true; glM.opacity = .9 * sunny; }
+    // lightning: a new bolt on each strike, flickering with the flash
+    if (W.flash > .95 && lastFlash < .95) strike(); lastFlash = W.flash; boltM.opacity = W.flash > .02 ? Math.min(1, W.flash * 1.4) * (Math.random() < .85 ? 1 : .3) : 0; if (bolt) bolt.visible = boltM.opacity > 0;
   });
 
   O.bounds = (x, z) => [THREE.MathUtils.clamp(x, -33, 33), THREE.MathUtils.clamp(z, -33, 33)];
