@@ -1747,7 +1747,7 @@ function enterOffice() {
 const KCOL = { brief: '#9fdcff', task: '#d8bb82', done: '#5be39a', auto: '#5be39a', approve: '#ffb347', signed: '#5be39a' };
 function deptPos(id) { if (id === 'ceo') return new THREE.Vector3(19.5, 0, -12); const d = DEPTS.find(x => x.id === id); return new THREE.Vector3((d.x0 + d.x1) / 2, 0, (d.z0 + d.z1) / 2); }
 function renderFeed() {
-  const st = ops.stats; $('aiSt').innerHTML = `<div><b>${st.done.toLocaleString()}</b><span>今日完成任務</span></div><div><b>${st.auto}</b><span>自主核准</span></div><div><b style="color:${st.pending.length ? '#ffb347' : '#fff4dc'}">${st.pending.length}</b><span>待董事長簽核</span></div>`;
+  const st = ops.stats; $('aiSt').innerHTML = `<div><b>${st.done.toLocaleString()}</b><span>本次模擬完成</span></div><div><b>${st.auto}</b><span>自主核准（模擬）</span></div><div><b style="color:${st.pending.length ? '#ffb347' : '#fff4dc'}">${st.pending.length}</b><span>待董事長簽核</span></div>`;
   $('aiLog').innerHTML = ops.log.slice(0, 5).map(e => `<li class="${e.kind === 'approve' ? 'ap' : e.kind === 'signed' ? 'sg' : ''}"><em>${e.time.slice(0, 5)} ${OPSN[e.from]} → ${OPSN[e.to]}</em>${e.text}</li>`).join('');
 }
 const packets = []; let pkTex = null;
