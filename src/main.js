@@ -65,7 +65,7 @@ function setupComposer() {
   composer = new EffectComposer(renderer, rt);
   renderPass = new RenderPass(scene, camera); composer.addPass(renderPass);
   gtao = new GTAOPass(scene, camera, 2, 2); gtao.output = GTAOPass.OUTPUT.Default; gtao.blendIntensity = .85;
-  { const ro = gtao.renderOverride.bind(gtao); gtao.renderOverride = (...args) => { const hid = []; for (const k in crowds) for (const m of crowds[k].meshes()) if (m.visible) { m.visible = false; hid.push(m); } ro(...args); hid.forEach(m => m.visible = true); }; }
+  { const ro = gtao.renderOverride.bind(gtao); gtao.renderOverride = (...args) => { const hid = []; for (const k in crowds) for (const m of crowds[k].meshes()) if (m.visible) { m.visible = false; hid.push(m); } for (const m of gtao.scene.children) if (m.userData.noAO && m.visible) { m.visible = false; hid.push(m); } ro(...args); hid.forEach(m => m.visible = true); }; }
   gtao.updateGtaoMaterial({ radius: .55, distanceExponent: 1.4, thickness: 1.2, scale: 1, samples: 12, distanceFallOff: 1 });
   gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 12 });
   composer.addPass(gtao);
@@ -1058,6 +1058,10 @@ function setupEstate() {
   for (const [x, z, f] of ES.seats) { const c = cr.add(rpick(SEATV), x, z); c.face = f; c.sit = true; }
   for (const [x, z] of [[14, 6], [20, 12], [-20, -12], [4, -18]]) { const c = cr.add(streetV(), x, z); c.face = Math.random() * PI * 2; ES.circles.push({ x, z, r: .35 }); }
   setInterval(() => { if (cur === 'estate') syncPlots(); }, 30000);
+  ES.getPlayer = () => player && player.g.position; ES.getCam = () => camera.position;
+  ES.onThunder = () => { if (!AC || S.snd !== 'on' || cur !== 'estate') return; const t = AC.currentTime, b = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .1); g.gain.exponentialRampToValueAtTime(.0001, t + 2.9); s.connect(lp).connect(g).connect(master); s.start(t); s.stop(t + 3); };
+  let lastWx = ''; setInterval(() => { if (cur === 'estate' && ES.wxName) { const n = ES.wxName(); if (n !== lastWx) { if (lastWx) toast(`莊園天氣轉為${n}`); lastWx = n; } $('wx').textContent = n; } else if (lastWx) { lastWx = ''; $('wx').textContent = { clear: '晴', cloud: '陰', rain: '雨' }[S.wx]; } }, 1000);
+  $('clock').addEventListener('click', () => { if (cur === 'estate' && ES.nextWeather) { const n = ES.nextWeather(); lastWx = n; $('wx').textContent = n; toast(`莊園天氣：${n}（點時鐘可切換）`); } });
 }
 // private bespoke perfumery — AI proposes, a human perfumer signs off
 const BSTEP = [['review', '調香師簽核中'], ['make', '生產中'], ['ship', '已出貨'], ['done', '已送達']];
@@ -1201,7 +1205,7 @@ $('bMap').onclick = () => togglePanel('pMap'); $('bSet').onclick = () => toggleP
 function seg(id, key, fn) { $(id).querySelectorAll('button').forEach(b => b.onclick = () => { S[key] = b.dataset.v; syncSet(); fn && fn(); save(); }); }
 function syncSet() { for (const [id, k] of [['sChar', 'char'], ['sAcc', 'acc'], ['sWx', 'wx'], ['sQ', 'q'], ['sSnd', 'snd']]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[k])); }
 seg('sChar', 'char', () => { if (player) spawnPlayer(); });
-seg('sAcc', 'acc', applyAccent); seg('sWx', 'wx', () => applyTime(S.t)); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
+seg('sAcc', 'acc', applyAccent); seg('sWx', 'wx', () => { applyTime(S.t); if (cur === 'estate' && ES.setWeather) { ES.setWeather(S.wx === 'rain' ? 'rain' : S.wx === 'cloud' ? 'overcast' : 'clear'); $('wx').textContent = ES.wxName(); } }); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
 $('bReset').onclick = () => { ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0, ch: 0, rank: 0, vault: Array(9).fill(0), photos: 0, intro: true }; orbs.forEach(o => o.g.visible = true); VAULT.forEach(v => v.g.visible = true); lastXp = null; S.char = 'black'; if (player) spawnPlayer(); renderQuests(); save(); toast('遊戲進度已重設'); };
 $('bTitle').onclick = () => { closePanels(); toTitle(); };
 function applyAccent() { const a = goldTint[S.acc]; for (const m of W.gold) m.color.setHex(a[0]); document.documentElement.style.setProperty('--gold', a[1]); document.documentElement.style.setProperty('--gold2', a[2]); }
@@ -1538,8 +1542,8 @@ function updateAudio(dt) {
   if (!AC) return;
   const dayish = 1 - nightF;
   ambG.gain.value = damp(ambG.gain.value, cur === 'city' ? .1 + .05 * dayish : .03, 2, dt);
-  rainG2.gain.value = damp(rainG2.gain.value, S.wx === 'rain' && cur === 'city' ? .06 : 0, 2, dt);
-  birdT -= dt; if (birdT < 0 && cur === 'city' && dayish > .5 && S.wx !== 'rain' && S.snd === 'on') { birdT = 3 + Math.random() * 6; const t = AC.currentTime, f = 2400 + Math.random() * 1500; for (let i = 0; i < 3; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f, t + i * .12); o.frequency.exponentialRampToValueAtTime(f * 1.4, t + i * .12 + .08); g.gain.setValueAtTime(.0001, t + i * .12); g.gain.linearRampToValueAtTime(.025, t + i * .12 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .12 + .1); o.connect(g).connect(master); o.start(t + i * .12); o.stop(t + i * .12 + .12); } }
+  rainG2.gain.value = damp(rainG2.gain.value, S.wx === 'rain' && cur === 'city' ? .06 : cur === 'estate' && ES.rainAmt ? ES.rainAmt * .09 : 0, 2, dt);
+  birdT -= dt; if (birdT < 0 && ((cur === 'city' && dayish > .5 && S.wx !== 'rain') || (cur === 'estate' && (ES.rainAmt || 0) < .05)) && S.snd === 'on') { birdT = 3 + Math.random() * 6; const t = AC.currentTime, f = 2400 + Math.random() * 1500; for (let i = 0; i < 3; i++) { const o = AC.createOscillator(), g = AC.createGain(); o.frequency.setValueAtTime(f, t + i * .12); o.frequency.exponentialRampToValueAtTime(f * 1.4, t + i * .12 + .08); g.gain.setValueAtTime(.0001, t + i * .12); g.gain.linearRampToValueAtTime(.025, t + i * .12 + .02); g.gain.exponentialRampToValueAtTime(.0001, t + i * .12 + .1); o.connect(g).connect(master); o.start(t + i * .12); o.stop(t + i * .12 + .12); } }
 }
 
 /* ---------------- title / game flow ---------------- */
