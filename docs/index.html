@@ -103,14 +103,28 @@ body.touch #prompt{bottom:calc(190px + var(--sab))}
 .card .p button{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;min-height:36px}
 .note{font-size:12px;color:#a9a08c;margin-top:12px}
 #skyHud{position:fixed;left:50%;bottom:calc(28px + var(--sab));transform:translate(-50%,20px);width:min(560px,92vw);padding:14px 18px 12px;border-radius:18px;background:linear-gradient(135deg,rgba(8,22,30,.82),rgba(14,40,46,.72));border:1px solid rgba(143,232,255,.45);box-shadow:0 0 30px rgba(143,232,255,.18),inset 0 0 20px rgba(143,232,255,.06);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#e8f8ff;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;z-index:60;font-size:13px}
-body.skyfly #quest,body.skyfly .hint,body.skyfly #interact{opacity:0;pointer-events:none}
+body.skyfly #quest,body.skyfly .hint,body.skyfly #interact,body.skyfly #prompt{visibility:hidden!important;pointer-events:none}
 #skyHud.on{opacity:1;transform:translate(-50%,0)}
 #skyHud .sh-top{display:flex;justify-content:space-between;letter-spacing:.14em;font-size:12px;color:#8fe8ff}#skyHud .sh-top b{color:#f1dfb4;font-family:"Cormorant Garamond",serif;font-size:17px;letter-spacing:.08em}
 #skyHud .sh-route{display:flex;align-items:center;gap:10px;margin:10px 0 8px}#skyHud .sh-route i{font-style:normal;white-space:nowrap;font-size:12.5px;opacity:.9}
 #skyHud .sh-bar{position:relative;flex:1;height:4px;border-radius:2px;background:rgba(143,232,255,.18)}#skyHud .sh-bar em{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#8fe8ff,#f1dfb4);box-shadow:0 0 10px #8fe8ff}
 #skyHud .sh-bar s{position:absolute;top:-10px;transform:translateX(-50%);text-decoration:none;color:#f1dfb4;font-size:15px;text-shadow:0 0 8px #8fe8ff}
 #skyHud .sh-stats{display:flex;justify-content:space-between;font-size:12px;opacity:.85}#skyHud .sh-stats b{color:#8fe8ff;font-variant-numeric:tabular-nums}
-#mapTabs{margin:0 0 10px}#mapInfo{font-size:12.5px;opacity:.75;margin:8px 2px 4px}#mapCv{cursor:pointer;width:100%;aspect-ratio:1.15;border-radius:14px;display:block;background:#1b2b26;touch-action:none}
+
+/* simplified HUD: one status pill, compact quest, no duplicate chips */
+#orbDots,#rank small,#rank em{display:none!important}
+#orbs{padding:5px 11px;font-size:12px}#rank{padding:4px 10px;font-size:12px;top:calc(118px + var(--sat))}
+#quest{width:min(250px,calc(100vw - 200px));padding:10px 13px;cursor:pointer}#quest .qh{margin-bottom:5px}#quest .qh b{font-size:17px}#quest .qh em{display:none}#quest .qbar{margin-bottom:6px}
+#quest:not(.open) li:not(.cur){display:none}#quest:not(.open) li.cur small{display:none}
+#quest:not(.open)::after{content:'點開查看全部';display:block;font-size:10.5px;opacity:.45;margin-top:4px}
+#help{transition:opacity 1.2s}#help.gone{opacity:0}
+#clock{padding:4px 10px;font-size:11.5px}
+#mapTabs{margin:0 0 10px}
+.pkcard{border-radius:16px;padding:16px 16px 12px;margin:10px 0;border:1px solid rgba(216,187,130,.35)}.pkcard.on{box-shadow:0 0 0 2px #d8bb82,0 0 24px rgba(216,187,130,.35)}
+.pk1{background:linear-gradient(135deg,#f6f0e4,#e3d6bc);color:#3a2f1c}.pk2{background:linear-gradient(135deg,#17191b,#3a3226);color:#efe2c4}.pk3{background:linear-gradient(135deg,#0f3a2e,#062019);color:#f1dfb4}
+.pkh{display:flex;align-items:baseline;gap:10px}.pkh b{font-family:"Cormorant Garamond",serif;font-size:26px;font-style:italic}.pkh span{font-size:10px;letter-spacing:.16em;opacity:.7}.pkh em{margin-left:auto;font-style:normal;font-size:11.5px;padding:3px 9px;border-radius:10px;background:#d8bb82;color:#10302a;font-weight:700}
+.pkp{font-size:13px;opacity:.85;margin:4px 0 8px}.pkf,.pkg{margin:0;padding-left:18px;font-size:13px;line-height:1.65}.pkw{margin-top:8px;font-size:11px;letter-spacing:.12em;opacity:.7}.pkg li{opacity:.88}
+#memChip{position:fixed;left:calc(18px + var(--sal));top:calc(190px + var(--sat));display:flex;gap:8px;align-items:center;padding:7px 12px;border-radius:14px;font-size:12.5px;cursor:pointer}#memChip b{color:#d8bb82}#mapInfo{font-size:12.5px;opacity:.75;margin:8px 2px 4px}#mapCv{cursor:pointer;width:100%;aspect-ratio:1.15;border-radius:14px;display:block;background:#1b2b26;touch-action:none}
 .poi{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .poi button{border:1px solid rgba(216,187,130,.3);border-radius:10px;padding:8px 12px;font-size:13px;min-height:40px}
 /* dialogue */
@@ -295,10 +309,10 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 </section>
 
 <div id="hud" class="hide">
-  <div id="orbs" class="glass"><span class="o"></span>香氣精華 <b id="orbN">0</b>/12<span id="orbDots"></span></div>
+  <div id="orbs" class="glass"><span class="o"></span>品牌印記 <b id="orbN">0</b>/12<span id="orbDots"></span></div>
   <div id="noteCard" class="glass"><i></i><div><small></small><b></b><em></em></div></div>
-  <div id="rank" class="glass"><b>Lv.1</b><span>見習調香師</span><em><i></i></em><small>✦ <u id="vaultN">0</u>/9</small></div>
-  <div id="clock" class="glass"><span id="clockT">--:--</span><span id="wx">晴</span></div>
+  <div id="rank" class="glass"><b>Lv.1</b><span>時尚新客</span><em><i></i></em><small>✦ <u id="vaultN">0</u>/9</small></div>
+    <div id="clock" class="glass"><span id="clockT">--:--</span><span id="wx">晴</span></div>
   <div id="mini" class="glass"><canvas id="miniCv" width="264" height="264"></canvas></div>
   <div id="quest" class="glass"><h3><span>倫敦任務</span><span id="qmin">0/5</span></h3><ul id="qList"></ul></div>
   <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
@@ -331,7 +345,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <section id="pMember" class="panel glass hide" role="dialog" aria-label="會員中心">
   <button class="x" data-close aria-label="關閉">×</button>
   <h2>AROMAKER Society</h2><div class="sub">會員、A 點數、每日任務、梳妝間與私人訂製</div>
-  <div id="memTabs" class="mtabs"><button data-t="card">會員卡</button><button data-t="daily">每日任務</button><button data-t="vanity">梳妝間</button><button data-t="wall">調香師之牆</button><button data-t="orders">訂單與訂製</button><button data-t="invite">邀請</button></div>
+  <div id="memTabs" class="mtabs"><button data-t="perks">會員禮遇</button><button data-t="card">會員卡</button><button data-t="daily">每日任務</button><button data-t="vanity">梳妝間</button><button data-t="wall">作品之牆</button><button data-t="orders">訂單與訂製</button><button data-t="invite">邀請</button></div>
   <div id="memBody"></div>
 </section>
 <section id="pBes" class="panel glass hide" role="dialog" aria-label="私人訂製">
@@ -359,11 +373,11 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
   <div class="nm" id="pfName"></div><div class="en" id="pfEn"></div><button class="cta gold" style="width:100%" id="pfGo">調製香水</button></div>
   <div id="pfRes" class="hide"><div class="k">YOUR SIGNATURE SCENT</div><div id="pfResB"></div><div class="nm" id="pfResN"></div><div class="en" id="pfResE"></div><div class="pfcert" id="pfCert"></div><button class="cta gold" style="width:100%" id="pfReal">做成真的香水 · 50 ml £145 起</button><button class="cta dark" style="width:100%;margin-top:8px" id="pfOk">收進梳妝間</button></div>
 </div></section>
-<section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>倫敦調香師</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
+<section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>AROMAKER 倫敦會員</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 即時營運</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1796373789"></script>
+<script src="app.js?v=1796384989"></script>
 </body>
 </html>

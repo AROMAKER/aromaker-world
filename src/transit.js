@@ -79,8 +79,10 @@ export function buildVertiport(label = 'AROMAKER SKYWAY') {
   // holographic departures sign
   const sT = T.tex(T.canvas(512, 256, (c, w, h) => { c.fillStyle = 'rgba(10,30,40,.55)'; c.fillRect(0, 0, w, h); c.strokeStyle = '#8fe8ff'; c.lineWidth = 4; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = '#e8f8ff'; c.font = '600 44px "Cormorant Garamond", serif'; c.textAlign = 'center'; c.fillText(label, w / 2, 64); c.font = '500 30px "Noto Sans TC", sans-serif'; c.fillStyle = '#8fe8ff'; c.fillText('倫敦 ⇄ 科茲窩  18 分鐘', w / 2, 128); c.fillStyle = 'rgba(232,248,255,.7)'; c.font = '500 24px "Noto Sans TC", sans-serif'; c.fillText('格拉斯 Hyperloop · 台北 亞軌道  規劃中', w / 2, 186); }), { dynamic: true });
   const sign = new THREE.Group(); for (const ry of [PI / 2, -PI / 2]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.2), new THREE.MeshBasicMaterial({ map: sT, transparent: true, depthWrite: false })); m.rotation.y = ry; m.position.x = ry > 0 ? .01 : -.01; sign.add(m); } sign.position.set(-3.9, 3.3, -1.2); g.add(sign); sign.material = sign.children[0].material; const sm2 = sign.children[1].material;
+  const washM = new THREE.MeshBasicMaterial({ color: 0xe6ecef, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const washes = [0, 1, 2, 3].map(i => { const m = new THREE.Mesh(new THREE.RingGeometry(.8, 1.1, 48).rotateX(-PI / 2), washM.clone()); m.position.y = .26; g.add(m); return m; }); let washK = 0;
   g.traverse(o => { o.userData.dyn = true; });
-  g.userData.port = { update(t, busy) { rings.forEach((m, i) => { const u = (t * .6 + i / 3) % 1; m.material.opacity = (busy ? .95 : .55) * (.4 + .6 * Math.sin(u * PI)); m.material.color.setHSL(busy ? .13 : .53, .8, .65); }); edge.forEach((l, k) => { l.material.color.setHSL(.12, .9, .5 + .3 * ((Math.sin(t * 4 - k * .6) + 1) / 2) * (busy ? 1 : .4)); }); sign.material.opacity = sm2.opacity = .85 + Math.sin(t * 7) * .05 * (Math.random() < .03 ? 4 : 1); } };
+  g.userData.port = { wash(k) { washK = k; }, update(t, busy) { rings.forEach((m, i) => { const u = (t * .6 + i / 3) % 1; m.material.opacity = (busy ? .95 : .55) * (.4 + .6 * Math.sin(u * PI)); m.material.color.setHSL(busy ? .13 : .53, .8, .65); }); edge.forEach((l, k) => { l.material.color.setHSL(.12, .9, .5 + .3 * ((Math.sin(t * 4 - k * .6) + 1) / 2) * (busy ? 1 : .4)); }); sign.material.opacity = sm2.opacity = .85 + Math.sin(t * 7) * .05 * (Math.random() < .03 ? 4 : 1); washes.forEach((m, i) => { const u = (t * 1.6 + i / 4) % 1; m.scale.setScalar(1.2 + u * 4.2); m.material.opacity = washK * .32 * (1 - u); m.visible = washK > .01; }); } };
   return g;
 }
 
@@ -88,4 +90,25 @@ export function buildVertiport(label = 'AROMAKER SKYWAY') {
 export function ambientFlyers(scene, n = 3, R = 70, H = 45) {
   const list = []; for (let i = 0; i < n; i++) { const f = buildAirTaxi(); f.scale.setScalar(.9); scene.add(f); list.push({ f, a: i / n * PI * 2, r: R * (.7 + i * .2), h: H + i * 8, sp: .03 + i * .012, dir: i % 2 ? 1 : -1 }); f.traverse(o => { o.castShadow = false; }); }
   return (t, dt, on = true) => { for (const q of list) { q.f.visible = on; q.a += q.sp * dt * q.dir; const x = Math.cos(q.a) * q.r, z = Math.sin(q.a) * q.r * .7 - 20; q.f.position.set(x, q.h + Math.sin(t * .4 + q.r) * 2, z); q.f.rotation.y = Math.atan2(-Math.sin(q.a) * q.dir, Math.cos(q.a) * .7 * q.dir) + (q.dir > 0 ? 0 : 0); q.f.userData.taxi.update(t, dt, 1, .4); } };
+}
+
+/* Members' Lounge kiosk: a slim brass-and-glass totem with the three membership cards turning in a holographic halo */
+export function buildPerkKiosk() {
+  const g = new THREE.Group(); g.userData.dyn = true;
+  const brass = new THREE.MeshStandardMaterial({ color: 0xc9a25a, metalness: 1, roughness: .25 }), stone = new THREE.MeshStandardMaterial({ color: 0x1d2a25, roughness: .35, metalness: .3 });
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.9, 1.0, .18, 40), stone); base.position.y = .09; base.castShadow = base.receiveShadow = true; g.add(base);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(.92, .03, 8, 60).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: 0xf1dfb4 })); ring.position.y = .19; g.add(ring);
+  const post = new THREE.Mesh(new THREE.BoxGeometry(.5, 1.25, .16), stone); post.position.y = .8; post.castShadow = true; g.add(post);
+  for (const x of [-.26, .26]) { const b = new THREE.Mesh(new THREE.BoxGeometry(.025, 1.27, .18), brass); b.position.set(x, .8, 0); g.add(b); }
+  const screenT = T.tex(T.canvas(256, 512, (c, w, h) => { const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#10302a'); gr.addColorStop(1, '#081a16'); c.fillStyle = gr; c.fillRect(0, 0, w, h); c.strokeStyle = '#c9a25a'; c.lineWidth = 4; c.strokeRect(10, 10, w - 20, h - 20); c.fillStyle = '#f1dfb4'; c.textAlign = 'center'; c.font = '600 30px "Cormorant Garamond", serif'; c.fillText("MEMBERS'", w / 2, 70); c.fillText('LOUNGE', w / 2, 104); c.font = '600 34px "Noto Sans TC", sans-serif'; c.fillText('會員禮遇', w / 2, 170);
+    c.font = '500 22px "Noto Sans TC", sans-serif'; c.fillStyle = '#f1dfb4'; c.font = '600 26px "Cormorant Garamond", serif'; ['Stylish', 'Premier', 'Private Circle'].forEach((t, i) => c.fillText(t, w / 2, 250 + i * 46)); c.fillStyle = '#8fe8ff'; c.font = '500 20px "Noto Sans TC", sans-serif'; c.fillText('走近查看你的權益', w / 2, 440); }));
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(.44, .88), new THREE.MeshBasicMaterial({ map: screenT, color: 0xffffff })); scr.position.set(0, .86, .085); g.add(scr); const scr2 = scr.clone(); scr2.rotation.y = PI; scr2.position.z = -.085; g.add(scr2);
+  const cardTex = (bg, fg, name) => T.tex(T.canvas(512, 320, (c, w, h) => { const gr = c.createLinearGradient(0, 0, w, h); gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]); c.fillStyle = gr; c.beginPath(); c.roundRect(0, 0, w, h, 28); c.fill(); c.strokeStyle = fg; c.lineWidth = 3; c.beginPath(); c.roundRect(14, 14, w - 28, h - 28, 20); c.stroke(); c.fillStyle = fg; c.font = '600 40px "Cormorant Garamond", serif'; c.fillText('AROMAKER', 40, 82); c.font = '500 22px "Cormorant Garamond", serif'; c.fillText('L O N D O N', 42, 116); c.font = 'italic 600 46px "Cormorant Garamond", serif'; c.fillText(name, 40, 262); }));
+  const cards = [[['#f6f0e4', '#d9ccb2'], '#6a5636', 'Stylish'], [['#17191b', '#3a3226'], '#d8bb82', 'Premier'], [['#0f3a2e', '#062019'], '#f1dfb4', 'Private Circle']].map(([bg, fg, n], i) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(.86, .54), new THREE.MeshBasicMaterial({ map: cardTex(bg, fg, n), side: THREE.DoubleSide, transparent: true })); g.add(m); return m; });
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(.62, .012, 6, 60).rotateX(PI / 2), new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: .7 })); halo.position.y = 1.95; g.add(halo);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(.62, .3, .5, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x8fe8ff, transparent: true, opacity: .08, side: THREE.DoubleSide, depthWrite: false })); beam.position.y = 1.68; g.add(beam);
+  g.traverse(o => { o.userData.dyn = true; });
+  g.userData.kiosk = { update(t) { cards.forEach((m, i) => { const a = t * .5 + i * PI * 2 / 3; m.position.set(Math.cos(a) * .55, 1.95 + Math.sin(t * 1.3 + i) * .05, Math.sin(a) * .55); m.rotation.set(0, -a + PI / 2, 0); }); halo.rotation.y = t * .3; halo.material.opacity = .45 + Math.sin(t * 2) * .2; ring.material.color.setHSL(.11, .6, .72 + Math.sin(t * 2) * .08); } };
+  return g;
 }

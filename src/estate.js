@@ -624,7 +624,7 @@ export function buildEstate(renderer, goldM) {
   const bowM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { uA: { value: 0 } }, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: 'varying vec2 vU; uniform float uA; vec3 hue(float h){ return clamp(abs(mod(h * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., 0., 1.); } void main(){ float t = vU.y; vec3 c = hue(t * .8); float a = smoothstep(0., .15, t) * (1. - smoothstep(.85, 1., t)) * uA * .35; if (a < .002) discard; gl_FragColor = vec4(c, a); }' });
   { const g = new THREE.RingGeometry(150, 162, 96, 1, 0, PI); const uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < uv.count; i++) uv.setY(i, (Math.hypot(p.getX(i), p.getY(i)) - 150) / 12);
-    const bow = new THREE.Mesh(g, bowM); bow.position.set(-SUN.x * 220, -30, -SUN.z * 220); bow.lookAt(0, -30, 0); bow.userData.dyn = true; bow.renderOrder = -1; scene.add(bow); }
+    const bow = new THREE.Mesh(g, bowM); bow.position.set(-SUN.x * 220, -30, -SUN.z * 220); bow.lookAt(0, -30, 0); bow.userData.dyn = true; bow.renderOrder = -1; bow.visible = false; O.bow = bow; scene.add(bow); }
 
   /* =========================================================== the weather engine */
   const WX = {
@@ -672,7 +672,7 @@ export function buildEstate(renderer, goldM) {
     pudM.opacity = THREE.MathUtils.smoothstep(W.wet, .3, .8) * .6; if (O.pollen) O.pollen.visible = cur.rain < .1 && cur.fogF > 80;
     waterM.normalScale.setScalar(.3 + cur.rain * .7 + gust * .25); waterNormal.offset.x += dt * (.004 + gust * .02);
     // rainbow fades in once the rain clears and the sun returns
-    if (W.bow > 0) W.bow = Math.max(0, W.bow - dt / 90); bowM.uniforms.uA.value = W.bow * THREE.MathUtils.clamp(sun.intensity / 2 - .2, 0, 1) * (1 - cur.rain * 3);
+    if (W.bow > 0) W.bow = Math.max(0, W.bow - dt / 90); bowM.uniforms.uA.value = Math.max(0, W.bow * THREE.MathUtils.clamp(sun.intensity / 2 - .2, 0, 1) * (1 - cur.rain * 3)); if (O.bow) O.bow.visible = bowM.uniforms.uA.value > .01;
     // rain: terminal velocity ~9 m/s, pushed by the wind, splashing on the ground and ringing the water
     const active = Math.floor(RN * Math.min(1, cur.rain * 1.1)); rainM.opacity = Math.min(.42, cur.rain * .6); rainL.visible = active > 10; rainG.setDrawRange(0, active * 2);
     if (rainL.visible) { const cx = camP ? camP.x : 0, cz = camP ? camP.z : 0, wx = WU.uWind.value.x * 2.2, wz = WU.uWind.value.z * 2.2, vy = -9 - cur.rain * 2;

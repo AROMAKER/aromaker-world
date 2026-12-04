@@ -13,7 +13,7 @@ import { buildMall } from './mall.js';
 import { buildLobby } from './lobby.js';
 import { buildCabin } from './cabin.js';
 import { buildEstate } from './estate.js';
-import { buildAirTaxi, buildVertiport, ambientFlyers } from './transit.js';
+import { buildAirTaxi, buildVertiport, ambientFlyers, buildPerkKiosk } from './transit.js';
 import { AIOps, NAMES as OPSN } from './aiops.js';
 import { HUB } from './office.js';
 import { bakeRoomEnv } from './deco.js';
@@ -396,9 +396,7 @@ function spawnNPC(role) {
 function startPlan(c, skip) { c.plan = planFor(c); if (skip && c.plan[0] && c.plan[0].k === 'appear') c.plan.shift(); c.visible = true; c.inLobby = false; }
 function spawnNPCs() {
   const roles = ['shopper', 'shopper', 'office', 'shopper', 'tourist', 'stroller', 'office', 'shopper', 'tourist', 'stroller'];
-  for (let i = 0; i < NPCN.high; i++) { const c = spawnNPC(roles[i % roles.length]); startPlan(c, true); }
   // café terrace diners (seated: lowered so the table hides the legs)
-  W.cafeSeats.forEach(([x, z, f], i) => { if (i % 3 === 2) return; const c = crowd.add(rpick(NPCV), x, z); c.face = f; c.sit = true; c.scale = .96; statics.push(c); });
   // staff and guests inside the glass hall
   applyNpcCount();
 }
@@ -442,7 +440,6 @@ const SEATV = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'mascot', 'v1', 'v6'];
 function spawnOfficeStaff() {
   OF.seats.forEach(([x, z, f], i) => { if (i % 5 === 4) return; const c = ocrowd.add(rpick(SEATV), x, z); c.face = f; c.sit = true; c.typing = true; officeStaff.push(c); });
   OF.meetSeats.forEach(([x, z, f], i) => { if (i === 3 || i === 6) return; const c = ocrowd.add(rpick(SEATV), x, z); c.face = f; c.sit = true; officeStaff.push(c); });
-  ['R_navy', 'R_trench', 'v2', 'R_floral', 'v5', 'R_grey', 'v3'].forEach((v) => { const p = rpick(OF.nav); const c = ocrowd.add(v, p.x, p.y); Object.assign(c, { sp: 1.05 + Math.random() * .25, plan: [], noAvoid: false }); walkers.office.push(c); });
 }
 function spawnAmbassadors() {
   CITY_DOORS = W.shops.filter(sh => Math.hypot(sh.door.x - 21.4, sh.door.z + 34) > 5 && Math.hypot(sh.door.x + 21.6, sh.door.z - 22) > 5).map((sh, i) => ({ side: Math.sign(sh.door.x), z: sh.door.z, mi: i }));
@@ -451,24 +448,14 @@ function spawnAmbassadors() {
   SPK.mall = spawnSpecial('mascot', 1.9, 33.6, PI, 'AROMAKER 代言人', 'Brand Ambassador', mcrowd, ML.scene); ML.circles.push({ x: 1.9, z: 33.6, r: .4 });
   // realistic shoppers standing at shop windows (seen from behind, like real window-shopping)
   const back = ['R_navy', 'R_gown', 'R_trench', 'R_grey', 'R_floral'];
-  W.shops.forEach((sh, i) => { if (i % 3) return; const w = sh.window; const c = crowd.add(back[i % back.length], w.x - sh.side * .5, w.z + (Math.random() - .5)); c.face = sh.side > 0 ? PI / 2 : -PI / 2; c.scale = .97 + Math.random() * .05; W.circles.push({ x: c.pos.x, z: c.pos.z, r: .35 }); });
-  ML.shops.forEach((sh, i) => { if (i % 3 !== 1 && !sh.flagship) return; const c = mcrowd.add(back[i % back.length], sh.win.x, sh.win.y); c.face = sh.side > 0 ? PI / 2 : -PI / 2; ML.circles.push({ x: c.pos.x, z: c.pos.z, r: .35 }); });
 }
 function spawnLobby() {
   { const [x, z, f] = LB.receptionist; const c = spawnSpecial('v6', x, z, f, 'Grace', '接待處', lcrowd, LB.scene); LB.circles.push({ x, z, r: .4 }); }
   { const p = LB.spots.guard; const c = spawnSpecial('R_navy', p.x, p.z, 0, 'Henry', '大樓保全', lcrowd, LB.scene); LB.circles.push({ x: p.x, z: p.z, r: .45 }); LB.guard = c; }
   { const [x, z, f] = LB.barista; const c = lcrowd.add('v2', x, z); c.face = f; }
-  LB.seats.forEach(([x, z, f]) => { const c = lcrowd.add(rpick(SEATV), x, z); c.face = f; c.sit = true; });
-  for (let i = 0; i < 14; i++) { const c = lcrowd.add(i % 3 ? streetV() : rpick(['R_navy', 'R_trench', 'v1', 'v3']), 0, 0); Object.assign(c, { sp: 1.05 + Math.random() * .25, plan: [{ k: 'wait', t: i * 1.6 }, { k: 'tp', x: 0, z: 0, vis: false }] }); c.visible = false; walkers.lobby.push(c); }
 }
 function spawnMall() {
   ML.clerks.forEach(([x, z, f], i) => { const c = mcrowd.add(rpick(['v1', 'v2', 'v4', 'v6', 'R_trench', 'R_navy']), x, z); c.face = f; });
-  ML.seats.forEach(([x, z, f], i) => { if (i % 2) return; const c = mcrowd.add(rpick(SEATV), x, z); c.face = f; c.sit = true; });
-  for (const [x, y, z, f] of ML.galRail) { const c = mcrowd.add(Math.random() < .5 ? streetV() : rpick(['R_navy', 'R_gown', 'R_trench', 'R_floral']), x, z); c.pos.y = y; c.face = f; }
-  for (const L of Object.keys(ML.gal)) for (let i = 0; i < 9; i++) { const p = rpick(ML.gal[L]); const c = mcrowd.add(streetV(), p.x, p.z); c.pos.y = +L; Object.assign(c, { sp: 1 + Math.random() * .3, plan: [], gal: +L, inLobby: true, scale: .95 + Math.random() * .08 }); walkers.mall.push(c); }
-  const riders = []; ML.esc.forEach((e, k) => { for (let i = 0; i < 2; i++) { const c = mcrowd.add(rpick(['R_navy', 'R_trench', 'R_grey', 'v1', 'v3', 'v5']), e.a.x, e.a.z); riders.push({ c, e, t: i * .5 + k * .13 }); } });
-  ML.anim.push((t, dt) => { for (const r of riders) { r.t = (r.t + (dt || .016) * .055) % 1; const { a, m0, m1, b } = r.e, u = r.t; const P = u < .08 ? a.clone().lerp(m0, u / .08) : u < .92 ? m0.clone().lerp(m1, (u - .08) / .84) : m1.clone().lerp(b, (u - .92) / .08); r.c.pos.copy(P); r.c.face = Math.atan2(b.x - a.x, b.z - a.z); r.c.speed = (u < .08 || u > .92) ? 1 : 0; } });
-  for (let i = 0; i < 40; i++) { const p = rpick(ML.nav); const c = mcrowd.add(streetV(), p.x, p.y); Object.assign(c, { sp: 1.05 + Math.random() * .3, plan: [], scale: .95 + Math.random() * .08 }); walkers.mall.push(c); if (Math.random() < .5) c.bag = new THREE.Color(rpick(ML.shops).col).getHex(); }
 }
 function walkerPlan(c, sc) {
   const P = []; const go = (v) => P.push({ k: 'go', to: v.clone() }), wait = (t, face) => P.push({ k: 'wait', t, face });
@@ -516,9 +503,10 @@ function updateOfficeStaff() { }
 
 /* ---------------- named characters + labels ---------------- */
 function labelSprite(t, sub, scale = 1) { const tx = new THREE.CanvasTexture(T.label(t, sub)); tx.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, depthWrite: false, transparent: true })); s.scale.set(2 * scale, .5 * scale, 1); s.renderOrder = 10; return s; }
+const LABELS = [];
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
   const c = (cr || crowd).add(variant, x, z); c.face = face; c.plain = true;
-  const l = labelSprite(name, role, .9); l.position.set(x, 2.1, z); (sc || scene).add(l); c.label = l; return c;
+  const l = labelSprite(name, role, .62); l.position.set(x, 2.05, z); (sc || scene).add(l); c.label = l; LABELS.push(l); return c;
 }
 
 /* ---------------- orbs ---------------- */
@@ -735,18 +723,18 @@ const tc = (t) => ST.orbs.reduce((a, v, i) => a + (v && NOTES[ORB_NOTE[i]][2] ==
 const nearestOrb = (t) => { let b = null, bd = 1e9; const pp = player ? player.g.position : new THREE.Vector3(); for (const o of orbs) if (o.g.visible && NOTES[ORB_NOTE[o.i]][2] === t) { const d = o.g.position.distanceTo(pp); if (d < bd) { bd = d; b = o.g.position; } } return b ? { sc: 'city', p: b } : null; };
 const parfumShop = () => ML.shops && ML.shops.find(x => x.flagship === 'parfum');
 const CH = [
-  { n: '第一章', t: '倫敦初見', en: 'Arrival in London', d: '沿著紫藤大道，收集清新的前調精華。', steps: [
+  { n: '第一章', t: '倫敦初見', en: 'Arrival in London', d: '沿著紫藤大道逛精品街，收集散落街區的品牌印記。', steps: [
     { t: () => '與禮賓 Eleanor 交談', done: () => ST.talked, tg: () => ({ sc: 'city', p: W.spots.flagship.clone().add(new THREE.Vector3(2, 0, 1.5)) }) },
-    { t: () => `收集前調精華 ${tc(0)}/4`, done: () => tc(0) >= 4, tg: () => nearestOrb(0) },
+    { t: () => `收集品牌印記 ${tc(0)}/4`, done: () => tc(0) >= 4, tg: () => nearestOrb(0) },
     { t: () => '在水道玻璃橋上拍照留念', done: () => ST.sky, tg: () => ({ sc: 'city', p: W.spots.bridgePhoto }) }] },
   { n: '第二章', t: '品牌之心', en: 'Heart of the Maison', d: '走進 A 塔，看見 AROMAKER 的 AI 團隊如何運作。', steps: [
-    { t: () => `收集中調精華 ${tc(1)}/4`, done: () => tc(1) >= 4, tg: () => nearestOrb(1) },
+    { t: () => `收集品牌印記 ${tc(1) + 4}/8`, done: () => tc(1) >= 4, tg: () => nearestOrb(1) },
     { t: () => '在總部大廳登記訪客證', done: () => ST.pass, tg: () => ({ sc: 'lobby', p: LB.spots.reception }) },
     { t: () => '搭電梯參觀 8F AI 總部', done: () => ST.office, tg: () => ({ sc: 'office', p: OF.spots.hub || OF.spots.reception }) }] },
-  { n: '第三章', t: '調香師之夜', en: "The Perfumer's Night", d: '集齊基調，在泰晤士河畔調一瓶只屬於你的香水。', steps: [
-    { t: () => `收集基調精華 ${tc(2)}/4`, done: () => tc(2) >= 4, tg: () => nearestOrb(2) },
+  { n: '第三章', t: '會員之夜', en: "Members' Night", d: '走進泰晤士河畔購物中心，在會員禮遇中心認識 AROMAKER 會員的專屬權益。', steps: [
+    { t: () => `收集品牌印記 ${tc(2) + 8}/12`, done: () => tc(2) >= 4, tg: () => nearestOrb(2) },
     { t: () => '走進 AROMAKER LONDON 購物中心', done: () => ST.mall, tg: () => ({ sc: 'mall', p: ML.spawn }) },
-    { t: () => '在調香吧調製你的專屬香水', done: () => !!ST.perfume, tg: () => ({ sc: 'mall', p: parfumShop().counter }) }] },
+    { t: () => '到會員禮遇中心領取迎賓禮', done: () => !!ST.gift, tg: () => ({ sc: 'mall', p: KIOSK.mall || ML.spawn }) }] },
 ];
 const SIDE = [{ t: () => '支線 · 到香料莊園收成第一畦黑醋栗', done: () => !!(ST.farm && ST.farm.harvests), tg: () => ({ sc: 'estate', p: ES.plots && ES.plots[0] ? new THREE.Vector3(ES.plots[0].x + 1.6, 0, ES.plots[0].z) : null }) }, { t: () => '支線 · 在蒸餾穀倉做出第一份莊園香精', done: () => !!(ST.farm && (ST.farm.essences || []).length), tg: () => ({ sc: 'estate', p: ES.spots && ES.spots.still }) }, { t: () => '支線 · 在倫敦花店挑一束花', done: () => ST.bouquet, tg: () => ({ sc: 'city', p: W.spots.florist }) }, { t: () => '支線 · 在購物中心買下第一件單品', done: () => (ST.bags || 0) > 0, tg: () => ({ sc: 'mall', p: ML.spawn }) }];
 function questList() { return CH.flatMap(c => c.steps).map(x => ({ t: x.t(), done: x.done(), tg: x.tg })); }
@@ -772,7 +760,7 @@ function renderQuests() {
   const ul = document.createElement('ul'); ul.id = 'qList';
   const list = ci < CH.length ? ch.steps : SIDE;
   list.forEach(x => { const li = document.createElement('li'); if (x.done()) li.className = 'done'; else if (x === curStep) li.className = 'cur'; const i = document.createElement('i'); const sp = document.createElement('span'); sp.textContent = x.t(); li.append(i, sp); if (x === curStep) { const d = document.createElement('small'); d.id = 'qDist'; li.append(d); } ul.append(li); });
-  q.append(h, bar, ul);
+  q.append(h, bar, ul); q.onclick = () => q.classList.toggle('open');
   $('orbN').textContent = ST.orbs.reduce((a, b) => a + b, 0); renderNotes(); renderRank();
   if (inGame && ST.ch === undefined) { ST.ch = ci; save(); chQ.push(['start', Math.min(ci, CH.length - 1)]); setTimeout(pumpChapter, 3000); }
   if (inGame && ci > (ST.ch || 0)) { const prev = ST.ch || 0; ST.ch = ci; save(); queueChapter(prev, ci); }
@@ -837,23 +825,23 @@ if ($('pfGo')) $('pfGo').onclick = () => {
 if ($('pfReal')) $('pfReal').onclick = () => { $('pf').classList.add('hide'); document.body.classList.remove('talk'); if (ST.perfume) makeReal(ST.perfume); };
 if ($('pfClose')) $('pfClose').onclick = $('pfOk').onclick = () => { $('pf').classList.add('hide'); document.body.classList.remove('talk'); renderQuests(); };
 function showEnding() {
-  const p = ST.perfume; $('badge').innerHTML = `<div class="eb">${p ? bottleSVGn(p.notes, true) : ''}</div><div class="ek">THE PERFUMER'S JOURNEY · 旅程完成</div><h2>AROMAKER 調香師</h2><p class="en">Maître Parfumeur de Londres</p><p class="et"></p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步倫敦</button>`;
-  $('badge').querySelector('.et').textContent = p ? `你的專屬香水「${p.name}」已收進梳妝間，也能在 aromaker.uk 做成真的香水。三個篇章、十二種精華，歡迎正式成為 AROMAKER 的調香師。` : '三個篇章全部完成。';
+  const p = ST.perfume; $('badge').innerHTML = `<div class="eb"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><div class="ek">THE LONDON MEMBER'S JOURNEY · 旅程完成</div><h2>AROMAKER 倫敦會員之旅</h2><p class="en">Welcome to the Maison</p><p class="et"></p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步倫敦</button>`;
+  $('badge').querySelector('.et').textContent = `三個篇章、十二枚品牌印記全部集齊。你已走過紫藤大道、總部大樓與河畔購物中心，也認識了 AROMAKER 會員的禮遇。${memberActive() ? '感謝你成為 AROMAKER 會員。' : '想把旅程延伸到真實的訂製服務，可以在會員禮遇中心查看會員方案。'}`;
   $('bBadge').onclick = () => $('badge').classList.add('hide'); $('badge').classList.remove('hide'); ST.badge = true; save(); snd('fanfare');
   if (player) for (let i = 0; i < 5; i++) setTimeout(() => burst(player.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), [0xffe2a0, 0xc9a6ea, 0xffffff][i % 3], 70), i * 220);
 }
 function showBadge() { showEnding(); }
 /* ======== GAME SYSTEMS: growth (XP & rank), feedback, exploration (hidden bottles), sharing (photo mode) ======== */
-const RANKS = [[0, '見習調香師', 'Apprentice'], [120, '香氣學徒', 'Scent Student'], [320, '調香師', 'Perfumer'], [620, '資深調香師', 'Senior Perfumer'], [1000, '首席調香師', 'Maître Parfumeur']];
+const RANKS = [[0, '時尚新客', 'Newcomer'], [120, '風格玩家', 'Style Insider'], [320, '品味鑑賞家', 'Connoisseur'], [620, '時尚策展人', 'Curator'], [1000, 'AROMAKER Icon', 'Icon']];
 const UNLOCK = { 1: ['wine', '酒紅造型'], 2: ['ivory', '象牙白造型'] };
 const charNeed = { black: 0, wine: 1, ivory: 2 };
 function xpNow() { const o = ST.orbs.reduce((a, b) => a + b, 0), st = CH.flatMap(c => c.steps).filter(x => x.done()).length, v = (ST.vault || []).filter(Boolean).length;
-  return o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
+  return o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.gift ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
 const rankOf = (x) => { let r = 0; RANKS.forEach((k, i) => { if (x >= k[0]) r = i; }); return r; };
 let lastXp = null;
 function renderRank() {
   const x = xpNow(), r = rankOf(x), nx = RANKS[r + 1], el = $('rank'); if (!el) return;
-  el.querySelector('b').textContent = `Lv.${r + 1}`; el.querySelector('span').textContent = RANKS[r][1];
+  el.querySelector('b').textContent = `Lv.${r + 1}`; el.querySelector('span').textContent = `${RANKS[r][1]} · ${TIERS[tierIdx()][1]}`;
   el.querySelector('i').style.width = nx ? `${Math.round((x - RANKS[r][0]) / (nx[0] - RANKS[r][0]) * 100)}%` : '100%';
   const vn = (ST.vault || []).filter(Boolean).length; if ($('vaultN')) $('vaultN').textContent = vn;
   if (lastXp !== null && x > lastXp && inGame) xpPop(x - lastXp);
@@ -1041,6 +1029,12 @@ function enterEstate() {
 
 /* ---------------- AROMAKER SKYWAY: boarding, take-off, cruise over the countryside, landing ---------------- */
 const SKY_DEST = { city: { n: '倫敦 · 紫藤大道', code: 'LDN' }, estate: { n: '科茲窩 · 香料莊園', code: 'CTS' } };
+const KIOSK = {};
+function openLounge() {
+  if (!ST.gift) { ST.gift = true; renderRank(); save(); renderQuests(); if (player) burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xf1dfb4, 40); snd('fanfare');
+    say('會員禮遇中心', "MEMBERS' LOUNGE", ['歡迎來到 AROMAKER 會員禮遇中心。這是你的迎賓禮：100 點風格經驗，等級往上一步。', 'AROMAKER 會員分為 Stylish、Premier 與 Private Circle。Premier 每年有兩份訂製設計簡報，服裝、珠寶、腕錶都能用；加入後，倫敦世界裡的莊園花圃、溫室與展出名額也會一起升級。'], [{ t: '查看會員禮遇', pri: true, fn: () => openMember('perks') }, { t: '稍後再看' }]); return; }
+  openMember('perks');
+}
 function boardSkyway(from) {
   const to = from === 'city' ? 'estate' : 'city';
   say('Skyway', 'AROMAKER 空中計程車', [`歡迎搭乘 AROMAKER SKYWAY。這是一架全電動、零排放的垂直起降空中計程車。`, `本班次 ${SKY_DEST[from].code} → ${SKY_DEST[to].code}，飛行約 18 分鐘，巡航高度 450 公尺。`, '其他航線：法國格拉斯 Hyperloop、台北亞軌道航班，目前規劃中。'],
@@ -1061,34 +1055,75 @@ function skyway(from, to) {
   if (from === 'estate') ES.skyBusy = 1;
 }
 const easeIO = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+/* flight model: the taxi is moved by forces, never by keyframes. Attitude follows the actual acceleration
+   (nose down to accelerate, nose up to brake, bank into turns), rotors spool before lift-off, ground effect cushions the
+   last metre, and skids settle with a small damped bounce. */
+const G = 9.81, _acc = new THREE.Vector3(), _fw = new THREE.Vector3(), _rt = new THREE.Vector3();
+function flyStep(F, tx, dt, accCmd) { // integrate one step and set attitude from the resulting acceleration
+  const a = accCmd; F.v.addScaledVector(a, dt); F.p.addScaledVector(F.v, dt);
+  const sp = Math.hypot(F.v.x, F.v.z); if (sp > 1.5) { const want = Math.atan2(F.v.x, F.v.z); let d = want - F.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); F.yaw += d * Math.min(1, dt * 1.6); }
+  else if (F.yawTo != null) { let d = F.yawTo - F.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); F.yaw += Math.sign(d) * Math.min(Math.abs(d), dt * .5); }
+  _fw.set(Math.sin(F.yaw), 0, Math.cos(F.yaw)); _rt.set(-_fw.z, 0, _fw.x);
+  const pitchT = THREE.MathUtils.clamp(a.dot(_fw) / G, -.26, .26), rollT = THREE.MathUtils.clamp(-a.dot(_rt) / G * 1.4, -.35, .35);
+  F.pitch += (pitchT - F.pitch) * Math.min(1, dt * 2.2); F.roll += (rollT - F.roll) * Math.min(1, dt * 2.2);
+  tx.rotation.order = 'YXZ'; tx.rotation.set(F.pitch, F.yaw, F.roll); tx.position.copy(F.p);
+}
+const toward = (cur, want, maxA) => { const d = want - cur; return THREE.MathUtils.clamp(d, -maxA, maxA); };
+function initFlight(F, taxi, home) { F.p = taxi.position.clone(); F.v = new THREE.Vector3(); F.yaw = taxi.rotation.y; F.pitch = 0; F.roll = 0; F.home = home; F.ground = home.y; F.rpm = 0; }
 function updateFly(dt, t) {
-  if (!FLY) return; const F = FLY; F.t += dt * (window.__flyX || 1); for (const k in player.hs) player.hs[k].visible = false; const tx = F.taxi, fw = new THREE.Vector3(Math.sin(tx.rotation.y), 0, Math.cos(tx.rotation.y));
-  if (F.ph === 'up') { // spin up, rise, then accelerate forward and climb
-    const lift = easeIO((F.t - .8) / 2.2) * 5, go = Math.max(0, F.t - 3); tx.position.copy(F.base).addScaledVector(fw, go * go * 4.5); tx.position.y = F.base.y + lift + go * go * 3;
-    tx.userData.taxi.update(t, dt, F.t > .3 ? 1 : .3, Math.min(1, go * .6)); tx.rotation.x = -Math.min(.18, go * .1);
-    const a = F.a0 + F.t * .25; F.cam.lerp(new THREE.Vector3(F.base.x + Math.sin(a) * 11, F.base.y + 3 + lift * .7 + go * 2, F.base.z + Math.cos(a) * 11), 1 - Math.exp(-3 * dt)); F.look.lerp(tx.position, 1 - Math.exp(-6 * dt));
-    skyHudSet(Math.min(.08, F.t * .015), tx.position.y * 6, go * 60);
-    if (F.t > 5.2 && !F.x) { F.x = 1; crossTo(() => { // cruise over the Cotswold hills, seen from the chase camera
-      if (F.from === 'city') { SKY.cityFlying = false; tx.position.copy(SKY.cityHome); tx.rotation.set(0, SKY.cityRot, 0); } else { tx.rotation.x = 0; }
-      if (player.g.parent) player.g.parent.remove(player.g); setScene('estate'); ES.taxiFlying = true; F.ph = 'cruise'; F.t = 0; F.taxi = ES.taxi; }); } }
-  else if (F.ph === 'cruise') {
-    const u = F.t / 6.5, x = -160 + u * 300, z = -60 + Math.sin(u * 3) * 20, y = 62 + Math.sin(u * 4) * 3; tx.position.set(x, y, z); tx.rotation.set(-.12, PI / 2 + Math.cos(u * 3) * .2, -Math.sin(u * 3) * .12);
-    tx.userData.taxi.update(t, dt, 1, 1);
-    const ca = Math.sin(u * PI) * .9; F.cam.set(x - 13 * Math.cos(ca), y + 4.5 - u * 2, z + 13 * Math.sin(ca) + 4); F.look.copy(tx.position);
-    skyHudSet(.08 + u * .8, 450, 280);
-    if (F.t > 6.5 && !F.y) { F.y = 1; crossTo(() => { // arrival
-      const dest = F.to; if (dest === 'city') { ES.taxi.position.copy(ES.taxiHome); ES.taxi.rotation.set(0, ES.taxiRot, 0); ES.taxiFlying = false; setScene('city'); F.taxi = SKY.cityTaxi; SKY.cityFlying = true; F.home = SKY.cityHome.clone(); }
-      else { F.taxi = ES.taxi; F.home = ES.taxiHome.clone(); ES.taxi.rotation.set(0, ES.taxiRot, 0); ES.skyBusy = 1; }
-      F.taxi.rotation.set(0, F.taxi.rotation.y, 0); F.ph = 'land'; F.t = 0; }); } }
-  else if (F.ph === 'land') { // approach from behind and above, flare, settle, spool down
-    const k = easeIO(F.t / 4.6), back = new THREE.Vector3(Math.sin(tx.rotation.y), 0, Math.cos(tx.rotation.y)).multiplyScalar(-22 * (1 - k) * (1 - k));
-    tx.position.copy(F.home).add(back); tx.position.y = F.home.y + 18 * Math.pow(1 - k, 1.6); tx.rotation.x = .12 * (1 - k);
-    tx.userData.taxi.update(t, dt, F.t < 4.8 ? 1 : 0, (1 - k) * .8);
-    { const dl = Math.hypot(F.home.x, F.home.z) || 1; F.cam.set(F.home.x - F.home.x / dl * 10 + 3, F.home.y + 3.5 + 6 * (1 - k), F.home.z - F.home.z / dl * 10); } F.look.copy(tx.position);
-    skyHudSet(.88 + k * .12, tx.position.y * 6, (1 - k) * 160);
-    if (F.t > 5.4 && !F.z) { F.z = 1; const dest = F.to; ES.skyBusy = 0;
-      if (dest === 'estate') { ES.taxiFlying = false; enterEstate(); placePlayer(ES.spots.exit.x - .4, ES.spots.exit.z - .6, PI, 'estate'); toast('抵達科茲窩 · AROMAKER 香料莊園'); }
-      else { SKY.cityFlying = false; placePlayer(ESTATE_STOP.x + 1.4, ESTATE_STOP.z - 1.2, PI, 'city'); toast('抵達倫敦 · 紫藤大道'); }
+  if (!FLY) return; const F = FLY; dt = Math.min(dt, .05) * (window.__flyX || 1); F.t += dt; for (const k in player.hs) player.hs[k].visible = false;
+  const tx = F.taxi, wash = (h, k) => { const port = F.port; if (port && port.userData.port.wash) port.userData.port.wash(k * Math.max(0, 1 - h / 9)); };
+  if (F.ph === 'up') {
+    if (!F.p) { initFlight(F, tx, F.base.clone()); F.port = F.from === 'city' ? SKY.cityPort : ES.port; F.dep = F.yaw + (F.from === 'city' ? PI : PI / 2); F.yawTo = F.dep; }
+    const T0 = F.t, h = F.p.y - F.ground; _acc.set(0, 0, 0); F.yawTo = T0 > 2.6 ? F.dep : null;
+    // 0–1.6 s spool-up on the skids · 1.6–4.6 s vertical climb to a 4 m hover, holding position · 4.6–5.6 s yaw to the departure heading · then transition to forward flight
+    if (T0 > 1.6) { const tgtH = T0 < 5.6 ? 4 : 4 + (T0 - 5.6) * 3.2; const vyT = THREE.MathUtils.clamp((tgtH - h) * 1.1, -1, T0 < 5.6 ? 1.6 : 4.5); _acc.y = toward(F.v.y, vyT, 2.2 * dt) / dt; }
+    if (T0 > 5.6) { const fw = new THREE.Vector3(Math.sin(F.yaw), 0, Math.cos(F.yaw)); const sp = F.v.dot(fw), want = Math.min(32, (T0 - 5.6) * 6); _acc.addScaledVector(fw, toward(sp, want, 3.4 * dt) / dt); }
+    else { _acc.x = -F.v.x * 2 - (F.p.x - F.home.x) * 1.5; _acc.z = -F.v.z * 2 - (F.p.z - F.home.z) * 1.5; }
+    if (T0 > 1.6 && T0 < 4.6) { _acc.x += Math.sin(t * 2.3) * .25; _acc.z += Math.cos(t * 1.7) * .25; } // gentle hover drift
+    flyStep(F, tx, dt, _acc); if (F.p.y < F.ground) { F.p.y = F.ground; F.v.y = Math.max(0, F.v.y); tx.position.y = F.ground; }
+    tx.userData.taxi.update(t, dt, Math.min(1, T0 / 1.4), THREE.MathUtils.clamp((T0 - 5.6) * .3, 0, 1)); wash(h, Math.min(1, T0 / 1.2));
+    // camera: low on the deck, then rising to a chase position
+    const ca = F.yaw + PI + .9 - Math.min(.9, Math.max(0, T0 - 5) * .25), cd = 11 + Math.max(0, T0 - 5.6) * 2.2;
+    F.cam.lerp(new THREE.Vector3(F.p.x + Math.sin(ca) * cd, F.ground + 1.6 + h * .8, F.p.z + Math.cos(ca) * cd), 1 - Math.exp(-2.5 * dt)); F.look.lerp(F.p, 1 - Math.exp(-5 * dt));
+    skyHudSet(Math.min(.1, Math.max(0, T0 - 5.6) * .015), h * 6, Math.hypot(F.v.x, F.v.z) * 3.6);
+    if (T0 > 10.5 && !F.x) { F.x = 1; crossTo(() => {
+      if (F.from === 'city') { SKY.cityFlying = false; tx.position.copy(SKY.cityHome); tx.rotation.set(0, SKY.cityRot, 0); } else { tx.rotation.set(0, ES.taxiRot, 0); }
+      if (F.port && F.port.userData.port.wash) F.port.userData.port.wash(0);
+      if (player.g.parent) player.g.parent.remove(player.g); setScene('estate'); ES.taxiFlying = true; F.ph = 'cruise'; F.t = 0; F.taxi = ES.taxi; F.p = null; }); } }
+  else if (F.ph === 'cruise') { // high cruise over the hills: steady speed, gentle S-turns banked by the flight model
+    if (!F.p) { initFlight(F, tx, ES.taxiHome.clone()); F.p.set(-170, 64, -70); F.v.set(78, 0, 0); F.yaw = PI / 2; }
+    const u = F.t / 7; _acc.set(0, (64 + Math.sin(u * 5) * 2 - F.p.y) * .6 - F.v.y, 0); const lat = Math.cos(u * 4.2) * 9; _acc.z = lat - F.v.z * .3;
+    flyStep(F, tx, dt, _acc); tx.userData.taxi.update(t, dt, 1, 1);
+    const back = new THREE.Vector3(Math.sin(F.yaw), 0, Math.cos(F.yaw)).multiplyScalar(-14); F.cam.lerp(new THREE.Vector3(F.p.x + back.x + 6 * Math.sin(u * PI), F.p.y + 4.2, F.p.z + back.z + 7), 1 - Math.exp(-3 * dt)); F.look.copy(F.p);
+    skyHudSet(.1 + u * .78, 450, Math.hypot(F.v.x, F.v.z) * 3.6);
+    if (F.t > 7 && !F.y) { F.y = 1; crossTo(() => {
+      const dest = F.to; if (dest === 'city') { ES.taxi.position.copy(ES.taxiHome); ES.taxi.rotation.set(0, ES.taxiRot, 0); ES.taxiFlying = false; setScene('city'); F.taxi = SKY.cityTaxi; SKY.cityFlying = true; F.home2 = SKY.cityHome.clone(); F.port = SKY.cityPort; F.park = SKY.cityRot; }
+      else { F.taxi = ES.taxi; F.home2 = ES.taxiHome.clone(); ES.skyBusy = 1; F.port = ES.port; F.park = ES.taxiRot; }
+      // approach: 70 m out, 26 m up, 21 m/s, on a straight glide toward the pad
+      const appr = dest === 'city' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(.35, 0, -1).normalize(); F.taxi.position.copy(F.home2).addScaledVector(appr, 70); F.taxi.position.y = F.home2.y + 26;
+      initFlight(F, F.taxi, F.home2); F.v.copy(appr).multiplyScalar(-21); F.yaw = Math.atan2(F.v.x, F.v.z); F.yawTo = F.park; F.ph = 'land'; F.t = 0; F.stage = 'approach'; }); } }
+  else if (F.ph === 'land') {
+    const h = F.p.y - F.ground, to = new THREE.Vector3(F.home.x - F.p.x, 0, F.home.z - F.p.z), dist = to.length(); _acc.set(0, 0, 0);
+    if (F.stage === 'approach') { // brake to a stop 6 m above the pad: required deceleration v²/2d, nose comes up
+      const sp = Math.hypot(F.v.x, F.v.z), dir = dist > .01 ? to.clone().normalize() : new THREE.Vector3(); const need = sp * sp / (2 * Math.max(.5, dist));
+      _acc.addScaledVector(dir, -Math.min(5.5, need * 1.08)); _acc.addScaledVector(dir.clone().multiplyScalar(sp).sub(new THREE.Vector3(F.v.x, 0, F.v.z)), 1.5);
+      const hT = 6 + Math.max(0, dist - 4) * .28; _acc.y = ((hT - h) * .8 - F.v.y) * 1.2;
+      if ((dist < .6 && sp < .7) || F.t > 16) { F.stage = 'hover'; F.st = F.t; } }
+    else if (F.stage === 'hover') { _acc.x = to.x * 2 - F.v.x * 2.4; _acc.z = to.z * 2 - F.v.z * 2.4; _acc.y = ((6 - h) - F.v.y) * 1.5; if (F.t - F.st > 1.4) F.stage = 'descend'; }
+    else if (F.stage === 'descend') { // vertical let-down, slowing into ground effect
+      _acc.x = to.x * 2.5 - F.v.x * 2.5; _acc.z = to.z * 2.5 - F.v.z * 2.5; const vyT = -(h > 1.2 ? 1.3 : .25 + h * .6); _acc.y = (vyT - F.v.y) * 2.5;
+      if (h <= .02) { F.stage = 'touch'; F.st = F.t; F.bounce = Math.min(.08, -F.v.y * .1); F.v.set(0, 0, 0); F.p.y = F.ground; } }
+    if (F.stage !== 'touch') { flyStep(F, tx, dt, _acc); if (F.p.y < F.ground) F.p.y = F.ground; }
+    else { const k = F.t - F.st; tx.position.copy(F.home); tx.position.y = F.ground - Math.sin(k * 14) * Math.exp(-k * 5) * (F.bounce || .04); F.pitch *= 1 - Math.min(1, dt * 4); F.roll *= 1 - Math.min(1, dt * 4); let d = F.park - F.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); F.yaw += d * Math.min(1, dt * 3); tx.rotation.set(F.pitch, F.yaw, F.roll); }
+    const spooling = F.stage === 'touch' ? Math.max(0, 1 - (F.t - F.st) / 2.2) : 1; tx.userData.taxi.update(t, dt, spooling, F.stage === 'approach' ? .6 : 0); wash(h, spooling);
+    // camera: parked on the ground beside the pad, panning with the taxi
+    const camP = F.to === 'estate' ? new THREE.Vector3(.8, 2.6, 32.4) : new THREE.Vector3(F.home.x + 5, F.ground + 2.2, F.home.z - 9.5);
+    F.cam.lerp(camP, 1 - Math.exp(-2 * dt)); F.look.lerp(new THREE.Vector3(tx.position.x, tx.position.y + 1, tx.position.z), 1 - Math.exp(-4 * dt));
+    const prog = F.stage === 'approach' ? .88 + (1 - Math.min(1, dist / 70)) * .08 : .97; skyHudSet(F.stage === 'touch' ? 1 : prog, h * 6, Math.hypot(F.v.x, F.v.z) * 3.6);
+    if (F.stage === 'touch' && F.t - F.st > 2.6 && !F.z) { F.z = 1; const dest = F.to; ES.skyBusy = 0; if (F.port && F.port.userData.port.wash) F.port.userData.port.wash(0);
+      if (dest === 'estate') { ES.taxiFlying = false; tx.rotation.set(0, ES.taxiRot, 0); enterEstate(); placePlayer(ES.spots.exit.x - .4, ES.spots.exit.z - .6, PI, 'estate'); toast('抵達科茲窩 · AROMAKER 莊園'); }
+      else { SKY.cityFlying = false; tx.rotation.set(0, SKY.cityRot, 0); placePlayer(ESTATE_STOP.x + 1.4, ESTATE_STOP.z - 1.2, PI, 'city'); toast('抵達倫敦 · 紫藤大道'); }
       player.g.visible = true; cutscene = false; document.body.classList.remove('skyfly'); skyHud(false); window.__skyCd = performance.now(); snapCam = true; FLY = null; } }
   if (FLY) { camera.position.copy(F.cam); camera.lookAt(F.look); }
 }
@@ -1096,6 +1131,11 @@ function updateFly(dt, t) {
 function exitEstate() { fadeTo(() => { if (player.g.parent) player.g.parent.remove(player.g); placePlayer(ESTATE_STOP.x + 1.2, ESTATE_STOP.z - 1.2, PI, 'city'); toast('回到紫藤大道'); }); }
 function setupEstate() {
   const V = (v) => () => v;
+  // Members' Lounge kiosks in every district
+  { const off = (v, x, z) => v ? v.clone().add(new THREE.Vector3(x, 0, z)) : null; const spots = { city: off(W.spots.flagship, -2.6, 3.2), mall: off(ML.spots.fountain || (ML.spawn && ML.spawn.clone().add(new THREE.Vector3(0, 0, -6))), -3.6, 0), lobby: off(LB.spots.reception || LB.spots.exit, 3.4, 2.4), estate: new THREE.Vector3(-4.6, 0, 30.4) };
+    const sc = { city: { scene, circles: W.circles, anim: W.anim }, mall: ML, lobby: LB, estate: ES };
+    for (const k in spots) if (spots[k] && sc[k] && sc[k].scene) try { const kk = buildPerkKiosk(); kk.scale.setScalar(1.45); kk.position.copy(spots[k]); kk.rotation.y = k === 'estate' ? PI : 0; sc[k].scene.add(kk); KIOSK[k] = spots[k].clone().add(new THREE.Vector3(0, 0, 1.4)); (sc[k].circles || (sc[k].circles = [])).push({ x: spots[k].x, z: spots[k].z, r: 1.45 }); sc[k].anim.push((t) => kk.userData.kiosk.update(t));
+      addInter({ scene: k, pos: V(spots[k]), r: 2.3, label: () => !ST.gift ? '會員禮遇中心 · 領取迎賓禮' : '會員禮遇中心 · 查看會員權益', act: () => openLounge() }); } catch (e) { console.error('kiosk', k, e); } }
   // AROMAKER SKYWAY vertiport on the boulevard
   { const port = buildVertiport(); port.position.copy(CITY_PAD); port.scale.setScalar(.8); port.rotation.y = PI / 2; scene.add(port); SKY.cityPort = port;
     const taxi = buildAirTaxi(); taxi.position.set(CITY_PAD.x, .18, CITY_PAD.z); taxi.rotation.y = PI; taxi.scale.setScalar(.95); scene.add(taxi); SKY.cityTaxi = taxi; SKY.cityHome = taxi.position.clone(); SKY.cityRot = PI;
@@ -1111,9 +1151,7 @@ function setupEstate() {
   addInter({ scene: 'estate', pos: V(ES.spots.lavender), r: 2.6, label: () => '薰衣草田', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa88ae0, 40); toast('風吹過薰衣草田，空氣裡是乾淨的草本香'); } });
   // villagers
   const cr = crowds.estate, sp = (v, x, z, f, nm, role) => { const c = spawnSpecial(v, x, z, f, nm, role, cr, ES.scene); ES.circles.push({ x, z, r: .4 }); return c; };
-  sp('R_grey', -4.2, 16.6, PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 13.8, -6.6, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
-  for (const [x, z, f] of ES.seats) { const c = cr.add(rpick(SEATV), x, z); c.face = f; c.sit = true; }
-  for (const [x, z] of [[14, 6], [20, 12], [-20, -12], [4, -18]]) { const c = cr.add(streetV(), x, z); c.face = Math.random() * PI * 2; ES.circles.push({ x, z, r: .35 }); }
+  sp('R_grey', -4.2, 16.6, PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 18.4, -6.2, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
   setInterval(() => { if (cur === 'estate') syncPlots(); }, 30000);
   ES.getPlayer = () => player && player.g.position; ES.getCam = () => camera.position;
   ES.onThunder = () => { if (!AC || S.snd !== 'on' || cur !== 'estate') return; const t = AC.currentTime, b = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .1); g.gain.exponentialRampToValueAtTime(.0001, t + 2.9); s.connect(lp).connect(g).connect(master); s.start(t); s.stop(t + 3); };
@@ -1182,12 +1220,26 @@ function renderMember() {
   document.querySelectorAll('#memTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === memTab));
   const box = $('memBody'); box.innerHTML = ''; const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; box.append(e); return e; };
   const ti = tierIdx(), T0 = TIERS[ti], r = rankOf(xpNow());
-  if (memTab === 'card') {
+  if (memTab === 'perks') {
+    const ti2 = tierIdx(); h('div', 'bk', "AROMAKER 會員禮遇 · Members' Privileges");
+    h('div', 'bnote', memberActive() ? `你目前是 ${TIERS[ti2][0]}。以下權益以 AROMAKER 官方會員方案為準。` : '你目前以訪客身分遊玩。以下是 AROMAKER 官方會員方案的權益，加入後在倫敦世界也會同步升級。');
+    const PLANS = [
+      { k: 1, n: 'Stylish', p: '£120／年 · 或 £12／月', c: 'pk1', f: ['AI 私人造型秘書（服務啟用時）', '私人收藏、線上會員沙龍與經審核的引介', '服裝、珠寶、腕錶設計簡報享會員價（自啟用起）', '創作者申請資格（不含個人 Passport）'], w: ['莊園花圃 8 畦', '每月 1 顆稀有種子', '調香師之牆展出 1 件', '配方證書不限份數'] },
+      { k: 2, n: 'Premier', p: '£390／年 · 或 £39／月', c: 'pk2', f: ['包含 Stylish 全部數位權益', '編號個人會員 Passport（符合資格期間）', '每會員年 2 份訂製設計簡報，各含 1 次修改', '每會員年 2 次 20 分鐘線上設計審閱', '線上個人服務請求優先處理'], w: ['莊園花圃 12 畦', '每月 3 顆稀有種子', '解鎖莊園玻璃溫室', '調香師之牆展出 3 件'] },
+      { k: 3, n: 'Private Circle', p: '£3,600 起／年 · 邀請制', c: 'pk3', f: ['包含 Premier 全部數位權益', '入會前議定年度專屬服務計畫：專屬時數、工坊協調與交付內容', '實體製作另行報價', '策展與引介偏好於年度簡報中議定，引介需雙方同意'], w: ['莊園花圃 24 畦', '每月 6 顆稀有種子', '解鎖莊園玻璃溫室', '調香師之牆展出 6 件'] },
+    ];
+    for (const P of PLANS) { const c = h('div', `pkcard ${P.c}${ti2 === P.k ? ' on' : ''}`);
+      c.innerHTML = `<div class="pkh"><b></b><span></span>${ti2 === P.k ? '<em>你的方案</em>' : ''}</div><div class="pkp"></div><ul class="pkf"></ul><div class="pkw">倫敦世界禮遇</div><ul class="pkg"></ul>`;
+      c.querySelector('b').textContent = P.n; c.querySelector('.pkh span').textContent = 'AROMAKER MEMBERSHIP'; c.querySelector('.pkp').textContent = P.p;
+      for (const f of P.f) { const li = document.createElement('li'); li.textContent = f; c.querySelector('.pkf').append(li); } for (const f of P.w) { const li = document.createElement('li'); li.textContent = f; c.querySelector('.pkg').append(li); } }
+    h('div', 'bnote', '三種會員目前皆為線上服務，不含實體門市預約與實體活動；實體商品與配送另行購買。月繳 Premier 的設計簡報於連續付款滿 3 個月與 9 個月後開放，年繳自啟用起適用。');
+    { const row = h('div', 'mlinks'); const a2 = document.createElement('a'); a2.className = 'cta gold'; a2.textContent = memberActive() ? '管理會員方案' : '查看並加入會員'; a2.href = siteUrl('/membership'); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); if (!MEM.user) { const b2 = document.createElement('a'); b2.className = 'cta dark'; b2.textContent = '會員登入'; b2.href = siteUrl('/login'); b2.target = onSite ? '_self' : '_blank'; b2.rel = 'noopener'; row.append(b2); } }
+  } else if (memTab === 'card') {
     const card = h('div', `mcard t${ti}`); card.innerHTML = `<div class="mt"><svg viewBox="0 0 46 60" width="20" height="26"><use href="#em"/></svg><span>AROMAKER LONDON</span></div><div class="mn"></div><div class="mtier"></div><div class="mno"></div>`;
     card.querySelector('.mn').textContent = ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
     const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>A 點數（即將開放）</span></div><div><b></b><span>配方證書</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = String((ST.formulas || []).length); bs[2].textContent = `Lv.${r + 1}`;
     if (MEM.user && memberActive()) h('div', 'mprog', `已登入 ${MEM.user.email || MEM.user.name || ''} · 會員方案與遊戲權益同步`);
-    else if (MEM.user) h('div', 'mprog', `已登入，但目前沒有有效的會員方案（${MEM.status}）。加入 Stylish 即可解鎖 5% 回饋與私人訂製會員價。`);
+    else if (MEM.user) h('div', 'mprog', `已登入，但目前沒有有效的會員方案（${MEM.status}）。加入 Stylish 即可使用線上會員沙龍、AI 造型秘書與設計簡報會員價。`);
     else h('div', 'mprog', onSite ? '尚未登入。登入 AROMAKER 會員後，遊戲等級與權益會依你的會員方案同步。' : '會員方案同步只在 www.aromaker.com 進行，這裡以訪客身分遊玩。');
     { const row = h('div', 'mlinks'); const link = (txt, path, cls) => { const a2 = document.createElement('a'); a2.className = 'cta ' + cls; a2.textContent = txt; a2.href = siteUrl(path); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); };
       if (!MEM.user) link('會員登入', '/login', 'dark');
@@ -1229,7 +1281,7 @@ function renderMember() {
     const code = memberCode(); h('div', 'bk', '邀請好友'); const cd = h('div', 'icode', code);
     h('div', 'mperk', '把邀請碼分享給朋友，一起逛倫敦世界、拜訪彼此的香料莊園。邀請獎勵將隨會員雲端系統開放。');
     const sh = h('button', 'cta gold', '分享邀請'); sh.style.width = '100%';
-    sh.onclick = async () => { const text = `我在 AROMAKER LONDON 的倫敦世界當調香師，一起來逛！邀請碼 ${code}`; try { if (navigator.share) await navigator.share({ title: 'AROMAKER LONDON', text }); else { await navigator.clipboard.writeText(text); toast('邀請文字已複製'); } } catch (e) { toast('邀請碼：' + code); } };
+    sh.onclick = async () => { const text = `我在逛 AROMAKER LONDON 的倫敦時尚世界，一起來！邀請碼 ${code}`; try { if (navigator.share) await navigator.share({ title: 'AROMAKER LONDON', text }); else { await navigator.clipboard.writeText(text); toast('邀請文字已複製'); } } catch (e) { toast('邀請碼：' + code); } };
     h('div', 'bnote', '好友名單、同遊、送禮與排行榜需要會員雲端系統，將在第二、四階段上線。');
   }
 }
@@ -1595,7 +1647,7 @@ ops.on((e) => {
 /* ---------------- welcome: the brand ambassador greets you at each entrance ---------------- */
 const SPK = {}; const welcomed = {}; let cine = null;
 const WELCOME = {
-  city: ['WELCOME TO', 'AROMAKER LONDON', '倫敦香氛街區 · 紫藤大道', '歡迎來到 AROMAKER LONDON！我是品牌代言人。沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭就是旗艦店，我們逛逛吧～'],
+  city: ['WELCOME TO', 'AROMAKER LONDON', '倫敦時尚世界 · 紫藤大道', '歡迎來到 AROMAKER LONDON 時尚世界！沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭是旗艦店。會員禮遇中心就在旗艦店旁，記得去看看你的會員權益～'],
   lobby: ['WELCOME TO', 'AROMAKER HEADQUARTERS', 'A 塔 · 1F 大廳', '歡迎來到 AROMAKER 總部！先到前面的接待處登記訪客證，刷證過閘門，再搭電梯上 8F，看看我們的 AI 團隊怎麼自己運作。'],
   mall: ['WELCOME TO', 'AROMAKER LONDON', '泰晤士河畔 · 天空購物中心', '歡迎光臨！四間旗艦沙龍：高級訂製、頂級珠寶、試衣魔鏡、調香吧，還有十間精品店都能直接走進去。中庭的金色天球儀是最美的拍照點～'],
 };
@@ -1607,7 +1659,7 @@ function npcBubble(c, fi, dur = 1.6) {
   tick();
 }
 function welcome(kind, force) {
-  const spk = SPK[kind]; if (!spk || (welcomed[kind] && !force) || !player) return; welcomed[kind] = true;
+  const spk = SPK[kind]; ST.seen = ST.seen || {}; if (!spk || ((welcomed[kind] || ST.seen[kind]) && !force) || !player) return; welcomed[kind] = true; ST.seen[kind] = 1; save();
   const pp = player.g.position; spk.face = Math.atan2(pp.x - spk.pos.x, pp.z - spk.pos.z);
   cutscene = true; autoWalk = null; document.body.classList.add('cine');
   const [k, t, sub, q] = WELCOME[kind]; $('wlK').textContent = k; $('wlT').textContent = t; $('wlS').textContent = sub; $('wlQ').textContent = '';
@@ -1746,7 +1798,7 @@ function startGame(fromTravel, opts = {}) {
     if (savedPos && !opts.fresh && Math.abs(savedPos[0] - chanX(savedPos[1])) > 2.2) placePlayer(savedPos[0], savedPos[1], savedPos[2] || PI, 'city'); else placePlayer(4.6, 92, PI, 'city');
     camPitch = .3;
     setTimeout(() => { const pp = player.g.position, f = player.face; const sp = SPK.city; if (sp) { let best = null; for (const [fw, sd] of [[2.6, 1.2], [2.6, -1.2], [2.2, 2.2], [2.2, -2.2], [3.2, 0]]) { const x = pp.x + Math.sin(f) * fw + Math.cos(f) * sd, z = pp.z + Math.cos(f) * fw - Math.sin(f) * sd; if (Math.abs(x - chanX(z)) > 2.9 && Math.abs(x) < 22) { best = [x, z]; break; } } if (best) sp.pos.set(best[0], 0, best[1]); sp.label.position.set(sp.pos.x, 2.1, sp.pos.z); } welcome('city'); }, 1400);
-    if (!ST.talked) setTimeout(() => toast('前往 AROMAKER 旗艦店門口，找禮賓 Eleanor'), 8200);
+    setTimeout(() => { const hp = $('help'); if (hp) hp.classList.add('gone'); }, 14000);
   }
   renderQuests();
 }
@@ -1812,6 +1864,7 @@ function frame() {
     if (cur !== 'city') { updateWalkers(walkers[cur], dt); for (const a of INT[cur].anim) a(t, dt); }
     if (frameNo % 60 === 0) updateOfficeStaff();
     updateEmote(dt); crowds[cur].update(camera, dt);
+    if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
     updateOrbs(t, dt); updateVault(t); updateMarker(t);
     try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateDlg(dt); updateAudio(dt);
@@ -1852,7 +1905,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   W.circles.push({ x: -3.5, z: -40.6, r: .5 });
   for (const d of DEPTS) { const [x, z, f] = d.staffAt; const c = spawnSpecial(d.staff[2], x, z, f, d.staff[0], d.staff[1], ocrowd, OF.scene); OF.circles.push({ x, z, r: .45 }); c.info = d.staff; c.dept = d; OF.staff.push(c); }
   { const c = spawnSpecial('v4', 16, 12.2, 0, 'Grace', 'AI 接待', ocrowd, OF.scene); c.info = ['Grace', 'AI 接待']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是接待 Grace。', '這一層分成兩層架構：靠窗的是策略幕僚層——市場分析、營運決策、投資；靠這側的是執行層——行銷、影音製作、客服、財務。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
-  try { setupEstate(); } catch (e) { console.error('estate', e); }
+  try { setupEstate(); } catch (e) { console.error('estate', e); window.__estErr = String(e && e.stack || e); }
   for (const f of [spawnOfficeStaff, updateOfficeStaff, spawnMall, spawnLobby, spawnAmbassadors, setupInteractions, buildVault, renderQuests]) { try { f(); } catch (e) { console.error(e); } }
   updateLoad();
   mark('spawn'); worldReady = true; updateLoad(); frame();
@@ -1862,7 +1915,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   setTimeout(async () => { for (const [I, cy, k] of [[LB, 2.6, .9], [OF, 2.2, .85], [CB, 1.4, .9]]) { try { bakeRoomEnv(renderer, I.scene, 0, cy, 0, k); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } try { await warm(LB); await warm(OF); await warm(ML); } catch (e) { console.warn(e); } TT.warm = 'done'; }, 600);
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
-  window.__game = { skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { KIOSK, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {
@@ -1904,9 +1957,9 @@ function setupInteractions() {
 }
 function talkEleanor() {
   if (!ST.talked) {
-    say('Eleanor', '禮賓', ['歡迎來到 AROMAKER LONDON，我是禮賓 Eleanor。', '倫敦藏著 12 種香氣精華：前調、中調、基調各四種。跟著金色光柱就能找到它們。', '集齊之後，到購物中心的調香吧，調一瓶只屬於你的香水——那就是你成為 AROMAKER 調香師的證明。'], [{ t: '開始調香師之旅', fn: () => { ST.talked = true; renderQuests(); save(); }, pri: true }]);
+    say('Eleanor', '禮賓', ['歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。', '街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。', '旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。'], [{ t: '開始倫敦會員之旅', fn: () => { ST.talked = true; renderQuests(); save(); }, pri: true }, { t: '先看會員禮遇', fn: () => { ST.talked = true; renderQuests(); save(); openMember('perks'); } }]);
   } else if (ST.perfume) {
-    say('Eleanor', '禮賓', [`調香師，歡迎回來。你的「${ST.perfume.name}」聞起來就像倫敦的黃昏。`, ST.bouquetName ? `再配上「${ST.bouquetName}」，今晚很完美。` : '想再調一瓶，隨時到調香吧找 Olivier。'], [{ t: '謝謝' }]);
+    say('Eleanor', '禮賓', ['歡迎回來。今天想逛高級訂製、珠寶還是腕錶？', memberActive() ? `你目前是 ${TIERS[tierIdx()][0]}，會員禮遇隨時可以在會員卡查看。` : '如果想把喜歡的設計做成真的，Premier 會員每年有兩份訂製設計簡報，服裝、珠寶、腕錶都能用。'], [{ t: '查看會員禮遇', fn: () => openMember('perks'), pri: true }, { t: '謝謝' }]);
   } else {
     const ci = chIndex(), c = CH[Math.min(ci, 2)], st = c.steps.find(x => !x.done());
     say('Eleanor', '禮賓', [`你正在「${c.n} · ${c.t}」。前調 ${tc(0)}/4、中調 ${tc(1)}/4、基調 ${tc(2)}/4。`, st ? `下一步：${st.t()}。跟著頭頂的金色標記走就對了。` : '繼續探索吧！'], [{ t: '繼續旅程' }]);
