@@ -1089,7 +1089,7 @@ function updateFly(dt, t) {
     if (F.t > 5.4 && !F.z) { F.z = 1; const dest = F.to; ES.skyBusy = 0;
       if (dest === 'estate') { ES.taxiFlying = false; enterEstate(); placePlayer(ES.spots.exit.x - .4, ES.spots.exit.z - .6, PI, 'estate'); toast('抵達科茲窩 · AROMAKER 香料莊園'); }
       else { SKY.cityFlying = false; placePlayer(ESTATE_STOP.x + 1.4, ESTATE_STOP.z - 1.2, PI, 'city'); toast('抵達倫敦 · 紫藤大道'); }
-      player.g.visible = true; cutscene = false; document.body.classList.remove('skyfly'); skyHud(false); snapCam = true; FLY = null; } }
+      player.g.visible = true; cutscene = false; document.body.classList.remove('skyfly'); skyHud(false); window.__skyCd = performance.now(); snapCam = true; FLY = null; } }
   if (FLY) { camera.position.copy(F.cam); camera.lookAt(F.look); }
 }
 
@@ -1101,8 +1101,8 @@ function setupEstate() {
     const taxi = buildAirTaxi(); taxi.position.set(CITY_PAD.x, .18, CITY_PAD.z); taxi.rotation.y = PI; taxi.scale.setScalar(.95); scene.add(taxi); SKY.cityTaxi = taxi; SKY.cityHome = taxi.position.clone(); SKY.cityRot = PI;
     W.circles.push({ x: CITY_PAD.x, z: CITY_PAD.z, r: 2.7 }); SKY.cityFlyers = ambientFlyers(scene, 3, 90, 60);
     W.anim.push((t, dt) => { if (!SKY.cityFlying) taxi.userData.taxi.update(t, dt || .016, 0); port.userData.port.update(t, !!FLY); SKY.cityFlyers(t, dt || .016, S.wx !== 'rain'); }); }
-  addInter({ scene: 'city', pos: V(ESTATE_STOP), r: 2.6, label: () => 'AROMAKER SKYWAY · 搭空中計程車前往科茲窩莊園', act: () => boardSkyway('city') });
-  addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => 'AROMAKER SKYWAY · 搭空中計程車回倫敦', act: () => boardSkyway('estate') });
+  addInter({ scene: 'city', pos: V(ESTATE_STOP), r: 2.6, label: () => 'AROMAKER SKYWAY · 走上停機坪即可起飛前往莊園', act: () => boardSkyway('city') });
+  addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => 'AROMAKER SKYWAY · 走上停機坪或走出大門即可飛回倫敦', act: () => boardSkyway('estate') });
   for (const P of ES.plots) addInter({ scene: 'estate', pos: () => new THREE.Vector3(P.x + 1.6 * (P.x > -10 ? 1 : -1), 0, P.z), r: 1.25, label: () => { if (P.i >= plotCap()) return `第 ${P.i + 1} 畦 · 會員解鎖`; const s = plotState(P.i); if (!s) return `第 ${P.i + 1} 畦 · 空花圃，播種`; if (s.ready) return `收成 ${s.name}`; const cared = ((farm().plots[P.i] || {}).care || []).includes(dayKey()); return `${s.name} · ${STAGE_N[s.stage]} · ${cared ? '今天已照顧' : '照顧一下'}`; }, act: () => plotAct(P.i) });
   addInter({ scene: 'estate', pos: V(ES.spots.still), r: 2.4, label: () => { const n = (farm().crops || []).length; return n ? `蒸餾 · ${n} 份收成待處理` : '銅製蒸餾器'; }, act: distill });
   addInter({ scene: 'estate', pos: V(ES.spots.seed), r: 2.2, label: () => `種子舖 · 稀有種子 ${farm().seeds} 包`, act: () => { const F = farm(), t = tierIdx(); say('Beatrice', '種子舖', [`你有稀有種子 ${F.seeds} 包，可以種鳶尾根或香草。`, memberActive() ? `你的方案每月會收到 ${SEEDS_BY_TIER[t]} 包。` : '加入會員後每月會收到稀有種子：Stylish 1 包、Premier 3 包、Private Circle 6 包。', '單獨購買稀有種子與天然原料試香組將在下一階段開放。'], memberActive() ? [{ t: '好的' }] : [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); } });
@@ -1796,6 +1796,12 @@ function frame() {
       if ((performance.now() - (window.__lastMall || 0)) > 3000) for (const d of CITY_DOORS) if (Math.abs(pp.x) > 22.25 && Math.sign(pp.x) === d.side && Math.abs(pp.z - d.z) < .95) { window.__lastMall = performance.now(); goThrough(d.side * 22.9, d.z, () => enterMallShop(d.mi)); break; } }
     if (cur === 'city' && inGame && player && W.hq && !$('fade').classList.contains('on')) { const pp = player.g.position; if (pp.x > 20.0 && Math.abs(pp.z + 34) < 1.2 && (performance.now() - (window.__lastMall || 0)) > 4000) { window.__lastMall = performance.now(); goThrough(21.8, -34, enterLobby); } }
     if (cur === 'mall' && inGame && player && !$('fade').classList.contains('on') && player.g.position.z > ML.exitZ && Math.abs(player.g.position.x) < 1.3 && (performance.now() - (window.__lastMall || 0)) > 4000) { window.__lastMall = performance.now(); goThrough(0, ML.D / 2 - .4, exitMallNow); }
+    // seamless links: walk onto a Skyway pad or out of the estate gate and you fly; walk into the lift and it takes you up or down
+    if (inGame && player && !FLY && !cutscene && !dlgOpen && !$('fade').classList.contains('on') && performance.now() - (window.__skyCd || 0) > 4500) { const pp = player.g.position, mv = Math.hypot(player.vel.x, player.vel.z) > .3;
+      if (cur === 'city' && mv && Math.hypot(pp.x - CITY_PAD.x, pp.z - CITY_PAD.z) < 3.25) { window.__skyCd = performance.now(); toast('AROMAKER SKYWAY 登機 · 前往科茲窩香料莊園'); skyway('city', 'estate'); }
+      else if (cur === 'estate' && mv && (Math.hypot(pp.x - 9.2, pp.z - 30.8) < 3.35 || (pp.z > 32.5 && Math.abs(pp.x) < 2.6))) { window.__skyCd = performance.now(); toast('AROMAKER SKYWAY 登機 · 返回倫敦紫藤大道'); skyway('estate', 'city'); }
+      else if (cur === 'lobby' && mv && ST.pass && pp.z < -LB.D / 2 + 2.6 && LB.lifts.some(l => Math.abs(pp.x - l.x) < 1.15)) { window.__skyCd = performance.now(); rideLift('up'); }
+      else if (cur === 'office' && mv && Math.hypot(pp.x - OF.spots.exit.x, pp.z - OF.spots.exit.z) < .95) { window.__skyCd = performance.now(); rideLift('down'); } }
     if (cur === 'lobby' && inGame && player) {
       const pp = player.g.position;
       if (!$('fade').classList.contains('on') && pp.z > LB.exitZ && Math.abs(pp.x) < 1.4 && (performance.now() - (window.__lastMall || 0)) > 3000) { window.__lastMall = performance.now(); goThrough(0, LB.D / 2 + .3, exitLobbyNow); }
@@ -1869,14 +1875,14 @@ function setupInteractions() {
   addInter({ scene: 'lobby', pos: V(LB.spots.exit), r: 2.2, label: () => '返回倫敦街區', act: exitLobby });
   addInter({ scene: 'lobby', pos: V(LB.spots.reception), r: 2.2, label: () => ST.pass ? '接待處（已登記訪客證）' : '在接待處登記訪客證', act: () => { if (ST.pass) { say('Grace', '接待處', ['您的訪客證已經生效，請刷證通過閘門，搭乘電梯到 8F。'], []); return; } say('Grace', '接待處', ['早安，歡迎光臨 AROMAKER 總部。', '我幫您登記訪客證——這張證可以刷過安檢閘門，並搭乘電梯到 8F 的 AI 總部辦公樓層。'], [{ t: '領取訪客證', pri: true, fn: () => { ST.pass = true; save(); snd('chime'); burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffd58a, 30); toast('已取得訪客證 · 閘門已開放'); } }]); } });
   addInter({ scene: 'lobby', pos: V(LB.spots.gates), r: 1.8, label: () => ST.pass ? '刷訪客證通過閘門' : '閘門 · 請先到接待處登記', act: () => { if (!ST.pass) toast('請先到接待處登記訪客證'); else toast('嗶——請通行'); } });
-  addInter({ scene: 'lobby', pos: V(LB.spots.lift), r: 2.4, label: () => '搭乘電梯', act: () => { if (!ST.pass) { toast('請先到接待處登記訪客證'); return; } say('電梯', 'ELEVATOR', ['要前往哪一層？'], [{ t: '8F · AI 總部辦公樓層', pri: true, fn: () => rideLift('up') }, { t: '12F · 頂樓會所（籌備中）', pri: false, fn: () => toast('12F 頂樓會所尚在籌備中，敬請期待') }]); } });
+  addInter({ scene: 'lobby', pos: V(LB.spots.lift), r: 2.4, label: () => ST.pass ? '走進電梯即可上 8F AI 總部' : '搭乘電梯', act: () => { if (!ST.pass) { toast('請先到接待處登記訪客證'); return; } say('電梯', 'ELEVATOR', ['要前往哪一層？'], [{ t: '8F · AI 總部辦公樓層', pri: true, fn: () => rideLift('up') }, { t: '12F · 頂樓會所（籌備中）', pri: false, fn: () => toast('12F 頂樓會所尚在籌備中，敬請期待') }]); } });
   for (const k of ['city', 'lobby', 'mall']) addInter({ scene: k, pos: () => SPK[k].pos, r: 1.8, label: () => '與 AROMAKER 代言人打招呼', act: () => welcome(k, true) });
   addInter({ scene: 'lobby', pos: () => LB.guard.pos, r: 2, label: () => '與保全 Henry 交談', act: () => say('Henry', '大樓保全', ST.pass ? ['訪客證沒問題，請直接刷證通過閘門，電梯在正後方。'] : ['您好，閘門需要刷證才能通過。', '請先到前面的接待處找 Grace 登記訪客證。']) });
   addInter({ scene: 'lobby', pos: V(LB.spots.directory), r: 1.8, label: () => '樓層指引', act: () => say('樓層指引', 'DIRECTORY', ['12F · 頂樓露台 · 品牌會所（籌備中）', '8F · AI 總部辦公樓層：策略幕僚層、執行層、AI 中樞、董事長室、會議室、香氛實驗室', '1F · 大廳 · 接待處 · 安檢閘門 · AROMAKER Coffee · 貴賓休息區', '動線：接待處登記 → 刷證過閘門 → 電梯直達 8F']) });
   addInter({ scene: 'lobby', pos: V(LB.spots.cafe), r: 2, label: () => 'AROMAKER Coffee 點一杯', act: () => say('咖啡師', 'AROMAKER Coffee', ['今天推薦伯爵茶拿鐵，佛手柑的香氣跟我們的 No.03 很像喔。'], [{ t: '來一杯 £4.8', pri: true, fn: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfff0d0, 25); toast('伯爵茶拿鐵，很倫敦'); } }]) });
   for (const sh of W.shops) addInter({ scene: 'city', pos: V(sh.door), r: 1.7, label: () => `進入 ${sh.name}`, act: () => sh.i === 0 ? openShop('flagship') : openStore(sh) });
   addInter({ scene: 'city', pos: V(W.spots.cafe), r: 3, label: () => '在露天咖啡座點一杯', act: () => say('咖啡座侍者', 'Covent Garden Café', ['晚安！今晚的特調是伯爵茶拿鐵，坐在紫藤下看塔燈亮起剛剛好。'], [{ t: '來一杯', fn: () => burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfff0d0, 25) }]) });
-  addInter({ scene: 'office', pos: V(OF.spots.exit), r: 2.4, label: () => '搭電梯回 1F 大廳', act: () => rideLift('down') });
+  addInter({ scene: 'office', pos: V(OF.spots.exit), r: 2.4, label: () => '走進電梯即可回 1F 大廳', act: () => rideLift('down') });
   addInter({ scene: 'office', pos: V(OF.spots.plan), r: 1.8, label: () => '8F 樓層平面圖', act: () => say('8F 樓層平面圖', 'AI 總部', ['靠窗一排是策略幕僚層：市場分析部、營運決策部、投資部，右後方是董事長室。', '中間是 AI 中樞與四道安全閘門，左邊是財務部與香氛研發實驗室，右邊是茶水吧和會議室。', '靠這側是執行層：行銷部、影音製作部、客服中心。地上的金色導引線會帶你走完整層。']) });
   addInter({ scene: 'city', pos: V(W.spots.mallDoor), r: 2.8, label: () => '進入 AROMAKER LONDON 購物中心', act: () => goThrough(-22.9, 22, enterMall) });
   addInter({ scene: 'mall', pos: V(ML.spots.exit), r: 2.6, label: () => '返回倫敦街區', act: exitMall });
