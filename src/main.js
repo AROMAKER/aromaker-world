@@ -900,11 +900,32 @@ function takePhoto() {
 }
 if ($('bPhoto')) { $('bPhoto').onclick = () => photoMode(true); $('phExit').onclick = () => photoMode(false); $('phShoot').onclick = takePhoto; $('shotX').onclick = () => $('shot').classList.add('hide'); }
 /* ======== MEMBERSHIP · A-POINTS · DAILY · VANITY · INVITE · BESPOKE ======== */
-const TIERS = [['訪客', 'Guest', 3, 0], ['紫藤會員', 'Wisteria', 5, 8000], ['金冠會員', 'Gold Crown', 8, 30000], ['黑金私人會員', 'Black', 10, 100000]];
+// tiers follow the real AROMAKER memberships (Stripe plans on www.aromaker.com): none / stylish / premier / elite
+const TIERS = [['訪客', 'Guest', 3, 0], ['Stylish 會員', 'Stylish', 5, 0], ['Premier 會員', 'Premier', 8, 0], ['Private Circle', 'Private Circle', 10, 0]];
+const PLAN_RANK = { stylish: 1, premier: 2, elite: 3 };
+const SITE = 'https://www.aromaker.com';
+const onSite = /(^|\.)aromaker\.com$/.test(location.hostname) && !location.hostname.startsWith('world.');
+const MEM = { checked: false, user: null, plan: 'none', status: 'inactive', founder: false };
+const siteUrl = (p) => (onSite ? '' : SITE) + p;
+async function syncMembership() {
+  if (!onSite) { MEM.checked = true; return; }
+  try {
+    const input = encodeURIComponent(JSON.stringify({ 0: { json: null }, 1: { json: null } }));
+    const r = await fetch(`/api/trpc/auth.me,membership.overview?batch=1&input=${input}`, { credentials: 'same-origin', headers: { 'content-type': 'application/json' } });
+    const j = await r.json(); const me = j?.[0]?.result?.data?.json, ov = j?.[1]?.result?.data?.json;
+    MEM.user = me || null; const pf = ov?.profile;
+    if (pf) { MEM.plan = pf.membershipPlan || 'none'; MEM.status = pf.accessStatus || 'inactive'; }
+  } catch (e) { /* offline or not signed in: play as guest */ }
+  MEM.checked = true;
+  if (MEM.user && !ST.nick) ST.nick = (MEM.user.name || '').slice(0, 12);
+  if (MEM.user) { ST.uid = MEM.user.id; save(); }
+  try { renderRank(); if (!$('pMember').classList.contains('hide')) renderMember(); } catch (e) { }
+}
+const memberActive = () => MEM.status === 'active' && PLAN_RANK[MEM.plan] > 0;
 const rankBonus = () => { const r = rankOf(xpNow()); return r >= 4 ? .2 : r >= 2 ? .1 : 0; };
 const spend12 = () => (ST.orders || []).filter(o => o.st !== 'refund' && Date.now() - o.t < 365 * 864e5).reduce((a, o) => a + o.paid, 0);
 const rankCredit = () => { const r = rankOf(xpNow()); return r >= 4 ? 5000 : r >= 2 ? 2000 : 0; };
-function tierIdx() { const sp = spend12(), cr = sp + rankCredit(); let t = 0; if (cr >= 8000) t = 1; if (cr >= 30000) t = 2; if (sp >= 100000) t = 3; return t; }
+function tierIdx() { return memberActive() ? PLAN_RANK[MEM.plan] : 0; }
 function ptsBalance() { const now = Date.now(); return (ST.ledger || []).reduce((a, l) => a + ((l.v < 0 || ((l.avail || 0) <= now && (l.exp || 1e15) > now)) ? l.v : 0), 0); }
 const ptsPending = () => (ST.ledger || []).reduce((a, l) => a + (l.v > 0 && (l.avail || 0) > Date.now() ? l.v : 0), 0);
 function memberCode() { if (!ST.code) { ST.code = 'AROMA-' + Math.random().toString(36).slice(2, 8).toUpperCase(); save(); } return ST.code; }
@@ -936,7 +957,8 @@ function bespokeProposals() {
   const vibe = ['清新', '柔美', '深邃'];
   return [0, 1, 2].map(k => { const ns = [pickN(0, k), pickN(1, k + bq.ans[1]), pickN(2, k + bq.ans[2])]; return { notes: ns, name: `${NOTES[ns[1]][0]}・${NOTES[ns[2]][0]}`, tag: ['AI 方案 A · 貼近你的收藏', 'AI 方案 B · 依問答推薦', 'AI 方案 C · 調香師風格延伸'][k], desc: `${vibe[Math.min(2, Math.round(a / 2))]}基調：以${NOTES[ns[0]][0]}開場，${NOTES[ns[1]][0]}為心，${NOTES[ns[2]][0]}收尾。` }; });
 }
-function bespokePrice() { const t = tierIdx(), r = rankOf(xpNow()); let p = 2800; const free = t >= 2 && !(ST.bespoke || []).some(b => new Date(b.t).getFullYear() === new Date().getFullYear()); if (t === 0) p += 500; if (r >= 4) p = Math.round(p * .9); return free ? 0 : p; }
+const bespokeThisYear = () => (ST.bespoke || []).filter(b => new Date(b.t).getFullYear() === new Date().getFullYear() && !b.paidOut).length;
+function bespokePrice() { const t = tierIdx(), r = rankOf(xpNow()); if (t >= 3) return 0; if (t === 2 && bespokeThisYear() < 2) return 0; let p = 2800; if (t === 0) p += 500; if (t === 1) p = Math.round(p * .85); if (r >= 4) p = Math.round(p * .9); return p; }
 function renderBespoke() {
   const box = $('besBody'); box.innerHTML = ''; const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; box.append(e); return e; };
   if (bq.step < QUIZ.length) { const [q, opts] = QUIZ[bq.step]; h('div', 'bk', `AI 禮賓訪談 · ${bq.step + 1}/${QUIZ.length}`); h('div', 'bq', q); const g = h('div', 'bopts');
@@ -962,12 +984,17 @@ function renderMember() {
   const ti = tierIdx(), T0 = TIERS[ti], r = rankOf(xpNow());
   if (memTab === 'card') {
     const card = h('div', `mcard t${ti}`); card.innerHTML = `<div class="mt"><svg viewBox="0 0 46 60" width="20" height="26"><use href="#em"/></svg><span>AROMAKER LONDON</span></div><div class="mn"></div><div class="mtier"></div><div class="mno"></div>`;
-    card.querySelector('.mn').textContent = ST.nick || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
+    card.querySelector('.mn').textContent = ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
     const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>可用 A 點數</span></div><div><b></b><span>待入帳</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = ptsPending().toLocaleString(); bs[2].textContent = `Lv.${r + 1}`;
-    const nx = TIERS[ti + 1]; if (nx) { const need = Math.max(0, nx[3] - spend12() - (ti + 1 < 3 ? rankCredit() : 0)); h('div', 'mprog', `距離「${nx[0]}」還差 ${NT(need)} 消費${ti + 1 < 3 && rankCredit() ? `（已含遊戲等級抵 ${NT(rankCredit())}）` : ''}`); }
-    h('div', 'mperk', `你的權益：每 NT$100 回饋 ${T0[2]} 點${rankBonus() ? `，遊戲等級再加 ${rankBonus() * 100}%` : ''}${ti >= 1 ? '、新品搶先 48 小時、免費刻字' : ''}${ti >= 2 ? '、A 塔頂樓會員酒廊、每年免費私人訂製一次' : ''}${ti >= 3 ? '、專屬 AI 管家與品牌專屬配方' : ''}`);
+    if (MEM.user && memberActive()) h('div', 'mprog', `已登入 ${MEM.user.email || MEM.user.name || ''} · 會員方案與遊戲權益同步`);
+    else if (MEM.user) h('div', 'mprog', `已登入，但目前沒有有效的會員方案（${MEM.status}）。加入 Stylish 即可解鎖 5% 回饋與私人訂製會員價。`);
+    else h('div', 'mprog', onSite ? '尚未登入。登入 AROMAKER 會員後，遊戲等級與權益會依你的會員方案同步。' : '會員方案同步只在 www.aromaker.com 進行，這裡以訪客身分遊玩。');
+    { const row = h('div', 'mlinks'); const link = (txt, path, cls) => { const a2 = document.createElement('a'); a2.className = 'cta ' + cls; a2.textContent = txt; a2.href = siteUrl(path); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); };
+      if (!MEM.user) link('會員登入', '/login', 'dark');
+      link(memberActive() ? '管理會員方案' : '查看會員方案', '/membership', 'gold'); }
+    h('div', 'mperk', `你的權益：每 NT$100 回饋 ${T0[2]} 點${rankBonus() ? `，遊戲等級再加 ${rankBonus() * 100}%` : ''}${ti >= 1 ? '、AI 私人造型秘書、私人收藏與線上沙龍、私人訂製會員價 85 折' : ''}${ti >= 2 ? '、個人編號 Passport、每年 2 次私人訂製免費提案' : ''}${ti >= 3 ? '、年度專屬訂製計畫，私人訂製全數包含' : ''}`);
     const nk = h('input', 'binp'); nk.placeholder = '設定暱稱（顯示在會員卡上）'; nk.value = ST.nick || ''; nk.maxLength = 12; nk.onchange = () => { ST.nick = nk.value.trim(); save(); renderMember(); };
-    h('div', 'bnote', '示範版：會員資料與點數存在此瀏覽器；正式版將以會員登入同步到雲端。');
+    h('div', 'bnote', '會員方案以 AROMAKER 會員帳號為準；遊戲點數、收藏與任務進度目前存在此瀏覽器。');
   } else if (memTab === 'daily') {
     const d = dailyNow(); h('div', 'bk', `每日香氣任務 · ${d.d}`);
     for (const k of d.keys) { const row = h('div', 'drow' + (d.done.includes(k) ? ' ok' : '')); row.innerHTML = '<i></i><span></span>'; row.querySelector('span').textContent = DAILY.find(x => x[0] === k)[1]; }
@@ -1360,7 +1387,7 @@ let pendingStart = null;
 function startGame(fromTravel, opts = {}) {
   if (!worldReady) { pendingStart = () => startGame(fromTravel, opts); $('bEnter').textContent = '載入中…'; return; }
   pendingStart = null; $('bEnter').textContent = '進入世界';
-  ensureAudio(); inGame = true; setTimeout(renderQuests, 200);
+  ensureAudio(); inGame = true; setTimeout(renderQuests, 200); syncMembership();
   $('title').classList.add('hide'); $('hud').classList.remove('hide');
   if (TOUCH) { $('joy').classList.remove('hide'); $('tbtn').classList.remove('hide'); }
   if (!player) spawnPlayer();
