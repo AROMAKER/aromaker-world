@@ -13,6 +13,7 @@ import { buildMall } from './mall.js';
 import { buildLobby } from './lobby.js';
 import { buildCabin } from './cabin.js';
 import { buildEstate } from './estate.js';
+import { buildAirTaxi, buildVertiport, ambientFlyers } from './transit.js';
 import { AIOps, NAMES as OPSN } from './aiops.js';
 import { HUB } from './office.js';
 import { bakeRoomEnv } from './deco.js';
@@ -324,6 +325,7 @@ function rayBox(o, d, b) {
   return t0;
 }
 function updateCamera(dt) {
+  if (FLY) return;
   const p = player.g.position;
   if (cine) { cine.t = (performance.now() - cine.t0) / 1000; const s = cine.spk.pos, a = cine.a0 - cine.t * .1, r = 3.2 - Math.min(1, cine.t / 4) * .8; camera.position.set(s.x + Math.sin(a) * r, 1.55 + Math.sin(cine.t * .5) * .08, s.z + Math.cos(a) * r); camera.lookAt(s.x, 1.25, s.z); if (cine.t > cine.dur) cine.end(); return; }
   if (cur === 'cabin') { camera.position.set(.95, 2.2, -.98 + Math.sin(performance.now() / 260) * .004 * (CB.moving ? 1 : 0)); camera.lookAt(-.2, .95, .7); return; }
@@ -983,7 +985,8 @@ const PLANTS = {
   vanilla: { n: '香草', note: 11, days: 7, gh: true, rare: true },
 };
 const PLOTS_BY_TIER = [4, 8, 12, 24], SEEDS_BY_TIER = [0, 1, 3, 6], STAGE_N = ['剛播種', '發芽', '含苞', '盛開', '可收成'];
-const ESTATE_STOP = new THREE.Vector3(-4.6, 0, 88.6);
+const ESTATE_STOP = new THREE.Vector3(-4.6, 0, 88.6), CITY_PAD = new THREE.Vector3(-8.6, 0, 88.6);
+const SKY = {}; let FLY = null;
 const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
 function farm() {
   if (!ST.farm) { const d = 864e5; ST.farm = { plots: [{ p: 'blackcurrant', t0: Date.now() - 2 * d, care: [dayKey(Date.now() - 2 * d), dayKey(Date.now() - d), dayKey()] }], seeds: 1, crops: [], essences: [], xp: 0, harvests: 0, grant: '' }; save(); }
@@ -1035,17 +1038,71 @@ function enterEstate() {
   placePlayer(ES.spawn.x, ES.spawn.z, PI, 'estate', 1.2); camPitch = .3; syncPlots(); farm();
   if (!ST.estate) { ST.estate = true; save(); setTimeout(() => say('Thomas', '莊園園丁', ['歡迎來到 AROMAKER 香料莊園！這裡是科茲窩的鄉間。', '左手邊是你的花園，第一畦黑醋栗我已經幫你種好，現在就能收成。右邊是薰衣草田，北邊是蒸餾穀倉，入口旁是種子舖和茶屋。', `訪客有 4 畦花圃，會員更多。這包稀有種子送你，可以種一株鳶尾根。`], [{ t: '開始耕作', pri: true }]), 900); }
 }
+
+/* ---------------- AROMAKER SKYWAY: boarding, take-off, cruise over the countryside, landing ---------------- */
+const SKY_DEST = { city: { n: '倫敦 · 紫藤大道', code: 'LDN' }, estate: { n: '科茲窩 · 香料莊園', code: 'CTS' } };
+function boardSkyway(from) {
+  const to = from === 'city' ? 'estate' : 'city';
+  say('Skyway', 'AROMAKER 空中計程車', [`歡迎搭乘 AROMAKER SKYWAY。這是一架全電動、零排放的垂直起降空中計程車。`, `本班次 ${SKY_DEST[from].code} → ${SKY_DEST[to].code}，飛行約 18 分鐘，巡航高度 450 公尺。`, '其他航線：法國格拉斯 Hyperloop、台北亞軌道航班，目前規劃中。'],
+    [{ t: `登機前往${SKY_DEST[to].n}`, pri: true, fn: () => setTimeout(() => skyway(from, to), 250) }, { t: '格拉斯 · 規劃中', pri: false, fn: () => toast('格拉斯香水之都 Hyperloop 歐洲線規劃中，敬請期待') }, { t: '稍後再搭', pri: false }]);
+}
+function skyHud(on, from, to) {
+  let h = $('skyHud'); if (!h) { h = document.createElement('div'); h.id = 'skyHud'; document.body.append(h); }
+  if (!on) { h.classList.remove('on'); return; }
+  h.innerHTML = `<div class="sh-top"><b>AROMAKER SKYWAY</b><span>${SKY_DEST[from].code} → ${SKY_DEST[to].code}</span></div><div class="sh-route"><i>${SKY_DEST[from].n}</i><div class="sh-bar"><em id="shFill"></em><s id="shPlane">✈</s></div><i>${SKY_DEST[to].n}</i></div><div class="sh-stats"><span>高度 <b id="shAlt">0</b> m</span><span>速度 <b id="shSpd">0</b> km/h</span><span>剩餘 <b id="shEta">18</b> 分</span><span>電量 <b>96</b>%</span></div>`;
+  h.classList.add('on');
+}
+function skyHudSet(prog, alt, spd) { const f = $('shFill'), pl = $('shPlane'); if (!f) return; f.style.width = (prog * 100).toFixed(1) + '%'; pl.style.left = (prog * 100).toFixed(1) + '%'; $('shAlt').textContent = Math.round(alt); $('shSpd').textContent = Math.round(spd); $('shEta').textContent = Math.max(0, Math.ceil(18 * (1 - prog))); }
+function skyway(from, to) {
+  if (FLY || cutscene || !player) return; closeDlg(); closePanels(); cutscene = true; document.body.classList.add('skyfly'); autoWalk = null;
+  const taxi = from === 'city' ? SKY.cityTaxi : ES.taxi; if (from === 'city') SKY.cityFlying = true; else ES.taxiFlying = true;
+  player.g.visible = false; snd('chime'); skyHud(true, from, to);
+  FLY = { ph: 'up', t: 0, from, to, taxi, base: taxi.position.clone(), rot: taxi.rotation.y, cam: new THREE.Vector3().copy(camera.position), look: taxi.position.clone(), a0: camYaw };
+  if (from === 'estate') ES.skyBusy = 1;
+}
+const easeIO = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+function updateFly(dt, t) {
+  if (!FLY) return; const F = FLY; F.t += dt * (window.__flyX || 1); for (const k in player.hs) player.hs[k].visible = false; const tx = F.taxi, fw = new THREE.Vector3(Math.sin(tx.rotation.y), 0, Math.cos(tx.rotation.y));
+  if (F.ph === 'up') { // spin up, rise, then accelerate forward and climb
+    const lift = easeIO((F.t - .8) / 2.2) * 5, go = Math.max(0, F.t - 3); tx.position.copy(F.base).addScaledVector(fw, go * go * 4.5); tx.position.y = F.base.y + lift + go * go * 3;
+    tx.userData.taxi.update(t, dt, F.t > .3 ? 1 : .3, Math.min(1, go * .6)); tx.rotation.x = -Math.min(.18, go * .1);
+    const a = F.a0 + F.t * .25; F.cam.lerp(new THREE.Vector3(F.base.x + Math.sin(a) * 11, F.base.y + 3 + lift * .7 + go * 2, F.base.z + Math.cos(a) * 11), 1 - Math.exp(-3 * dt)); F.look.lerp(tx.position, 1 - Math.exp(-6 * dt));
+    skyHudSet(Math.min(.08, F.t * .015), tx.position.y * 6, go * 60);
+    if (F.t > 5.2 && !F.x) { F.x = 1; crossTo(() => { // cruise over the Cotswold hills, seen from the chase camera
+      if (F.from === 'city') { SKY.cityFlying = false; tx.position.copy(SKY.cityHome); tx.rotation.set(0, SKY.cityRot, 0); } else { tx.rotation.x = 0; }
+      if (player.g.parent) player.g.parent.remove(player.g); setScene('estate'); ES.taxiFlying = true; F.ph = 'cruise'; F.t = 0; F.taxi = ES.taxi; }); } }
+  else if (F.ph === 'cruise') {
+    const u = F.t / 6.5, x = -160 + u * 300, z = -60 + Math.sin(u * 3) * 20, y = 62 + Math.sin(u * 4) * 3; tx.position.set(x, y, z); tx.rotation.set(-.12, PI / 2 + Math.cos(u * 3) * .2, -Math.sin(u * 3) * .12);
+    tx.userData.taxi.update(t, dt, 1, 1);
+    const ca = Math.sin(u * PI) * .9; F.cam.set(x - 13 * Math.cos(ca), y + 4.5 - u * 2, z + 13 * Math.sin(ca) + 4); F.look.copy(tx.position);
+    skyHudSet(.08 + u * .8, 450, 280);
+    if (F.t > 6.5 && !F.y) { F.y = 1; crossTo(() => { // arrival
+      const dest = F.to; if (dest === 'city') { ES.taxi.position.copy(ES.taxiHome); ES.taxi.rotation.set(0, ES.taxiRot, 0); ES.taxiFlying = false; setScene('city'); F.taxi = SKY.cityTaxi; SKY.cityFlying = true; F.home = SKY.cityHome.clone(); }
+      else { F.taxi = ES.taxi; F.home = ES.taxiHome.clone(); ES.taxi.rotation.set(0, ES.taxiRot, 0); ES.skyBusy = 1; }
+      F.taxi.rotation.set(0, F.taxi.rotation.y, 0); F.ph = 'land'; F.t = 0; }); } }
+  else if (F.ph === 'land') { // approach from behind and above, flare, settle, spool down
+    const k = easeIO(F.t / 4.6), back = new THREE.Vector3(Math.sin(tx.rotation.y), 0, Math.cos(tx.rotation.y)).multiplyScalar(-22 * (1 - k) * (1 - k));
+    tx.position.copy(F.home).add(back); tx.position.y = F.home.y + 18 * Math.pow(1 - k, 1.6); tx.rotation.x = .12 * (1 - k);
+    tx.userData.taxi.update(t, dt, F.t < 4.8 ? 1 : 0, (1 - k) * .8);
+    { const dl = Math.hypot(F.home.x, F.home.z) || 1; F.cam.set(F.home.x - F.home.x / dl * 10 + 3, F.home.y + 3.5 + 6 * (1 - k), F.home.z - F.home.z / dl * 10); } F.look.copy(tx.position);
+    skyHudSet(.88 + k * .12, tx.position.y * 6, (1 - k) * 160);
+    if (F.t > 5.4 && !F.z) { F.z = 1; const dest = F.to; ES.skyBusy = 0;
+      if (dest === 'estate') { ES.taxiFlying = false; enterEstate(); placePlayer(ES.spots.exit.x - .4, ES.spots.exit.z - .6, PI, 'estate'); toast('抵達科茲窩 · AROMAKER 香料莊園'); }
+      else { SKY.cityFlying = false; placePlayer(ESTATE_STOP.x + 1.4, ESTATE_STOP.z - 1.2, PI, 'city'); toast('抵達倫敦 · 紫藤大道'); }
+      player.g.visible = true; cutscene = false; document.body.classList.remove('skyfly'); skyHud(false); snapCam = true; FLY = null; } }
+  if (FLY) { camera.position.copy(F.cam); camera.lookAt(F.look); }
+}
+
 function exitEstate() { fadeTo(() => { if (player.g.parent) player.g.parent.remove(player.g); placePlayer(ESTATE_STOP.x + 1.2, ESTATE_STOP.z - 1.2, PI, 'city'); toast('回到紫藤大道'); }); }
 function setupEstate() {
   const V = (v) => () => v;
-  // the estate shuttle stop on the boulevard
-  { const g = new THREE.Group(); g.position.copy(ESTATE_STOP); scene.add(g); const dk = new THREE.MeshStandardMaterial({ color: 0x23331f, roughness: .5, metalness: .4 });
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 8), dk); post.position.y = 1.3; post.castShadow = true; g.add(post);
-    const sg = new THREE.Mesh(new THREE.BoxGeometry(1.5, .62, .06), new THREE.MeshStandardMaterial({ map: T.tex(T.sign('香料莊園專車 · ESTATE', { w: 1024, h: 256, bg: '#23331f', fg: '#e8d3a0', font: '600 96px "Noto Sans TC", sans-serif' })), emissive: 0x332a10, emissiveIntensity: .4 })); sg.position.set(0, 2.35, 0); g.add(sg);
-    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, .1, .45), new THREE.MeshStandardMaterial({ color: 0x6a4a30 })); bench.position.set(.9, .45, .4); bench.castShadow = true; g.add(bench);
-    W.circles.push({ x: ESTATE_STOP.x, z: ESTATE_STOP.z, r: .3 }); }
-  addInter({ scene: 'city', pos: V(ESTATE_STOP), r: 2.2, label: () => '搭莊園專車前往科茲窩香料莊園', act: () => fadeTo(() => enterEstate()) });
-  addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => '搭莊園專車回倫敦', act: exitEstate });
+  // AROMAKER SKYWAY vertiport on the boulevard
+  { const port = buildVertiport(); port.position.copy(CITY_PAD); port.scale.setScalar(.8); port.rotation.y = PI / 2; scene.add(port); SKY.cityPort = port;
+    const taxi = buildAirTaxi(); taxi.position.set(CITY_PAD.x, .18, CITY_PAD.z); taxi.rotation.y = PI; taxi.scale.setScalar(.95); scene.add(taxi); SKY.cityTaxi = taxi; SKY.cityHome = taxi.position.clone(); SKY.cityRot = PI;
+    W.circles.push({ x: CITY_PAD.x, z: CITY_PAD.z, r: 2.7 }); SKY.cityFlyers = ambientFlyers(scene, 3, 90, 60);
+    W.anim.push((t, dt) => { if (!SKY.cityFlying) taxi.userData.taxi.update(t, dt || .016, 0); port.userData.port.update(t, !!FLY); SKY.cityFlyers(t, dt || .016, S.wx !== 'rain'); }); }
+  addInter({ scene: 'city', pos: V(ESTATE_STOP), r: 2.6, label: () => 'AROMAKER SKYWAY · 搭空中計程車前往科茲窩莊園', act: () => boardSkyway('city') });
+  addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => 'AROMAKER SKYWAY · 搭空中計程車回倫敦', act: () => boardSkyway('estate') });
   for (const P of ES.plots) addInter({ scene: 'estate', pos: () => new THREE.Vector3(P.x + 1.6 * (P.x > -10 ? 1 : -1), 0, P.z), r: 1.25, label: () => { if (P.i >= plotCap()) return `第 ${P.i + 1} 畦 · 會員解鎖`; const s = plotState(P.i); if (!s) return `第 ${P.i + 1} 畦 · 空花圃，播種`; if (s.ready) return `收成 ${s.name}`; const cared = ((farm().plots[P.i] || {}).care || []).includes(dayKey()); return `${s.name} · ${STAGE_N[s.stage]} · ${cared ? '今天已照顧' : '照顧一下'}`; }, act: () => plotAct(P.i) });
   addInter({ scene: 'estate', pos: V(ES.spots.still), r: 2.4, label: () => { const n = (farm().crops || []).length; return n ? `蒸餾 · ${n} 份收成待處理` : '銅製蒸餾器'; }, act: distill });
   addInter({ scene: 'estate', pos: V(ES.spots.seed), r: 2.2, label: () => `種子舖 · 稀有種子 ${farm().seeds} 包`, act: () => { const F = farm(), t = tierIdx(); say('Beatrice', '種子舖', [`你有稀有種子 ${F.seeds} 包，可以種鳶尾根或香草。`, memberActive() ? `你的方案每月會收到 ${SEEDS_BY_TIER[t]} 包。` : '加入會員後每月會收到稀有種子：Stylish 1 包、Premier 3 包、Private Circle 6 包。', '單獨購買稀有種子與天然原料試香組將在下一階段開放。'], memberActive() ? [{ t: '好的' }] : [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); } });
@@ -1054,7 +1111,7 @@ function setupEstate() {
   addInter({ scene: 'estate', pos: V(ES.spots.lavender), r: 2.6, label: () => '薰衣草田', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa88ae0, 40); toast('風吹過薰衣草田，空氣裡是乾淨的草本香'); } });
   // villagers
   const cr = crowds.estate, sp = (v, x, z, f, nm, role) => { const c = spawnSpecial(v, x, z, f, nm, role, cr, ES.scene); ES.circles.push({ x, z, r: .4 }); return c; };
-  sp('R_grey', -3.2, 9.5, -PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 13.8, -6.6, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
+  sp('R_grey', -4.2, 16.6, PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 13.8, -6.6, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
   for (const [x, z, f] of ES.seats) { const c = cr.add(rpick(SEATV), x, z); c.face = f; c.sit = true; }
   for (const [x, z] of [[14, 6], [20, 12], [-20, -12], [4, -18]]) { const c = cr.add(streetV(), x, z); c.face = Math.random() * PI * 2; ES.circles.push({ x, z, r: .35 }); }
   setInterval(() => { if (cur === 'estate') syncPlots(); }, 30000);
@@ -1197,7 +1254,7 @@ function updateMarker(t) {
 /* ---------------- panels ---------------- */
 const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes'];
 function panelOpen() { return PANELS.some(p => !$(p).classList.contains('hide')); }
-function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') drawMap(); if (id === 'pSet') syncSet(); snd('click'); } }
+function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') { mapTab = cur === 'estate' ? 'estate' : 'world'; drawMap(); } if (id === 'pSet') syncSet(); snd('click'); } }
 function closePanels() { PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closePanels); $('scrim').onclick = closePanels;
 $('bMap').onclick = () => togglePanel('pMap'); $('bSet').onclick = () => togglePanel('pSet');
@@ -1230,7 +1287,7 @@ const POIS = [
   ['大道入口', 'city', 0, 92, PI], ['AROMAKER 旗艦店', 'city', 2, -38.5, PI], ['水道玻璃橋', 'city', chanX(33) - 3.5, 33, PI / 2], ['倫敦花店', 'city', -14, 58, -PI / 2],
   ['露天咖啡座', 'city', 12, 18, PI / 2], ['大道盡頭觀景', 'city', 6, -36, PI], ['左側精品拱廊', 'city', -19, 12, -PI / 2], ['右側精品拱廊', 'city', 19, -24, PI / 2], ['總部大樓 1F 大廳', 'lobby'], ['AI 總部辦公室 8F', 'office'], ['AROMAKER 購物中心', 'mall'], ['科茲窩香料莊園', 'estate'],
 ];
-function drawMap() {
+function drawCityMap() {
   const cv = $('mapCv'), g = cv.getContext('2d'), w = cv.width, h = cv.height;
   g.fillStyle = '#1b2b26'; g.fillRect(0, 0, w, h);
   const s = Math.min(w / mapBase.width, h / mapBase.height), ox = (w - mapBase.width * s) / 2, oy = (h - mapBase.height * s) / 2;
@@ -1243,12 +1300,137 @@ function drawMap() {
     g.lineWidth = 5; g.strokeStyle = 'rgba(16,48,42,.85)'; g.strokeText(p[0], x, y - 14); g.fillStyle = '#fff7e4'; g.fillText(p[0], x, y - 14); }
   if (player && cur === 'city') { const pp = player.g.position; g.save(); g.translate(X(pp.x), Z(pp.z)); g.rotate(-player.face + PI); g.fillStyle = '#c0392b'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 5); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
 }
+/* ---------------- integrated world map: overview · London · Cotswolds estate ---------------- */
+let mapTab = 'world';
+const ESTATE_POIS = [['莊園入口 · 專車站', 0, 30.6, PI], ['我的花園', -3.9, 7.5, -PI / 2], ['薰衣草田', 6, 10, -PI / 2], ['蒸餾穀倉', 21, -5.6, PI], ['種子舖', -8, 22.4, PI], ['莊園茶屋', 9.5, 21.6, PI], ['玻璃溫室', -16.8, -15.6, PI], ['天鵝池塘', -18.4, 6, -PI / 2], ['噴泉庭院', 0, -4.4, PI], ['莊園主屋露台', 0, -15.4, PI], ['涼亭', -24, 18.5, -PI / 2]];
+const WORLD_PINS = () => [
+  { k: 'city', n: '紫藤大道', sub: 'Wisteria Boulevard · 倫敦', x: .68, y: .47, p: POIS[0], ic: 'street' },
+  { k: 'lobby', n: 'AROMAKER 總部大樓', sub: '1F 大廳 · 8F AI 總部', x: .84, y: .25, p: POIS.find(q => q[1] === 'lobby'), ic: 'tower', alt: POIS.find(q => q[1] === 'office') },
+  { k: 'mall', n: '泰晤士河畔購物中心', sub: '旗艦精品 · 購物', x: .82, y: .72, p: POIS.find(q => q[1] === 'mall'), ic: 'mall' },
+  { k: 'estate', n: '科茲窩香料莊園', sub: 'AROMAKER Estate · Cotswolds', x: .2, y: .45, p: POIS.find(q => q[1] === 'estate'), ic: 'manor' },
+];
+const curRegion = () => cur === 'estate' ? 'estate' : cur === 'mall' ? 'mall' : (cur === 'lobby' || cur === 'office' || cur === 'cabin') ? 'lobby' : 'city';
+function mapIcon(g, ic, x, y, s = 1) {
+  g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = '#f1dfb4'; g.strokeStyle = '#10302a'; g.lineWidth = 1.5;
+  if (ic === 'tower') { g.fillRect(-7, -22, 14, 26); g.strokeRect(-7, -22, 14, 26); g.fillRect(-3, -30, 6, 8); for (let i = 0; i < 4; i++) { g.fillStyle = '#10302a'; g.fillRect(-4, -18 + i * 5, 3, 2); g.fillRect(1, -18 + i * 5, 3, 2); } }
+  else if (ic === 'mall') { g.beginPath(); g.moveTo(-14, 4); g.lineTo(-14, -10); g.quadraticCurveTo(0, -22, 14, -10); g.lineTo(14, 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#10302a'; g.fillRect(-3, -6, 6, 10); }
+  else if (ic === 'manor') { g.fillRect(-16, -10, 32, 14); g.strokeRect(-16, -10, 32, 14); g.beginPath(); g.moveTo(-17, -10); g.lineTo(-10, -19); g.lineTo(-3, -10); g.moveTo(3, -10); g.lineTo(10, -19); g.lineTo(17, -10); g.fill(); g.stroke(); g.fillStyle = '#10302a'; for (const x of [-12, -6, 4, 10]) g.fillRect(x, -6, 3, 4); g.fillRect(-2, -4, 4, 8); }
+  else { g.beginPath(); for (let i = 0; i < 3; i++) { g.rect(-14 + i * 10, -12 + (i % 2) * 4, 8, 16 - (i % 2) * 4); } g.fill(); g.stroke(); }
+  g.restore();
+}
+function drawWorldMap() {
+  const cv = $('mapCv'), g = cv.getContext('2d'), w = cv.width, h = cv.height, R = (a, b) => a + Math.random() * (b - a); cv._hits = [];
+  // land
+  const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#5f7a45'); bg.addColorStop(.5, '#6e8a50'); bg.addColorStop(1, '#55703f'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Cotswold patchwork fields on the west
+  for (let i = 0; i < 160; i++) { const x = rnd() * w * .5, y = rnd() * h, fw = 30 + rnd() * 60, fh = 22 + rnd() * 50; g.save(); g.translate(x, y); g.rotate((rnd() - .5) * .5); g.fillStyle = rnd() < .75 ? `hsl(${84 + rnd() * 20},${24 + rnd() * 12}%,${38 + rnd() * 12}%)` : `hsl(${48 + rnd() * 8},${30 + rnd() * 10}%,${58 + rnd() * 8}%)`; g.fillRect(-fw / 2, -fh / 2, fw, fh); g.strokeStyle = 'rgba(40,62,30,.7)'; g.lineWidth = 2; g.strokeRect(-fw / 2, -fh / 2, fw, fh); g.restore(); }
+  for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(40,66,32,.75)'; g.beginPath(); g.arc(rnd() * w * .5, rnd() * h, 3 + rnd() * 4, 0, 7); g.fill(); }
+  // London: urban area and the Thames
+  const ug = g.createRadialGradient(w * .74, h * .44, 20, w * .74, h * .44, w * .32); ug.addColorStop(0, 'rgba(196,186,168,.95)'); ug.addColorStop(.7, 'rgba(170,165,150,.75)'); ug.addColorStop(1, 'rgba(170,165,150,0)'); g.fillStyle = ug; g.fillRect(w * .4, 0, w * .6, h);
+  for (let i = 0; i < 700; i++) { const a = rnd() * 7, d = Math.sqrt(rnd()) * w * .27, x = w * .74 + Math.cos(a) * d, y = h * .44 + Math.sin(a) * d * .9; g.fillStyle = `rgba(${120 + rnd() * 50},${115 + rnd() * 40},${105 + rnd() * 40},.55)`; g.fillRect(x, y, 4 + rnd() * 8, 3 + rnd() * 6); }
+  g.strokeStyle = '#5f8fae'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(w * .42, h * .78); g.bezierCurveTo(w * .55, h * .5, w * .62, h * .78, w * .74, h * .6); g.bezierCurveTo(w * .84, h * .46, w * .9, h * .7, w + 10, h * .58); g.stroke();
+  g.strokeStyle = 'rgba(220,235,245,.45)'; g.lineWidth = 3; g.stroke();
+  // parks
+  for (const [x, y, r] of [[.8, .36, 22], [.66, .3, 16], [.88, .5, 14]]) { g.fillStyle = '#6f9150'; g.beginPath(); g.ellipse(w * x, h * y, r * 1.4, r, 0, 0, 7); g.fill(); }
+  // Cotswold hills shading
+  for (let i = 0; i < 6; i++) { g.strokeStyle = 'rgba(255,250,220,.12)'; g.lineWidth = 2; g.beginPath(); g.ellipse(w * .2, h * .45, 60 + i * 26, 34 + i * 16, -.2, PI * 1.05, PI * 1.95); g.stroke(); }
+  // route between the estate and London
+  const P = WORLD_PINS(), E = P[3], C = P[0];
+  g.shadowColor = '#8fe8ff'; g.shadowBlur = 12; g.setLineDash([14, 8]); g.strokeStyle = '#8fe8ff'; g.lineWidth = 5; g.beginPath(); g.moveTo(w * E.x + 24, h * E.y + 4); g.bezierCurveTo(w * .36, h * .62, w * .5, h * .3, w * C.x - 18, h * C.y + 6); g.stroke(); g.setLineDash([]); g.shadowBlur = 0;
+  g.fillStyle = 'rgba(8,30,38,.9)'; g.beginPath(); g.roundRect(w * .33, h * .2, 236, 38, 19); g.fill(); g.fillStyle = '#f1dfb4'; g.font = '700 19px "Noto Sans TC"'; g.textAlign = 'center'; g.fillStyle = '#8fe8ff'; g.fillText('SKYWAY 空中計程車 · 18 分', w * .33 + 118, h * .2 + 26);
+  // planned long-distance lines leaving the map
+  for (const [x0, y0, x1, y1, t1, t2, c] of [[w * .9, h * .78, w - 8, h * .97, '→ 法國格拉斯', 'HYPERLOOP 歐洲線 · 規劃中', '#f0a6ff'], [w * .9, h * .2, w - 8, h * .02, '↗ 台北 · 香意國際', '亞軌道航班 · 規劃中', '#ffd27a'], [w * .2, h * .2, w * .14, 6, '↑ 蘇格蘭高地', 'MAGLEV 北線 · 規劃中', '#9dffb0']]) { g.setLineDash([6, 8]); g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.setLineDash([]); const lx = Math.min(w - 120, Math.max(120, x1 - 20)), ly = y1 < h / 2 ? Math.max(y1 + 40, 70) : y1 - 40; g.textAlign = 'center'; g.font = '700 17px "Noto Sans TC"'; g.lineWidth = 5; g.strokeStyle = 'rgba(8,30,38,.9)'; g.strokeText(t1, lx - 40, ly); g.fillStyle = c; g.fillText(t1, lx - 40, ly); g.font = '500 13px "Noto Sans TC"'; g.strokeText(t2, lx - 40, ly + 18); g.fillStyle = '#e8f8ff'; g.fillText(t2, lx - 40, ly + 18); }
+  // region titles
+  g.textAlign = 'center'; g.fillStyle = 'rgba(255,247,228,.9)'; g.font = 'italic 600 50px "Cormorant Garamond", serif'; g.fillText('Cotswolds', w * .2, h * .1); g.fillText('London', w * .78, h * .1);
+  g.font = '600 19px "Noto Sans TC"'; g.fillStyle = 'rgba(255,247,228,.75)'; g.fillText('科茲窩鄉間', w * .2, h * .1 + 28); g.fillText('倫敦市區', w * .78, h * .1 + 28);
+  // compass
+  g.save(); g.translate(w - 52, h - 56); g.strokeStyle = '#f1dfb4'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 24, 0, 7); g.stroke(); g.fillStyle = '#f1dfb4'; g.beginPath(); g.moveTo(0, -22); g.lineTo(6, 0); g.lineTo(0, 6); g.lineTo(-6, 0); g.fill(); g.font = '600 13px serif'; g.fillText('N', 0, -30); g.restore();
+  // pins with live status
+  const here = curRegion(), orbN = ST.orbs.reduce((a, b) => a + b, 0);
+  const status = { city: `香氣精華 ${orbN}/12`, lobby: 'AI 調香研究室 · 會員中心', mall: `已購 ${ST.bags || 0} 件`, estate: `${ES.wxName ? '天氣 ' + ES.wxName() + ' · ' : ''}花圃 ${Math.min(plotCap(), 24)}/24${(farm().plots || []).some((q, i) => { const st = q && plotState(i); return st && st.ready; }) ? ' · 有作物可收成' : ''}` };
+  for (const pin of P) { const x = w * pin.x, y = h * pin.y;
+    if (pin.k === here) { const t = performance.now() / 600; g.strokeStyle = `rgba(241,223,180,${.5 + .4 * Math.sin(t)})`; g.lineWidth = 3; g.beginPath(); g.arc(x, y - 8, 34 + 4 * Math.sin(t), 0, 7); g.stroke(); }
+    g.fillStyle = 'rgba(16,48,42,.88)'; g.beginPath(); g.arc(x, y - 8, 28, 0, 7); g.fill(); g.strokeStyle = '#d8bb82'; g.lineWidth = 2; g.stroke(); mapIcon(g, pin.ic, x, y, .95);
+    g.font = '700 25px "Noto Sans TC"'; g.textAlign = 'center'; g.lineWidth = 6; g.strokeStyle = 'rgba(16,48,42,.9)'; g.strokeText(pin.n, x, y + 48); g.fillStyle = '#fff7e4'; g.fillText(pin.n, x, y + 48);
+    g.font = '500 17px "Noto Sans TC"'; g.lineWidth = 5; g.strokeText(pin.sub, x, y + 72); g.fillStyle = '#e9dcbd'; g.fillText(pin.sub, x, y + 72);
+    const st = status[pin.k]; g.font = '700 17px "Noto Sans TC"'; const tw = g.measureText(st).width + 22; g.fillStyle = 'rgba(216,187,130,.94)'; g.beginPath(); g.roundRect(x - tw / 2, y + 82, tw, 30, 15); g.fill(); g.fillStyle = '#10302a'; g.fillText(st, x, y + 103);
+    if (pin.k === here) { g.fillStyle = '#c0392b'; g.font = '700 18px "Noto Sans TC"'; g.lineWidth = 4; g.strokeStyle = '#fff7e4'; g.strokeText('● 你在這裡', x, y - 48); g.fillText('● 你在這裡', x, y - 48); }
+    cv._hits.push({ x, y: y - 8, r: 44, act: () => { if (pin.k === 'estate' && cur === 'city') { closePanels(); skyway('city', 'estate'); } else if (pin.k === 'city' && cur === 'estate') { closePanels(); skyway('estate', 'city'); } else travel(pin.p); } }); }
+  $('mapInfo').textContent = '點地點圖示直接前往 · 切換上方分頁看倫敦市區或莊園的詳細地圖';
+}
+function drawEstateMap() {
+  const cv = $('mapCv'), g = cv.getContext('2d'), w = cv.width, h = cv.height; cv._hits = [];
+  const s = Math.min(w / 72, h / 72) * .98, ox = w / 2, oy = h / 2 + 4, X = (x) => ox + x * s, Z = (z) => oy + z * s;
+  g.fillStyle = '#5f7a45'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#6f9150'; g.fillRect(X(-34), Z(-34), 68 * s, 68 * s);
+  for (let i = 0; i < 10; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,.035)' : 'rgba(0,0,0,.03)'; g.fillRect(X(-18 + i * 3.6), Z(-17.5), 3.6 * s, 14.5 * s); }
+  const rect = (x0, z0, x1, z1, fill, stroke) => { g.fillStyle = fill; g.fillRect(X(x0), Z(z0), (x1 - x0) * s, (z1 - z0) * s); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 1.5; g.strokeRect(X(x0), Z(z0), (x1 - x0) * s, (z1 - z0) * s); } };
+  const gravel = '#d9ccb0';
+  rect(-1.7, -16, 1.7, 33, gravel); rect(-20, 16.2, 18, 18.6, gravel); rect(-18.1, -2.5, -15.9, 17.5, gravel); rect(1, -5.7, 19, -3.5, gravel); rect(-13.5, -20.4, 13.5, -16, gravel); rect(-16.2, -.3, -3.8, 15.3, gravel); rect(15.5, -9.5, 24.5, -4.5, gravel);
+  g.fillStyle = gravel; g.beginPath(); g.arc(X(0), Z(-11), 6.2 * s, 0, 7); g.fill();
+  // lavender with rows
+  rect(7, -1.5, 30.5, 21.5, '#8c74c6'); g.strokeStyle = 'rgba(70,50,120,.6)'; g.lineWidth = 2; for (let z = -1; z <= 21; z += 1.25) { g.beginPath(); g.moveTo(X(7.2), Z(z)); g.lineTo(X(30.3), Z(z)); g.stroke(); }
+  // fountain court
+  g.strokeStyle = '#3f6a32'; g.lineWidth = .45 * s; g.beginPath(); g.arc(X(0), Z(-11), 5.6 * s, 0, 7); g.stroke(); g.fillStyle = '#7fb0c8'; g.beginPath(); g.arc(X(0), Z(-11), 3 * s, 0, 7); g.fill(); g.strokeStyle = '#e8dfc8'; g.lineWidth = 2; g.stroke();
+  // pond
+  g.fillStyle = '#6f9fbc'; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * PI * 2, rr = 5 + Math.sin(a * 3) * .6 + Math.cos(a * 2) * .5; const x = X(-25 + Math.cos(a) * rr * 1.15), y = Z(6 + Math.sin(a) * rr); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.closePath(); g.fill(); g.strokeStyle = '#a69c88'; g.lineWidth = 3; g.stroke();
+  // buildings
+  const bld = (x0, z0, x1, z1, col = '#d8cba6') => rect(x0, z0, x1, z1, col, '#5a5c62');
+  bld(-9, -29, 9, -20); bld(-13.5, -27.9, -7.5, -17.3); bld(7.5, -27.9, 13.5, -17.3); bld(-2.5, -20.5, 2.5, -18.4); bld(-22.6, -25.1, -14, -17.7, '#cfe3e0'); bld(16, -16.5, 26, -9.5, '#c8b48c');
+  bld(-11.2, 23.3, -4.8, 27.7); bld(6.2, 23.3, 12.8, 27.7); bld(25.1, 23.3, 28.9, 28.7); bld(21, -29.2, 27, -24.8);
+  g.fillStyle = '#c9b493'; g.beginPath(); g.arc(X(-27.5), Z(18.5), 3 * s, 0, 7); g.fill(); g.strokeStyle = '#6a5c4e'; g.lineWidth = 2; g.stroke();
+  // beds with live state
+  const cap = plotCap(); ES.plots.forEach((P) => { const st = plotState(P.i); const col = P.i >= cap ? '#4c6e2e' : !st ? '#5b4230' : st.ready ? '#e8b85a' : '#7fa860'; rect(P.x - 1.15, P.z - .65, P.x + 1.15, P.z + .65, col, '#8b7a64'); if (P.i >= cap) { g.fillStyle = '#c9a25a'; g.beginPath(); g.arc(X(P.x), Z(P.z), 2.5, 0, 7); g.fill(); } else if (st && st.ready) { g.strokeStyle = '#fff2c0'; g.lineWidth = 2; g.strokeRect(X(P.x - 1.3), Z(P.z - .8), 2.6 * s, 1.6 * s); } });
+  // trees & wall
+  for (const [x, z] of [[-30, -10], [30, -18], [-22, -30], [16, -31], [32.2, 2], [-30, 30], [18, 31], [-17, -31.5], [32.4, 16], [-31, -24], [-20, 25], [-28, 26], [-21, 30], [17, 27.5], [-31.5, 13]]) { g.fillStyle = 'rgba(46,80,38,.9)'; g.beginPath(); g.arc(X(x), Z(z), 2.2 * s, 0, 7); g.fill(); }
+  g.strokeStyle = '#a89878'; g.lineWidth = .6 * s; g.strokeRect(X(-34), Z(-34), 68 * s, 68 * s); g.fillStyle = gravel; g.fillRect(X(-2.6), Z(33.5), 5.2 * s, 1.2 * s);
+  // labels & pins
+  g.textAlign = 'center'; g.font = '700 22px "Noto Sans TC"';
+  const lab = (t, x, z) => { g.lineWidth = 6; g.strokeStyle = 'rgba(16,48,42,.85)'; g.strokeText(t, X(x), Z(z)); g.fillStyle = '#fff7e4'; g.fillText(t, X(x), Z(z)); };
+  lab('莊園主屋', 0, -24); lab('薰衣草田', 19, 10); lab('天鵝池塘', -25, 6.5); lab('蒸餾穀倉', 21, -12.5); lab('溫室', -18.3, -21); lab('種子舖', -8, 26); lab('茶屋', 9.5, 26); lab('涼亭', -27.5, 19); lab('我的花園', -10, -1);
+  for (const p of ESTATE_POIS) { const x = X(p[1]), y = Z(p[2]); g.fillStyle = '#10302a'; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); g.strokeStyle = '#d8bb82'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#f1dfb4'; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); cv._hits.push({ x, y, r: 26, act: () => travel([p[0], 'estateSpot', p[1], p[2], p[3]]), tip: p[0] }); }
+  if (player && cur === 'estate') { const pp = player.g.position; g.save(); g.translate(X(pp.x), Z(pp.z)); g.rotate(-player.face + PI); g.fillStyle = '#c0392b'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -14); g.lineTo(10, 10); g.lineTo(0, 5); g.lineTo(-10, 10); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  // legend & weather
+  g.fillStyle = 'rgba(16,48,42,.88)'; g.beginPath(); g.roundRect(12, 12, 330, 132, 14); g.fill(); g.textAlign = 'left'; g.font = '700 20px "Noto Sans TC"'; g.fillStyle = '#f1dfb4'; g.fillText(`${gardenName()} · 天氣 ${ES.wxName ? ES.wxName() : '晴'}`, 26, 42);
+  for (const [i, c, t] of [[0, '#7fa860', '生長中'], [1, '#e8b85a', '可收成'], [2, '#5b4230', '空花圃'], [3, '#4c6e2e', '會員解鎖']]) { const x = 26 + (i % 2) * 150, y = 64 + Math.floor(i / 2) * 34; g.fillStyle = c; g.fillRect(x, y, 22, 16); g.fillStyle = '#e9dcbd'; g.font = '500 18px "Noto Sans TC"'; g.fillText(t, x + 30, y + 15); }
+  $('mapInfo').textContent = '點圓點直接走到莊園裡的地點 · 花圃顏色即時顯示作物狀態';
+}
+
+const LINES = [
+  { id: 'SKYWAY', n: '空中計程車', c: '#8fe8ff', st: '營運中', time: '18 分', stops: [['estate', '科茲窩香料莊園'], ['city', '紫藤大道 Vertiport']] },
+  { id: 'CITY POD', n: '城市自動駕駛艙', c: '#f1dfb4', st: '營運中', time: '3–6 分', stops: [['city', '紫藤大道'], ['lobby', 'AROMAKER 總部大樓'], ['mall', '泰晤士河畔購物中心']] },
+  { id: 'HYPERLOOP', n: '歐洲線 · 英法海底真空管道', c: '#f0a6ff', st: '規劃中 2027', time: '55 分', stops: [['city', '倫敦樞紐'], [null, '巴黎'], [null, '法國格拉斯 香水之都']] },
+  { id: 'MAGLEV', n: '北線磁浮', c: '#9dffb0', st: '規劃中', time: '1 小時 40 分', stops: [['city', '倫敦樞紐'], [null, '約克'], [null, '蘇格蘭高地 石楠香草園']] },
+  { id: 'ORBITAL', n: '亞軌道航班', c: '#ffd27a', st: '規劃中', time: '90 分', stops: [['city', '倫敦太空港'], [null, '台北 · 香意國際旗艦']] },
+];
+function drawTransitMap() {
+  const cv = $('mapCv'), g = cv.getContext('2d'), w = cv.width, h = cv.height; cv._hits = [];
+  const bg = g.createLinearGradient(0, 0, w, h); bg.addColorStop(0, '#07141c'); bg.addColorStop(1, '#0d2630'); g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.strokeStyle = 'rgba(143,232,255,.07)'; g.lineWidth = 1; for (let x = 0; x < w; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } for (let y = 0; y < h; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.textAlign = 'left'; g.fillStyle = '#8fe8ff'; g.font = '600 15px "Noto Sans TC"'; g.fillText('AROMAKER TRANSIT NETWORK', 34, 42); g.fillStyle = '#e8f8ff'; g.font = '700 28px "Noto Sans TC"'; g.fillText('未來交通網', 34, 78);
+  const here = curRegion(), t = performance.now() / 1000; let y = 140;
+  for (const L of LINES) { const live = L.st === '營運中', x0 = 70, x1 = w - 80, n = L.stops.length;
+    g.font = '800 19px "Noto Sans TC"'; g.fillStyle = L.c; g.fillText(L.id, 34, y - 26); const iw = g.measureText(L.id).width; g.font = '500 16px "Noto Sans TC"'; g.fillStyle = '#e8f8ff'; g.fillText(`${L.n} · ${L.time}`, 44 + iw, y - 26);
+    g.font = '700 14px "Noto Sans TC"'; const sw = g.measureText(L.st).width + 20; g.fillStyle = live ? 'rgba(143,232,255,.18)' : 'rgba(255,255,255,.08)'; g.beginPath(); g.roundRect(w - 46 - sw, y - 44, sw, 26, 13); g.fill(); g.fillStyle = live ? '#8fe8ff' : '#c8d4da'; g.textAlign = 'center'; g.fillText(L.st, w - 46 - sw / 2, y - 26); g.textAlign = 'left';
+    g.shadowColor = L.c; g.shadowBlur = live ? 14 : 4; g.strokeStyle = L.c; g.lineWidth = live ? 6 : 4; if (!live) g.setLineDash([12, 10]); g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.setLineDash([]); g.shadowBlur = 0;
+    if (live) { const u = (t * .12 + y * .001) % 1; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(x0 + (x1 - x0) * u, y, 5, 0, 7); g.fill(); }
+    L.stops.forEach(([k, nm], i) => { const x = x0 + (x1 - x0) * (n === 1 ? .5 : i / (n - 1)); const isHere = k && k === here && live;
+      g.fillStyle = '#07141c'; g.beginPath(); g.arc(x, y, 12, 0, 7); g.fill(); g.strokeStyle = L.c; g.lineWidth = 4; g.stroke(); if (isHere) { g.fillStyle = L.c; g.beginPath(); g.arc(x, y, 6, 0, 7); g.fill(); }
+      g.textAlign = i === 0 ? 'left' : i === n - 1 ? 'right' : 'center'; g.font = '600 16px "Noto Sans TC"'; g.fillStyle = k && live ? '#ffffff' : 'rgba(232,248,255,.6)'; g.fillText(nm, i === 0 ? x - 12 : i === n - 1 ? x + 12 : x, y + 34); if (isHere) { g.fillStyle = L.c; g.font = '700 13px "Noto Sans TC"'; g.fillText('你在這裡', i === 0 ? x - 12 : i === n - 1 ? x + 12 : x, y + 52); }
+      g.textAlign = 'left';
+      cv._hits.push({ x, y, r: 30, act: () => { if (!live || !k) { toast(`${L.id} ${nm} · ${L.st}，敬請期待`); return; } if (L.id === 'SKYWAY' && (k === 'estate') !== (cur === 'estate')) { closePanels(); if (cur === 'estate') skyway('estate', 'city'); else if (cur === 'city') skyway('city', 'estate'); else travel(WORLD_PINS().find(p => p.k === k).p); return; } travel(WORLD_PINS().find(p => p.k === k).p); } }); });
+    y += 132; }
+  $('mapInfo').textContent = '點營運中路線的站點出發；SKYWAY 會實際搭乘空中計程車飛過科茲窩鄉間';
+}
+function drawMap() { document.querySelectorAll('#mapTabs button').forEach(b => b.classList.toggle('on', b.dataset.v === mapTab)); if (mapTab === 'estate') drawEstateMap(); else if (mapTab === 'transit') drawTransitMap(); else if (mapTab === 'city') { drawCityMap(); const cv = $('mapCv'); cv._hits = POIS.filter(p => p[1] === 'city').map(p => ({ x: cv._xf.X(p[2]), y: cv._xf.Z(p[3]), r: 40, act: () => travel(p) })); $('mapInfo').textContent = '紫藤大道 · 點地點直接前往'; } else drawWorldMap(); buildPoiList(); }
 $('mapCv').addEventListener('click', (e) => {
   const cv = $('mapCv'), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
-  let best = null, bd = 40; for (const p of POIS) { if (p[1] !== 'city') continue; const d = Math.hypot(cv._xf.X(p[2]) - x, cv._xf.Z(p[3]) - y); if (d < bd) { bd = d; best = p; } }
-  if (best) travel(best);
+  let best = null, bd = 1e9; for (const hh of cv._hits || []) { const d = Math.hypot(hh.x - x, hh.y - y); if (d < hh.r && d < bd) { bd = d; best = hh; } }
+  if (best) best.act();
 });
-function buildPoiList() { const l = $('poiList'); POIS.forEach(p => { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => travel(p); l.append(b); }); }
+document.querySelectorAll('#mapTabs button').forEach(b => b.onclick = () => { mapTab = b.dataset.v; snd('click'); drawMap(); });
+function buildPoiList() { const l = $('poiList'); l.innerHTML = ''; const list = mapTab === 'transit' ? [] : mapTab === 'estate' ? ESTATE_POIS.map(p => [p[0], 'estateSpot', p[1], p[2], p[3]]) : mapTab === 'city' ? POIS.filter(p => p[1] === 'city') : POIS.filter(p => p[1] !== 'city').concat([POIS[0]]); list.forEach(p => { const b = document.createElement('button'); b.textContent = p[0]; b.onclick = () => travel(p); l.append(b); }); }
 function travel(p) {
   closePanels(); closeDlg();
   fadeTo(() => {
@@ -1257,6 +1439,7 @@ function travel(p) {
     if (p[1] === 'mall') { enterMall(); return; }
     if (p[1] === 'lobby') { enterLobby(); return; }
     if (p[1] === 'estate') { enterEstate(); return; }
+    if (p[1] === 'estateSpot') { if (cur !== 'estate') enterEstate(); if (player.g.parent) player.g.parent.remove(player.g); placePlayer(p[2], p[3], p[4], 'estate', 1.2); camPitch = .3; toast(p[0]); return; }
     if (cur !== 'city') { if (player.g.parent) player.g.parent.remove(player.g); setScene('city'); }
     player.onRing = false; ride = null;
     placePlayer(p[2], p[3], p[4], 'city'); toast(p[0]);
@@ -1605,7 +1788,7 @@ function frame() {
   for (const a of W.anim) a(t, dt);
   for (const m of W.waterMats) { m.normalMap.offset.x = t * .012; m.normalMap.offset.y = t * .02; }
   if (worldReady) {
-    if (inGame && player) { updateRide(dt); updatePlayer(dt); updateCamera(dt); }
+    if (inGame && player) { updateRide(dt); updatePlayer(dt); updateCamera(dt); updateFly(dt, t); }
     else { titleT += dt; const a = Math.sin(titleT * .05) * .12; camera.position.set(Math.sin(a) * 6, 4.2 + Math.sin(titleT * .1) * .3, 78 + Math.cos(titleT * .07) * 2); camera.lookAt(0, 30, -64); camera.fov = innerWidth < innerHeight ? 76 : 50; camera.updateProjectionMatrix(); }
     if (cur === 'city') { updateNPCs(dt); updatePigeons(t, dt); updateRain(dt); }
     if (cur === 'city' && inGame && player && !$('fade').classList.contains('on') && W.portal) { const pp = player.g.position; if (pp.x < -21.1 && Math.abs(pp.z - 22) < 1.9 && (performance.now() - (window.__lastMall || 0)) > 3000) { window.__lastMall = performance.now(); goThrough(-22.8, 22, enterMall); }
@@ -1673,7 +1856,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   setTimeout(async () => { for (const [I, cy, k] of [[LB, 2.6, .9], [OF, 2.2, .85], [CB, 1.4, .9]]) { try { bakeRoomEnv(renderer, I.scene, 0, cy, 0, k); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } try { await warm(LB); await warm(OF); await warm(ML); } catch (e) { console.warn(e); } TT.warm = 'done'; }, 600);
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
-  window.__game = { fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

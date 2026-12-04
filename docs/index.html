@@ -102,7 +102,15 @@ body.touch #prompt{bottom:calc(190px + var(--sab))}
 .card .p{color:var(--gold2);font-size:14px;margin-top:6px;display:flex;justify-content:space-between;align-items:center}
 .card .p button{border:1px solid var(--line);border-radius:9px;padding:6px 10px;font-size:12.5px;min-height:36px}
 .note{font-size:12px;color:#a9a08c;margin-top:12px}
-#mapCv{width:100%;aspect-ratio:1.15;border-radius:14px;display:block;background:#1b2b26;touch-action:none}
+#skyHud{position:fixed;left:50%;bottom:calc(28px + var(--sab));transform:translate(-50%,20px);width:min(560px,92vw);padding:14px 18px 12px;border-radius:18px;background:linear-gradient(135deg,rgba(8,22,30,.82),rgba(14,40,46,.72));border:1px solid rgba(143,232,255,.45);box-shadow:0 0 30px rgba(143,232,255,.18),inset 0 0 20px rgba(143,232,255,.06);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#e8f8ff;opacity:0;pointer-events:none;transition:opacity .5s,transform .5s;z-index:60;font-size:13px}
+body.skyfly #quest,body.skyfly .hint,body.skyfly #interact{opacity:0;pointer-events:none}
+#skyHud.on{opacity:1;transform:translate(-50%,0)}
+#skyHud .sh-top{display:flex;justify-content:space-between;letter-spacing:.14em;font-size:12px;color:#8fe8ff}#skyHud .sh-top b{color:#f1dfb4;font-family:"Cormorant Garamond",serif;font-size:17px;letter-spacing:.08em}
+#skyHud .sh-route{display:flex;align-items:center;gap:10px;margin:10px 0 8px}#skyHud .sh-route i{font-style:normal;white-space:nowrap;font-size:12.5px;opacity:.9}
+#skyHud .sh-bar{position:relative;flex:1;height:4px;border-radius:2px;background:rgba(143,232,255,.18)}#skyHud .sh-bar em{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:linear-gradient(90deg,#8fe8ff,#f1dfb4);box-shadow:0 0 10px #8fe8ff}
+#skyHud .sh-bar s{position:absolute;top:-10px;transform:translateX(-50%);text-decoration:none;color:#f1dfb4;font-size:15px;text-shadow:0 0 8px #8fe8ff}
+#skyHud .sh-stats{display:flex;justify-content:space-between;font-size:12px;opacity:.85}#skyHud .sh-stats b{color:#8fe8ff;font-variant-numeric:tabular-nums}
+#mapTabs{margin:0 0 10px}#mapInfo{font-size:12.5px;opacity:.75;margin:8px 2px 4px}#mapCv{cursor:pointer;width:100%;aspect-ratio:1.15;border-radius:14px;display:block;background:#1b2b26;touch-action:none}
 .poi{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .poi button{border:1px solid rgba(216,187,130,.3);border-radius:10px;padding:8px 12px;font-size:13px;min-height:40px}
 /* dialogue */
@@ -303,8 +311,10 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="scrim" class="hide"></div>
 <section id="pMap" class="panel glass hide" role="dialog" aria-label="世界地圖">
   <button class="x" data-close aria-label="關閉">×</button>
-  <h2>世界地圖</h2><div class="sub">點選地點即可快速移動</div>
+  <h2>世界地圖</h2><div class="sub">倫敦市區與科茲窩莊園 · 點選地點即可快速移動</div>
+  <div class="seg" id="mapTabs"><button data-v="world">全景</button><button data-v="city">倫敦市區</button><button data-v="estate">香料莊園</button><button data-v="transit">交通網</button></div>
   <canvas id="mapCv" width="920" height="800"></canvas>
+  <div id="mapInfo"></div>
   <div class="poi" id="poiList"></div>
 </section>
 <section id="pSet" class="panel glass hide" role="dialog" aria-label="品牌設定">
@@ -354,6 +364,6 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1796367417"></script>
+<script src="app.js?v=1796370509"></script>
 </body>
 </html>

@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import * as T from './tex.js';
 import { mergeStatic } from './batch.js';
 import { rng, wisteriaGeo } from './mallkit.js';
+import { buildAirTaxi, buildVertiport, ambientFlyers } from './transit.js';
 const PI = Math.PI;
 
 /* AROMAKER 香料莊園 v2 — modelled on the reference photographs: a honey-limestone Cotswold manor with gables,
@@ -152,17 +153,17 @@ export function buildEstate(renderer, goldM) {
     inst(RB(.16, .1, 1), M({ map: ashT, roughness: .9 }), ks, { cast: false }); }
   // hills
   const hy = (x, z) => THREE.MathUtils.smoothstep(Math.hypot(x, z), 40, 78) * (7 + Math.sin(x * .028) * 6 + Math.cos(z * .022 + 1) * 7 + Math.sin((x + z) * .06) * 2) - .25;
-  { const fields = cv(1024, 1024, (g, w, h) => { g.fillStyle = '#7f9a52'; g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 260; i++) { const x = r() * w, y = r() * h, fw = 40 + r() * 110, fh = 30 + r() * 90, k = r(); g.save(); g.translate(x, y); g.rotate((r() - .5) * .6);
-        g.fillStyle = k < .62 ? `hsl(${82 + r() * 24},${30 + r() * 22}%,${36 + r() * 16}%)` : k < .82 ? `hsl(${48 + r() * 10},${38 + r() * 18}%,${55 + r() * 12}%)` : `hsl(${70 + r() * 10},${28 + r() * 10}%,${46 + r() * 10}%)`; g.fillRect(-fw / 2, -fh / 2, fw, fh);
+  { const fields = cv(1024, 1024, (g, w, h) => { g.fillStyle = '#6a8448'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 520; i++) { const x = r() * w, y = r() * h, fw = 30 + r() * 80, fh = 24 + r() * 60, k = r(); g.save(); g.translate(x, y); g.rotate((r() - .5) * .6);
+        g.fillStyle = k < .7 ? `hsl(${86 + r() * 22},${24 + r() * 14}%,${34 + r() * 12}%)` : k < .84 ? `hsl(${50 + r() * 8},${26 + r() * 12}%,${54 + r() * 8}%)` : `hsl(${72 + r() * 10},${20 + r() * 10}%,${42 + r() * 8}%)`; g.fillRect(-fw / 2, -fh / 2, fw, fh);
         g.strokeStyle = `rgba(${r() < .5 ? '20,35,10' : '230,225,170'},.12)`; g.lineWidth = 1; for (let k = -fw / 2; k < fw / 2; k += 3) { g.beginPath(); g.moveTo(k, -fh / 2); g.lineTo(k, fh / 2); g.stroke(); } g.strokeStyle = 'rgba(38,58,26,.85)'; g.lineWidth = 3 + r() * 2; g.strokeRect(-fw / 2, -fh / 2, fw, fh); g.restore(); }
       for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() < .5 ? '30,45,20' : '200,210,150'},.08)`; g.fillRect(r() * w, r() * h, 2, 2); } });
     const g = new THREE.PlaneGeometry(460, 460, 110, 110).rotateX(-PI / 2), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) p.setY(i, hy(p.getX(i), p.getZ(i)));
     g.computeVertexNormals(); const hm = add(g, M({ map: T.tex(fields, { rep: [1, 1] }), roughness: 1 }), 0, 0, 0, { cast: false }); hm.position.y = -.02;
     // copses and hedgerow oaks on the hills
-    const cp = [], tk = []; for (let i = 0; i < 260; i++) { const a = r() * PI * 2, d = 50 + r() * 150, x = Math.cos(a) * d, z = Math.sin(a) * d; const s = 1.4 + r() * 2.6; cp.push(mtx(x, hy(x, z) + s * .9, z, r() * PI, s, s * (.8 + r() * .4))); }
-    inst(new THREE.IcosahedronGeometry(1, 2), M({ map: darkLeafT, color: 0xa8b890, roughness: 1 }), cp, { cast: false });
+    const cp = [], tk = []; for (let i = 0; i < 260; i++) { const a = r() * PI * 2, d = 50 + r() * 150, x = Math.cos(a) * d, z = Math.sin(a) * d; const s = 1.4 + r() * 2.6; for (let k = 0; k < 3; k++) { const ox = rr(-1.2, 1.2) * s, oz = rr(-1.2, 1.2) * s, ss = s * rr(.6, 1); cp.push(mtx(x + ox, hy(x + ox, z + oz) + ss * .45, z + oz, r() * PI, ss, ss * rr(.6, .85))); } }
+    inst(new THREE.IcosahedronGeometry(1, 2), M({ map: treeLeafT, color: 0xb4c49a, roughness: 1 }), cp, { cast: false, tint: .2 });
     // a village church tower and spire on the far hill
     const cx = 72, cz = -120, cy = hy(cx, cz); const chM = M({ map: ashT, color: 0xd8ccb0, roughness: .95 });
     add(B(4, 11, 4), chM, cx, cy + 5.5, cz, { cast: false }); add(new THREE.ConeGeometry(2.4, 8, 4), M({ color: 0x5e6168, roughness: .8 }), cx, cy + 15, cz, { cast: false, ry: PI / 4 }); add(B(9, 6, 5), chM, cx - 6, cy + 3, cz, { cast: false });
@@ -173,6 +174,8 @@ export function buildEstate(renderer, goldM) {
 
   /* =========================================================== dry-stone boundary walls & gate */
   const rubbleT = T.tex(cv(512, 256, (g, w, h) => { g.fillStyle = '#7f6f55'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8 + r() * 4) for (let x = -r() * 20; x < w; x += 10 + r() * 22) { const v = 140 + r() * 80; g.fillStyle = `rgb(${v + 10},${v + 2},${v - 22})`; g.beginPath(); g.ellipse(x, y + 4, 5 + r() * 12, 2.4 + r() * 1.8, (r() - .5) * .2, 0, 7); g.fill(); g.fillStyle = 'rgba(80,90,40,.25)'; if (r() < .2) { g.beginPath(); g.arc(x, y + 4, 3 + r() * 4, 0, 7); g.fill(); } } }), { rep: [1, 1] });
+  const rockT = T.tex(cv(256, 256, (g, w, h) => { g.fillStyle = '#a69c88'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const v = 110 + r() * 110; g.fillStyle = `rgba(${v + 8},${v + 2},${v - 14},.5)`; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); } for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${r() < .5 ? '90,105,60' : '60,55,45'},.25)`; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 12, 0, 7); g.fill(); } }), { rep: [1, 1] });
+  const rockGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const n = 1 + Math.sin(v.x * 3.3 + v.z * 1.7) * .1 + Math.sin(v.y * 4.1 - v.x * 2.3) * .07; v.multiplyScalar(n); v.y *= v.y < 0 ? .5 : 1; p.setXYZ(i, v.x, v.y, v.z); } g.computeVertexNormals(); return g; })();
   const rubble = M({ map: rubbleT, bumpMap: rubbleT, bumpScale: 3, roughness: .95 }), stone = M({ map: ashT, bumpMap: ashB, bumpScale: 1.2, roughness: .9 });
   const wall = (x0, z0, x1, z1, h = 1.1) => { const L = Math.hypot(x1 - x0, z1 - z0), ry = -Math.atan2(z1 - z0, x1 - x0); add(scaleUV(B(L, h, .6, 1), .5, .5), rubble, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, { ry });
     add(B(L, .16, .72), stone, (x0 + x1) / 2, h + .08, (z0 + z1) / 2, { ry, cast: false }); };
@@ -183,15 +186,12 @@ export function buildEstate(renderer, goldM) {
   add(RB(5.6, .6, .1), M({ map: T.tex(T.sign('AROMAKER ESTATE · COTSWOLDS', { bg: '#23331f', fg: '#e8d3a0', font: '600 92px "Cormorant Garamond", serif' })), roughness: .6 }), 0, 3.35, 34.15, { cast: false });
   add(RB(5.8, .08, .14), M({ color: 0x1c1d1f, metalness: .7, roughness: .4 }), 0, 3.02, 34.15, { cast: false });
   O.spots.exit = new THREE.Vector3(0, 0, 31.6); O.spawn = new THREE.Vector3(0, 0, 29.4);
-  // vintage estate car (the shuttle back to London)
-  { const g = new THREE.Group(); g.position.set(5.4, 0, 31); g.rotation.y = -PI / 2; scene.add(g);
-    const body = new THREE.MeshPhysicalMaterial({ color: 0x23402e, roughness: .25, metalness: .4, clearcoat: 1, clearcoatRoughness: .08 }), chrome = M({ color: 0xe8e8e8, metalness: 1, roughness: .12 });
-    const p = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-    p(new THREE.CapsuleGeometry(.62, 2.6, 6, 16).rotateZ(PI / 2).scale(1, .62, 1.2), body, 0, .72, 0); p(new THREE.CapsuleGeometry(.6, 1, 6, 16).rotateZ(PI / 2).scale(1, .75, 1.12), body, -.45, 1.22, 0);
-    p(RB(1.5, .42, 1.36), M({ color: 0x8fa6b4, roughness: .05, metalness: .6 }), -.45, 1.32, 0);
-    for (const [x, z] of [[1.15, .72], [1.15, -.72], [-1.2, .72], [-1.2, -.72]]) { p(new THREE.TorusGeometry(.3, .11, 10, 22), M({ color: 0x151515, roughness: .85 }), x, .4, z); p(new THREE.CylinderGeometry(.2, .2, .2, 18).rotateX(PI / 2), chrome, x, .4, z); }
-    p(RB(.1, .32, 1.3), chrome, 1.86, .62, 0); for (const z of [.48, -.48]) p(new THREE.SphereGeometry(.13, 14, 10), M({ color: 0xfff6dd, emissive: 0xffe6b0, emissiveIntensity: .6 }), 1.8, .88, z);
-    O.circles.push({ x: 5.4, z: 31, r: 1.9 }); }
+  // AROMAKER SKYWAY vertiport inside the gate, with the air taxi waiting
+  { const port = buildVertiport(); port.position.set(9.2, 0, 30.8); port.scale.setScalar(.85); port.rotation.y = PI; scene.add(port); O.port = port;
+    const taxi = buildAirTaxi(); taxi.position.set(9.2, .2, 30.8); taxi.rotation.y = -PI / 2; scene.add(taxi); O.taxi = taxi; O.taxiHome = taxi.position.clone(); O.taxiRot = taxi.rotation.y;
+    O.circles.push({ x: 9.2, z: 30.8, r: 2.9 }); O.spots.exit = new THREE.Vector3(5.6, 0, 30.2); O.skyBusy = 0;
+    const flyers = ambientFlyers(scene, 3, 80, 48);
+    O.anim.push((t, dt) => { if (!O.taxiFlying) taxi.userData.taxi.update(t, dt || .016, 0); port.userData.port.update(t, O.skyBusy > 0); flyers(t, dt || .016, (O.rainAmt || 0) < .5 && (scene.fog.far > 80)); }); }
 
   /* =========================================================== player garden: 24 weathered-oak raised beds */
   const oakT = T.tex(cv(256, 64, (g, w, h) => { g.fillStyle = '#8b7a64'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.strokeStyle = `rgba(${r() < .5 ? '60,48,36' : '190,175,150'},.35)`; g.lineWidth = .8; const y = r() * h; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(w * .3, y + (r() - .5) * 4, w * .7, y + (r() - .5) * 4, w, y); g.stroke(); } }), { rep: [1, 1] });
@@ -210,6 +210,8 @@ export function buildEstate(renderer, goldM) {
   const leafM = M({ color: 0x4f7a3a, roughness: .85 }), stemM = M({ color: 0x5c7a3c, roughness: .9 }), bushM = M({ map: treeLeafT, bumpMap: treeLeafT, bumpScale: 2, roughness: .85 });
   const moundG = new THREE.SphereGeometry(.13, 8, 6, 0, PI * 2, 0, PI / 2), sproutG = new THREE.ConeGeometry(.07, .22, 5), bushG = new THREE.IcosahedronGeometry(.24, 2), blobG = new THREE.IcosahedronGeometry(.07, 1), spikeG = new THREE.ConeGeometry(.04, .5, 4);
   const wisG = wisteriaGeo(7, { n: 5, R: .16, L: [.18, .32], leaves: 3 }).rotateX(PI).translate(0, .05, 0), wisM = M({ vertexColors: true, roughness: .8 });
+  const cloverT = T.tex(cv(128, 128, (g, w, h) => { g.fillStyle = '#4c6e2e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `hsl(${88 + r() * 25},${35 + r() * 20}%,${26 + r() * 22}%)`; g.beginPath(); g.arc(r() * w, r() * h, 1.5 + r() * 2.2, 0, 7); g.fill(); } for (let i = 0; i < 40; i++) { g.fillStyle = r() < .5 ? '#f4f0e6' : '#e8a8c4'; g.beginPath(); g.arc(r() * w, r() * h, 1.6, 0, 7); g.fill(); } }), { rep: [2, 1] }), cloverM = M({ map: cloverT, roughness: .9 });
+  const brassM = M({ color: 0xc9a25a, metalness: .9, roughness: .3 }), lockG = mergeGeometries([RB(.14, .12, .05).translate(0, .3, 0), new THREE.TorusGeometry(.045, .012, 6, 12, PI).translate(0, .36, 0)]);
   const coverT = T.tex(cv(128, 128, (g, w, h) => { g.fillStyle = '#a8946e'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(90,70,40,.5)'; for (let i = 0; i < w; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } }), { rep: [3, 2] }), coverM = M({ map: coverT, roughness: 1 });
   const flowerM = {}; const fm = (hex, glow) => { const k = hex + (glow ? 'g' : ''); return flowerM[k] || (flowerM[k] = M({ color: hex, roughness: .6, emissive: glow ? hex : 0x000000, emissiveIntensity: glow ? .3 : 0 })); };
   const SPOTS6 = [[-.7, -.3], [0, -.3], [.7, -.3], [-.7, .3], [0, .3], [.7, .3]];
@@ -217,7 +219,9 @@ export function buildEstate(renderer, goldM) {
     const P = O.plots[i]; const key = st ? `${st.lock ? 'L' : ''}${st.kind || ''}${st.stage ?? ''}${st.ready ? 'r' : ''}` : ''; if (P.key === key) return; P.key = key;
     while (P.g.children.length) P.g.remove(P.g.children[0]);
     if (!st) return;
-    if (st.lock) { const c = new THREE.Mesh(RB(2.1, .1, 1.1), coverM); c.position.y = .05; P.g.add(c); return; }
+    if (st.lock) { const cm = new THREE.Mesh(RB(2.08, .06, 1.08), cloverM); cm.position.y = .03; P.g.add(cm);
+      for (let k = 0; k < 9; k++) { const sx = -.85 + (k % 5) * .42 + ((i * 7 + k) % 3) * .05, sz = k < 5 ? -.25 : .25; const mat = k % 3 === 1 ? C.daisy : C.tuft; const q = new THREE.Mesh(G1, mat); q.position.set(sx, .02, sz); q.rotation.y = (i * 13 + k * 7) % 6; const sc = mat === C.daisy ? .42 : .5; q.scale.set(sc, sc * .7, sc); P.g.add(q); }
+      const lk = new THREE.Mesh(lockG, brassM); lk.position.set(0, .02, .69); P.g.add(lk); return; }
     const col = new THREE.Color(st.color || '#ffffff').getHex();
     for (const [sx, sz] of SPOTS6) {
       const q = new THREE.Group(); q.position.set(sx, 0, sz); q.rotation.y = (sx * 7 + sz * 13) % PI; P.g.add(q);
@@ -408,7 +412,7 @@ export function buildEstate(renderer, goldM) {
     const rocks = []; for (let i = 0; i < 64; i++) { const a = i / 64 * PI * 2, R = 5 + Math.sin(a * 3) * .6 + Math.cos(a * 2) * .5 + .15; rocks.push(mtx(px + Math.cos(a) * R * 1.15, .08, pz + Math.sin(a) * R, r() * PI, rr(.35, .6), rr(.25, .4))); }
     // cascade: a stack of rocks at the north rim with a falling sheet
     for (let i = 0; i < 26; i++) { const a = -PI / 2 + (r() - .5) * 1.1, R = rr(5, 6.6); rocks.push(mtx(px + Math.cos(a) * R, rr(.2, 1.3), pz + Math.sin(a) * R, r() * PI, rr(.5, 1), rr(.4, .7))); }
-    inst(new THREE.DodecahedronGeometry(1, 1), M({ map: rubbleT, color: 0xcbc2b0, roughness: .95 }), rocks);
+    inst(rockGeo, M({ map: rockT, bumpMap: rockT, bumpScale: 4, color: 0xcbc2b0, roughness: .95 }), rocks);
     const fallT = T.tex(cv(64, 128, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(240,248,250,${.3 + r() * .5})`; g.fillRect(r() * w, r() * h, 1 + r() * 2, 10 + r() * 40); } }), { rep: [3, 1], dynamic: true });
     const fall = add(new THREE.PlaneGeometry(1.8, 1.2), new THREE.MeshBasicMaterial({ map: fallT, transparent: true, depthWrite: false, side: THREE.DoubleSide }), px, .68, pz - 5.2, { cast: false, rx: -.15 }); fall.userData.dyn = true;
     O.anim.push((t) => { fallT.offset.y = -t * 1.4; });
@@ -517,6 +521,13 @@ export function buildEstate(renderer, goldM) {
     for (const [x, z] of [[-20, 25], [-28, 26], [-21, 30], [17, 27.5], [-31.5, 13]]) { const s = .75; apTrunks.push(mtx(x, 1.1, z, 0, s * .9, .75)); apCrowns.push(mtx(x, 3, z, r() * PI, s * 1.05, s * .8)); O.circles.push({ x, z, r: .4 });
       for (let f = 0; f < 34; f++) { const a = r() * PI * 2, e = rr(-.4, .9), R = 1.9 * s; apples.push(mtx(x + Math.cos(a) * R * Math.cos(e) * 1.05, 3 + Math.sin(e) * R * .8, z + Math.sin(a) * R * Math.cos(e) * 1.05, 0, 1)); } }
     const bark = M({ color: 0x5b4a3c, roughness: .95 }); inst(trunkG, bark, [...trunks, ...apTrunks]); inst(crownG, treeM, [...crowns, ...apCrowns], { tint: .15 });
+    { const lt = card((g, w, h) => { for (let i = 0; i < 260; i++) { const a = r() * PI * 2, d = Math.sqrt(r()) * w * .45; leaf(g, w / 2 + Math.cos(a) * d, h / 2 + Math.sin(a) * d, r() * PI * 2, 12 + r() * 10, 5 + r() * 3, `hsl(${88 + r() * 24},${32 + r() * 22}%,${20 + r() * 24}%)`); } });
+      const lm = cardMat(lt, .85); O._leafM = lm; const lobes = [[0, 0, 0, 1.9], [1.4, -.5, .4, 1.5], [-1.3, -.3, -.6, 1.4], [.2, .6, -1.3, 1.3], [-.4, .2, 1.4, 1.2]];
+      const leafCards = [], cm = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), sc3 = new THREE.Vector3();
+      for (const m of [...crowns, ...apCrowns]) { m.decompose(v3, q4, sc3); for (let k = 0; k < 34; k++) { const L = lobes[k % 5], dir = new THREE.Vector3(rr(-1, 1), rr(-.35, 1), rr(-1, 1)).normalize(); const lp = new THREE.Vector3(L[0], L[1], L[2]).addScaledVector(dir, L[3] * .92).applyQuaternion(q4).multiply(sc3).add(v3);
+        tmp.position.copy(lp); tmp.rotation.set(rr(-.6, .6), Math.atan2(dir.x, dir.z) + r() * .6, rr(-.5, .5)); tmp.scale.setScalar(1.5 * sc3.x * rr(.8, 1.2)); tmp.updateMatrix(); leafCards.push(tmp.matrix.clone()); } }
+      const lg = mergeGeometries([new THREE.PlaneGeometry(1, 1), new THREE.PlaneGeometry(1, 1).rotateY(PI)]); { const nn = lg.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0); }
+      instCards(lg, lm, leafCards, true); }
     inst(new THREE.SphereGeometry(.09, 10, 8), M({ color: 0xc23a2c, roughness: .4 }), apples, { cast: false });
     // yew cones flanking the house front
     const yews = []; for (const x of [14.6, 16.4]) { yews.push(mtx(x, 0, -16.2, 0, 1)); O.circles.push({ x, z: -16.2, r: .7 }); }
@@ -534,8 +545,8 @@ export function buildEstate(renderer, goldM) {
   /* =========================================================== lamps, meadow tufts, pollen */
   { const lampP = [[2.4, 28.5], [-2.4, 24.6], [2.4, 13], [-2.4, 6.5], [2.4, .2], [-17, 14], [-17, 1], [4.2, -11], [-4.2, -11]]; const posts = [], heads = [];
     for (const [x, z] of lampP) { posts.push(mtx(x, 1.4, z, 0, 1)); heads.push(mtx(x, 2.95, z, PI / 4, .8)); O.circles.push({ x, z, r: .18 }); }
-    inst(new THREE.CylinderGeometry(.05, .09, 2.8, 8), M({ color: 0x1f2124, roughness: .45, metalness: .6 }), posts); inst(new THREE.CylinderGeometry(.12, .2, .42, 4), M({ color: 0x2a2418, emissive: 0xffc77a, emissiveIntensity: .55 }), heads, { cast: false }); }
-  for (let i = 0; i < 260; i++) { const a = r() * PI * 2, d = rr(28, 33.5), x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) > 33.5 || Math.abs(z) > 33.5 || (z > 30 && Math.abs(x) < 5)) continue; plant(r() < .7 ? 'grass' : r() < .5 ? 'daisy' : 'cone', x, z, rr(1, 1.5), rr(.8, 1.3)); }
+    inst(new THREE.CylinderGeometry(.05, .09, 2.8, 8), M({ color: 0x1f2124, roughness: .45, metalness: .6 }), posts); inst(new THREE.CylinderGeometry(.12, .2, .42, 4), O.lampM = M({ color: 0x2a2418, emissive: 0xffc77a, emissiveIntensity: .2, roughness: .3 }), heads, { cast: false }); }
+  for (let i = 0; i < 260; i++) { const a = r() * PI * 2, d = rr(28, 33.5), x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.abs(x) > 33.5 || Math.abs(z) > 33.5 || (z > 30 && Math.abs(x) < 5) || Math.hypot(x - 9.2, z - 30.8) < 3.8) continue; plant(r() < .7 ? 'grass' : r() < .5 ? 'daisy' : 'cone', x, z, rr(1, 1.5), rr(.8, 1.3)); }
   { const n = 140, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = 6 + r() * 26; pos[i * 3 + 1] = .4 + r() * 1.8; pos[i * 3 + 2] = -2 + r() * 24; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff2c8, size: .06, transparent: true, opacity: .6, depthWrite: false })); pts.userData.dyn = true; pts.userData.noAO = true; O.pollen = pts; scene.add(pts);
@@ -551,7 +562,7 @@ export function buildEstate(renderer, goldM) {
   { const tuftT = card((g, w, h) => { for (let i = 0; i < 220; i++) { const x0 = w / 2 + (r() - .5) * 150, x1 = x0 + (r() - .5) * 60, y1 = h * (.15 + r() * .7); g.strokeStyle = `hsl(${80 + r() * 25},${38 + r() * 22}%,${24 + r() * 26}%)`; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x0, h); g.quadraticCurveTo(x0, (h + y1) / 2, x1, y1); g.stroke(); } });
     C.tuft = cardMat(tuftT, .9); const free = (x, z) => { if (Math.abs(x) < 2.2 && z > -17 && z < 34) return false; if (x > -16.8 && x < -3.4 && z > -.8 && z < 15.8) return false; if (z > 15.8 && z < 19 && x > -20 && x < 17) return false; if (x > -18.6 && x < -15.4 && z > -3 && z < 18) return false;
       if (z < -13.4 && Math.abs(x) < 23) return false; if (Math.hypot(x - FX, z - FZ) < 7.4) return false; if (Math.hypot((x + 25) / 1.15, z - 6) < 6) return false; if (x > 6.8 && x < 30.6 && z > -1.6 && z < 21.6) return false;
-      if (z > 22.6 && z < 28.4 && ((x > -11.6 && x < -4.4) || (x > 5.8 && x < 13.4))) return false; if (x > 15 && x < 27 && z > -17 && z < -4) return false; if (z > -6 && z < -3.2 && x > 0 && x < 20) return false; if (Math.hypot(x + 27.5, z - 18.5) < 3.2) return false; return true; };
+      if (z > 22.6 && z < 28.4 && ((x > -11.6 && x < -4.4) || (x > 5.8 && x < 13.4))) return false; if (x > 15 && x < 27 && z > -17 && z < -4) return false; if (z > -6 && z < -3.2 && x > 0 && x < 20) return false; if (Math.hypot(x + 27.5, z - 18.5) < 3.2) return false; if (Math.hypot(x - 9.2, z - 30.8) < 3.6) return false; return true; };
     for (let i = 0, n = 0; i < 9000 && n < 2600; i++) { const x = rr(-33, 33), z = rr(-33, 33); if (!free(x, z)) continue; n++; plant('tuft', x, z, rr(.35, .6), rr(.22, .42)); } }
   flushTufts();
 
@@ -576,7 +587,7 @@ export function buildEstate(renderer, goldM) {
         gl_Position = projectionMatrix * mvPosition;`); };
     for (const m of [mat, mat.userData.depth]) if (m) { m.onBeforeCompile = f; m.customProgramCacheKey = () => 'sway' + mode + amp; } };
   for (const k in C) sway(C[k], k === 'tuft' || k === 'grass' ? 1.4 : 1);
-  sway(climbRose, .25); sway(climbWhite, .25); sway(climbWis, .5); sway(treeM, .35, 1);
+  sway(climbRose, .25); sway(climbWhite, .25); sway(climbWis, .5); sway(treeM, .35, 1); sway(O._leafM, .35, 1);
 
   /* =========================================================== rain with real fall speed, wind drift, splashes and pond rings */
   const RN = 3200, rainPos = new Float32Array(RN * 6), drops = new Float32Array(RN * 3); const rainG = new THREE.BufferGeometry(); rainG.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
@@ -650,7 +661,7 @@ export function buildEstate(renderer, goldM) {
     sun.intensity = cur.sun * (1 - shade); sun.color.copy(SUNC).lerp(GREYC, cur.over);
     hemi.intensity = cur.hemi; hemi.color.setHex(0xd8e6ff).lerp(GREYC, cur.over);
     scene.fog.near = cur.fogN; scene.fog.far = cur.fogF; scene.fog.color.copy(fogC); scene.environmentIntensity = cur.env;
-    winM.emissiveIntensity = .55 + cur.dark * .9 + (1 - sun.intensity / 2.5) * .3;
+    winM.emissiveIntensity = .55 + cur.dark * .9 + (1 - sun.intensity / 2.5) * .3; if (O.lampM) O.lampM.emissiveIntensity = .12 + cur.dark * 1.4 + Math.max(0, 1 - sun.intensity / 1.6) * .6;
     W.envT -= dt; const sig = (cur.over * 10 | 0) + ':' + (cur.dark * 10 | 0) + ':' + (cur.cover * 10 | 0); if (W.envT <= 0 && sig !== W.last) { W.last = sig; W.envT = 3; regenEnv(); }
     // lightning in storms
     if (W.k === 'storm' || cur.dark > .65) { W.nextFlash -= dt; if (W.nextFlash <= 0) { W.flash = 1; W.nextFlash = rr(5, 16); if (O.onThunder) setTimeout(O.onThunder, 400 + r() * 2200); } }
