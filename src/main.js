@@ -48,7 +48,7 @@ const QUAL = { low: { dpr: 1.5, sh: 1024, bloom: false, ao: false, npc: 12 }, mi
 const NPCN = { low: 34, mid: 70, high: 100 };
 let composer, bloom, gtao, grade, renderPass;
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: .36 }, uSat: { value: 1.08 }, uWarm: { value: .02 }, uT: { value: 0 }, uGrain: { value: .018 }, uCA: { value: .0012 }, uPx: { value: new THREE.Vector2(1 / 800, 1 / 800) }, uSharp: { value: .2 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: .36 }, uSat: { value: 1.08 }, uWarm: { value: .02 }, uT: { value: 0 }, uGrain: { value: .009 }, uCA: { value: .0005 }, uPx: { value: new THREE.Vector2(1 / 800, 1 / 800) }, uSharp: { value: .2 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   // cinematic finish: edge-only chromatic fringe, soft filmic S-curve, split toning (cool shadows / warm highlights), gentle vignette, fine animated grain
   fragmentShader: `uniform sampler2D tDiffuse;uniform float uVig,uSat,uWarm,uT,uGrain,uCA,uSharp;uniform vec2 uPx;varying vec2 vUv;
@@ -56,8 +56,8 @@ const GradeShader = {
   void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec2 o=d*uCA*r2*4.;
   vec4 c=texture2D(tDiffuse,vUv);c.r=texture2D(tDiffuse,vUv+o).r;c.b=texture2D(tDiffuse,vUv-o).b;vec3 nb=texture2D(tDiffuse,vUv+vec2(uPx.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(uPx.x,0.)).rgb+texture2D(tDiffuse,vUv+vec2(0.,uPx.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,uPx.y)).rgb;vec3 det=c.rgb*4.-nb;c.rgb+=clamp(det,-.06,.06)*uSharp;
   float l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb=mix(vec3(l),c.rgb,uSat);
-  c.rgb=clamp(c.rgb,0.,1.);c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.22);
-  l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb+=mix(vec3(-.012,.004,.02),vec3(.03,.012,-.022),smoothstep(.15,.75,l));
+  c.rgb=mix(c.rgb,1.-exp(-c.rgb*1.35),.55);c.rgb=clamp(c.rgb,0.,1.);c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.16);
+  l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb+=mix(vec3(-.006,.002,.01),vec3(.018,.008,-.012),smoothstep(.15,.75,l));
   c.rgb+=vec3(uWarm,uWarm*.4,-uWarm);c.rgb*=1.-uVig*smoothstep(.04,.5,r2)*.9;
   c.rgb+=(h(vUv*vec2(913.,577.)+fract(uT)*97.)-.5)*uGrain;gl_FragColor=c;}`
 };
@@ -1306,7 +1306,7 @@ function updateMarker(t) {
 }
 
 /* ---------------- panels ---------------- */
-const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit'];
+const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit', 'pQuick'];
 function panelOpen() { return PANELS.some(p => !$(p).classList.contains('hide')); }
 function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') { mapTab = cur === 'estate' ? 'estate' : 'world'; drawMap(); } if (id === 'pSet') syncSet(); snd('click'); } }
 function closePanels() { PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
@@ -1493,6 +1493,7 @@ function travel(p) {
     if (p[1] === 'mall') { enterMall(); return; }
     if (p[1] === 'lobby') { enterLobby(); return; }
     if (p[1] === 'estate') { enterEstate(); return; }
+    if (p[1] === 'spot') { const [, , sc, x, z, f, after] = p; welcomed[sc] = true; const go = { mall: enterMall, lobby: enterLobby, office: enterOffice, estate: enterEstate }[sc]; if (cur !== sc) { if (go) go(); else { if (player.g.parent) player.g.parent.remove(player.g); setScene(sc); } } if (player.g.parent) player.g.parent.remove(player.g); placePlayer(x, z, f, sc, 1.2); camPitch = .28; toast(p[0]); if (after) setTimeout(after, 500); return; }
     if (p[1] === 'estateSpot') { if (cur !== 'estate') enterEstate(); if (player.g.parent) player.g.parent.remove(player.g); placePlayer(p[2], p[3], p[4], 'estate', 1.2); camPitch = .3; toast(p[0]); return; }
     if (cur !== 'city') { if (player.g.parent) player.g.parent.remove(player.g); setScene('city'); }
     player.onRing = false; ride = null;
@@ -1544,6 +1545,30 @@ function cartTotal() { return (ST.cart || []).reduce((a, b) => a + b.p, 0); }
 function renderCart() { renderBag(); }
 function toggleCart(n, shop, p) { ST.cart = ST.cart || []; const i = ST.cart.findIndex(x => x.n === n); if (i < 0) { ST.cart.push({ n, shop, p }); toast(`已加入心願單：${n}`); snd('chime'); dayEv('shop'); } else { ST.cart.splice(i, 1); toast('已從心願單移除'); } save(); renderCart(); }
 
+
+/* ---------------- app-style tab bar & one-tap teleports ---------------- */
+const QUICK = () => [
+  { k: 'boulevard', ic: '🏛️', t: '紫藤大道', p: POIS[0] },
+  { k: 'mall', ic: '🛍️', t: '購物中心', p: POIS.find(q => q[1] === 'mall') },
+  { k: 'mirror', ic: '🪞', t: 'Atelier 試衣鏡', p: ML.spots.mirror ? ['Atelier 智慧試衣鏡', 'spot', 'mall', ML.spots.mirror.x - 1.2, ML.spots.mirror.z + 1.4, PI * .75, () => openFitting()] : POIS.find(q => q[1] === 'mall') },
+  { k: 'couture', ic: '👗', t: '高級訂製', p: (() => { const sh = ML.shops.find(x => x.flagship === 'couture'); return sh ? ['AROMAKER Couture', 'spot', 'mall', sh.inside.x, sh.inside.y, PI, null] : POIS.find(q => q[1] === 'mall'); })() },
+  { k: 'jewel', ic: '💎', t: '珠寶腕錶', p: (() => { const sh = ML.shops.find(x => x.flagship === 'jewel'); return sh ? ['AROMAKER Haute Joaillerie', 'spot', 'mall', sh.inside.x, sh.inside.y, PI, null] : POIS.find(q => q[1] === 'mall'); })() },
+  { k: 'lounge', ic: '👑', t: '會員禮遇中心', p: KIOSK.mall ? ['會員禮遇中心', 'spot', 'mall', KIOSK.mall.x, KIOSK.mall.z + .6, PI, () => openLounge()] : POIS.find(q => q[1] === 'mall') },
+  { k: 'hq', ic: '🏢', t: 'AI 總部 8F', p: POIS.find(q => q[1] === 'office') || POIS.find(q => q[1] === 'lobby') },
+  { k: 'estate', ic: '🌿', t: '科茲窩莊園', p: POIS.find(q => q[1] === 'estate') },
+];
+function openQuick() {
+  closePanels(); closeDlg(); const el = $('quickBody'); el.innerHTML = '';
+  for (const q of QUICK()) { if (!q.p) continue; const b = document.createElement('button'); b.className = 'qk'; b.innerHTML = `<span class="qi">${q.ic}</span><b></b>`; b.querySelector('b').textContent = q.t; b.onclick = () => { snd('click'); travel(q.p); }; el.append(b); }
+  for (const [ic, t, fn] of [['🗺️', '世界地圖', () => togglePanel('pMap')], ['📷', '拍照模式', () => { const b = document.querySelector('#top button:nth-of-type(3)'); if (b) b.click(); }], ['🌗', '切換日夜', () => $('bTime').click()]]) { const b = document.createElement('button'); b.className = 'qk sub'; b.innerHTML = `<span class="qi">${ic}</span><b></b>`; b.querySelector('b').textContent = t; b.onclick = () => { closePanels(); fn(); }; el.append(b); }
+  $('pQuick').classList.remove('hide'); $('scrim').classList.remove('hide');
+}
+function dockSet(k) { document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }
+function wireDock() {
+  const act = { go: openQuick, mall: () => travel(QUICK()[1].p), fit: () => { const q = QUICK()[2]; if (cur === 'mall' && ML.spots.mirror && player.g.position.distanceTo(ML.spots.mirror) < 6) openFitting(); else travel(q.p); }, bag: () => openBag(), vip: () => openMember('perks'), me: () => togglePanel('pSet') };
+  document.querySelectorAll('#dock button').forEach(b => b.onclick = () => { snd('click'); dockSet(b.dataset.k); act[b.dataset.k](); });
+  setInterval(() => { const n = bagCount(); const bd = $('dockBag'); if (bd) { bd.textContent = n; bd.style.display = n ? '' : 'none'; } }, 800);
+}
 /* ---------------- AROMAKER Atelier smart fitting mirror ---------------- */
 const LOOK = [
   ['g-champagne-gown', 'garment', '香檳金斜裁絲緞長禮服', '#d9bf8a'], ['g-ivory-suit', 'garment', '象牙白雙排扣西裝', '#efe6d4'], ['g-wisteria-tulle', 'garment', '紫藤薄紗層次禮服', '#b9a3d8'],
@@ -2021,7 +2046,8 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   setTimeout(async () => { for (const [I, cy, k] of [[LB, 2.6, .9], [OF, 2.2, .85], [CB, 1.4, .9]]) { try { bakeRoomEnv(renderer, I.scene, 0, cy, 0, k); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } try { await warm(LB); await warm(OF); await warm(ML); } catch (e) { console.warn(e); } TT.warm = 'done'; }, 600);
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
-  window.__game = { KIOSK, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  try { wireDock(); } catch (e) { console.error('dock', e); }
+  window.__game = { KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

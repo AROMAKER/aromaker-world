@@ -133,6 +133,22 @@ body.skyfly #quest,body.skyfly .hint,body.skyfly #interact,body.skyfly #prompt{v
 .fit-note{font-size:11.5px;opacity:.7;margin-top:8px;line-height:1.55}.fit-buy{display:flex;gap:8px;margin-top:12px}#fitSize{width:100%;margin-top:8px}
 .qty{display:flex;align-items:center;gap:6px}.qty button{width:26px;height:26px;border-radius:8px;border:1px solid rgba(216,187,130,.45);background:transparent;color:#f1dfb4;cursor:pointer}.qty em{font-style:normal;min-width:16px;text-align:center}
 .card .p .try,.card .p .sv{padding:6px 10px;font-size:12px}.bagfoot{grid-column:1/-1;margin-top:8px;padding:14px;border-radius:14px;background:rgba(216,187,130,.1);border:1px solid rgba(216,187,130,.35)}.bagfoot div{display:flex;justify-content:space-between;font-size:16px}.bagfoot small{display:block;opacity:.65;margin:6px 0 10px}
+
+/* ---- app layout: bottom tab bar, sheets on phones ---- */
+#dock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + var(--sab));z-index:30;display:flex;gap:2px;padding:6px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#dock button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:62px;padding:7px 8px 6px;border:0;border-radius:16px;background:transparent;color:#efe2c4;font-size:11px;cursor:pointer;transition:background .2s}
+#dock button i{font-style:normal;font-size:20px;line-height:1}#dock button.on,#dock button:hover{background:rgba(216,187,130,.18);color:#fff7e4}
+#dock em{position:absolute;top:2px;right:10px;min-width:16px;height:16px;border-radius:8px;background:#c0392b;color:#fff;font:700 10px/16px sans-serif;font-style:normal;text-align:center}
+#top{display:none!important}#help{display:none!important}#cartBar{display:none!important}
+#quest{bottom:calc(92px + var(--sab))!important}#prompt{bottom:calc(96px + var(--sab))!important}#joy{bottom:calc(100px + var(--sab))!important}
+#quickBody{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:6px}.qk{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:16px;border:1px solid rgba(216,187,130,.3);background:rgba(255,255,255,.04);color:#efe2c4;cursor:pointer;font-size:12.5px}.qk:hover{background:rgba(216,187,130,.16)}.qk .qi{font-size:26px}
+@media (max-width:760px){
+  #dock{left:0;right:0;transform:none;bottom:0;border-radius:20px 20px 0 0;justify-content:space-around;padding:6px 4px calc(6px + var(--sab))}#dock button{min-width:0;flex:1;padding:6px 2px}
+  .panel{top:auto!important;bottom:0!important;left:0!important;transform:none!important;width:100%!important;max-height:86vh!important;border-radius:22px 22px 0 0!important;padding-bottom:calc(22px + var(--sab))!important;animation:sheetUp .28s ease}
+  .panel::before{content:'';display:block;width:42px;height:4px;border-radius:2px;background:rgba(241,223,180,.4);margin:-10px auto 12px}
+  #quickBody{grid-template-columns:repeat(4,1fr)}#quest{bottom:calc(78px + var(--sab))!important;top:auto!important}
+}
+@keyframes sheetUp{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
 #mapTabs{margin:0 0 10px}
 .pkcard{border-radius:16px;padding:16px 16px 12px;margin:10px 0;border:1px solid rgba(216,187,130,.35)}.pkcard.on{box-shadow:0 0 0 2px #d8bb82,0 0 24px rgba(216,187,130,.35)}
 .pk1{background:linear-gradient(135deg,#f6f0e4,#e3d6bc);color:#3a2f1c}.pk2{background:linear-gradient(135deg,#17191b,#3a3226);color:#efe2c4}.pk3{background:linear-gradient(135deg,#0f3a2e,#062019);color:#f1dfb4}
@@ -337,6 +353,15 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="toast" class="glass"></div>
 
 <div id="scrim" class="hide"></div>
+<nav id="dock" class="glass" aria-label="主選單">
+  <button data-k="go"><i>🧭</i><span>傳送</span></button>
+  <button data-k="mall"><i>🛍️</i><span>商場</span></button>
+  <button data-k="fit"><i>🪞</i><span>試衣鏡</span></button>
+  <button data-k="bag"><i>👜</i><span>購物袋</span><em id="dockBag" style="display:none">0</em></button>
+  <button data-k="vip"><i>👑</i><span>會員</span></button>
+  <button data-k="me"><i>⚙️</i><span>設定</span></button>
+</nav>
+<section id="pQuick" class="panel glass hide" role="dialog" aria-label="快速傳送"><button class="x" data-close aria-label="關閉">×</button><h2>快速傳送</h2><div class="sub">一鍵直達商場、試衣鏡與各項功能</div><div id="quickBody"></div></section>
 <section id="pFit" class="panel glass hide" role="dialog" aria-label="智慧試衣鏡"><button class="x" data-close>×</button><h2>AROMAKER Atelier · 智慧試衣鏡</h2><div class="sub">上傳你的照片，試穿禮服、珠寶與腕錶</div><div id="fitBody"></div></section>
 <section id="pMap" class="panel glass hide" role="dialog" aria-label="世界地圖">
   <button class="x" data-close aria-label="關閉">×</button>
@@ -393,6 +418,6 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1796395865"></script>
+<script src="app.js?v=1796396396"></script>
 </body>
 </html>
