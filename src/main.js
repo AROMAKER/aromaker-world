@@ -12,6 +12,7 @@ import { buildOffice, DEPTS } from './office.js';
 import { buildMall } from './mall.js';
 import { buildLobby } from './lobby.js';
 import { buildCabin } from './cabin.js';
+import { buildEstate } from './estate.js';
 import { AIOps, NAMES as OPSN } from './aiops.js';
 import { HUB } from './office.js';
 import { bakeRoomEnv } from './deco.js';
@@ -29,7 +30,7 @@ const SKEY = 'aromaker-london-v2';
 const DEF = { char: 'black', acc: 'gold', wx: 'clear', q: TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
 let S = { ...DEF }, ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0 }, savedPos = null;
 try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { Object.assign(S, d.S || {}); Object.assign(ST, d.ST || {}); savedPos = d.pos || null; } } catch (e) { }
-function save() { try { localStorage.setItem(SKEY, JSON.stringify({ S, ST, pos: (player && cur === 'city' && !player.onRing && !ride) ? [player.g.position.x, player.g.position.z, player.face] : savedPos })); } catch (e) { } }
+function save() { ST.savedAt = Date.now(); try { if (typeof cloudQueue === 'function') cloudQueue(); } catch (e) { } try { localStorage.setItem(SKEY, JSON.stringify({ S, ST, pos: (player && cur === 'city' && !player.onRing && !ride) ? [player.g.position.x, player.g.position.z, player.face] : savedPos })); } catch (e) { } }
 
 /* ---------------- renderer ---------------- */
 const canvas = $('c');
@@ -143,7 +144,7 @@ const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: moonTex, fog: fals
 let worldReady = false;
 const fontsReady = Promise.race([Promise.all([document.fonts.load('600 40px "Cormorant Garamond"'), document.fonts.load('700 40px "Noto Sans TC"', '倫敦')]), new Promise(r => setTimeout(r, 2200))]).catch(() => { });
 
-const OF = { scene: null }, ML = { scene: null }, LB = { scene: null }, CB = { scene: null }; const INT = { office: OF, mall: ML, lobby: LB, cabin: CB };
+const OF = { scene: null }, ML = { scene: null }, LB = { scene: null }, CB = { scene: null }, ES = { scene: null }; const INT = { office: OF, mall: ML, lobby: LB, cabin: CB, estate: ES };
 const ops = new AIOps(); let autoWalk = null, cutscene = false;
 const sceneOf = (sc) => sc === 'city' ? scene : INT[sc].scene;
 const goldTint = { gold: [0xc9a465, '#d8bb82', '#f1dfb4'], rose: [0xd39a86, '#e3b2a0', '#f6d8cc'], emerald: [0x7fb69b, '#8fcaa9', '#d3efdf'] };
@@ -330,7 +331,7 @@ function updateCamera(dt) {
   // auto-follow behind when moving and not dragging
   if (sp > .6 && clock.elapsedTime - lastDrag > 1.6 && !ride) { let d = (player.face + PI) - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-.9 * dt)) * clamp(sp / 3, .2, 1); }
   camTarget.set(p.x, p.y + 1.25, p.z);
-  const maxD = cur === 'office' ? Math.min(camDist, 4.6) : cur === 'mall' ? Math.min(camDist, 7) : camDist;
+  const maxD = cur === 'office' ? Math.min(camDist, 4.6) : cur === 'mall' ? Math.min(camDist, 7) : cur === 'estate' ? Math.min(camDist, 8) : camDist;
   rayDir.set(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
   let d = maxD;
   for (const b of colliders().colliders) { const t = rayBox(camTarget, rayDir, b); if (t !== null && t < d) d = Math.max(.6, t - .35); }
@@ -434,7 +435,7 @@ function updateNPCs(dt) {
 }
 
 /* office staff (inside HQ) + interior walkers */
-const officeStaff = [], walkers = { office: [], mall: [], lobby: [], cabin: [] };
+const officeStaff = [], walkers = { office: [], mall: [], lobby: [], cabin: [], estate: [] };
 const SEATV = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'mascot', 'v1', 'v6'];
 function spawnOfficeStaff() {
   OF.seats.forEach(([x, z, f], i) => { if (i % 5 === 4) return; const c = ocrowd.add(rpick(SEATV), x, z); c.face = f; c.sit = true; c.typing = true; officeStaff.push(c); });
@@ -665,7 +666,7 @@ function applyTime(h) {
   cloudM.uniforms.uShade.value.copy(skyMat.uniforms.uMid.value).multiplyScalar(.85 + .2 * day);
   grade.uniforms.uWarm.value = .025 * dusk - .006 * night; grade.uniforms.uSat.value = 1.06 - wx * .12;
   scene.fog.color.copy(fc); overcast.material.color.copy(fc); overcast.material.opacity = wx * .86; overcast.visible = wx > 0; scene.fog.near = S.wx === 'rain' ? 25 : 180; scene.fog.far = S.wx === 'rain' ? 320 : S.wx === 'cloud' ? 800 : 1500;
-  renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : .74 + night * .35 + wx * .12;
+  renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : cur === 'estate' ? .78 : .74 + night * .35 + wx * .12;
   if (crowd) { crowd.level = .98 * (1 - wx * .12); ocrowd.level = 1; }
   starM.opacity = 0; moon.visible = false;
   for (const n of W.night) n.mat.emissiveIntensity = (n.mat.userData.d0 ??= n.mat.emissiveIntensity) * (1 - night) + n.k * night;
@@ -745,17 +746,18 @@ const CH = [
     { t: () => '走進 AROMAKER LONDON 購物中心', done: () => ST.mall, tg: () => ({ sc: 'mall', p: ML.spawn }) },
     { t: () => '在調香吧調製你的專屬香水', done: () => !!ST.perfume, tg: () => ({ sc: 'mall', p: parfumShop().counter }) }] },
 ];
-const SIDE = [{ t: () => '支線 · 在倫敦花店挑一束花', done: () => ST.bouquet, tg: () => ({ sc: 'city', p: W.spots.florist }) }, { t: () => '支線 · 在購物中心買下第一件單品', done: () => (ST.bags || 0) > 0, tg: () => ({ sc: 'mall', p: ML.spawn }) }];
+const SIDE = [{ t: () => '支線 · 到香料莊園收成第一畦黑醋栗', done: () => !!(ST.farm && ST.farm.harvests), tg: () => ({ sc: 'estate', p: ES.plots && ES.plots[0] ? new THREE.Vector3(ES.plots[0].x + 1.6, 0, ES.plots[0].z) : null }) }, { t: () => '支線 · 在蒸餾穀倉做出第一份莊園香精', done: () => !!(ST.farm && (ST.farm.essences || []).length), tg: () => ({ sc: 'estate', p: ES.spots && ES.spots.still }) }, { t: () => '支線 · 在倫敦花店挑一束花', done: () => ST.bouquet, tg: () => ({ sc: 'city', p: W.spots.florist }) }, { t: () => '支線 · 在購物中心買下第一件單品', done: () => (ST.bags || 0) > 0, tg: () => ({ sc: 'mall', p: ML.spawn }) }];
 function questList() { return CH.flatMap(c => c.steps).map(x => ({ t: x.t(), done: x.done(), tg: x.tg })); }
 function chIndex() { const i = CH.findIndex(c => c.steps.some(x => !x.done())); return i < 0 ? CH.length : i; }
 let curQ = null, curStep = null, curAway = false;
 function curTarget() {
   if (!curStep || !inGame) return null; const T0 = curStep.tg(); if (!T0 || !T0.p) return null;
   curAway = T0.sc !== cur; if (!curAway) return T0.p;
-  if (cur === 'city') return T0.sc === 'mall' ? W.spots.mallDoor : W.spots.officeDoor;
+  if (cur === 'city') return T0.sc === 'mall' ? W.spots.mallDoor : T0.sc === 'estate' ? ESTATE_STOP : W.spots.officeDoor;
   if (cur === 'lobby') return T0.sc === 'office' ? LB.spots.lift : LB.spots.exit;
   if (cur === 'office') return OF.spots.exit;
   if (cur === 'mall') return ML.spots.exit;
+  if (cur === 'estate') return ES.spots.exit;
   return null;
 }
 function renderQuests() {
@@ -811,20 +813,30 @@ function openPerfumer() {
   openPerfumerRefresh(); $('pf').classList.remove('hide'); $('pfRes').classList.add('hide'); $('pfMain').classList.remove('hide'); document.body.classList.add('talk');
 }
 function pfName(p) { return `${NOTES[p[1]][0]}・${NOTES[p[2]][0]}`; }
+// formula certificate: a provenance record for every formula the player composes (not a financial asset)
+function issueFormula(notes, name) {
+  ST.formulas = ST.formulas || []; const same = ST.formulas.find(f => f.notes.join() === notes.join()); if (same) return same;
+  const seq = (ST.certSeq = (ST.certSeq || 0) + 1), d = new Date();
+  const origin = typeof estateOrigin === 'function' ? estateOrigin(notes) : '';
+  const f = { notes, name, t: Date.now(), cert: `AMF-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}-${(ST.uid || memberCode().slice(6)).toString().slice(-4)}-${String(seq).padStart(3, '0')}`, by: ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客', origin };
+  const limit = memberActive() ? 99 : 1; ST.formulas.unshift(f); if (ST.formulas.length > limit) ST.formulas.length = limit; save(); return f;
+}
+function renderCert(f) { const el = $('pfCert'); if (!el || !f) return; el.innerHTML = '<b>配方證書</b> <span></span><br><small></small>'; el.querySelector('span').textContent = f.cert; el.querySelector('small').textContent = `創作者 ${f.by} · ${new Date(f.t).toLocaleDateString('zh-TW')}${f.origin ? ' · 莊園原料 ' + f.origin : ''}${memberActive() ? '' : ' · 訪客可保存 1 份配方'}`; }
 function openPerfumerRefresh() {
   $('pfRows').querySelectorAll('.chip').forEach((b) => { const ni = +b.dataset.ni; b.classList.toggle('on', pick[NOTES[ni][2]] === ni); });
   $('pfBottle').innerHTML = bottleSVGn(pick, true); $('pfName').textContent = `「${pfName(pick)}」`; $('pfEn').textContent = `${NOTES[pick[0]][1]} · ${NOTES[pick[1]][1]} · ${NOTES[pick[2]][1]}`;
 }
 if ($('pfGo')) $('pfGo').onclick = () => {
   $('pfMain').classList.add('hide'); $('pfRes').classList.remove('hide'); $('pfResB').innerHTML = bottleSVGn(pick, true); $('pfResN').textContent = `「${pfName(pick)}」`; $('pfResE').textContent = `前調 ${NOTES[pick[0]][0]} · 中調 ${NOTES[pick[1]][0]} · 基調 ${NOTES[pick[2]][0]}`;
-  const first = !ST.perfume; ST.perfume = { notes: pick.slice(), name: pfName(pick) }; ST.bags = (ST.bags || 0) + 1; for (const k in player.hs) player.hs[k].bag = 0x0d2420; save(); snd('fanfare');
+  const first = !ST.perfume; ST.perfume = issueFormula(pick.slice(), pfName(pick)); renderCert(ST.perfume); ST.bags = (ST.bags || 0) + 1; for (const k in player.hs) player.hs[k].bag = 0x0d2420; save(); snd('fanfare');
   for (let j = 0; j < 4; j++) setTimeout(() => burst(player.g.position.clone().add(new THREE.Vector3(0, 1.5, 0)), new THREE.Color(NOTES[pick[j % 3]][3]).getHex(), 60), j * 200);
   if (first) toast('任務完成：調製你的專屬香水'); dayEv('craft');
 };
+if ($('pfReal')) $('pfReal').onclick = () => { $('pf').classList.add('hide'); document.body.classList.remove('talk'); if (ST.perfume) makeReal(ST.perfume); };
 if ($('pfClose')) $('pfClose').onclick = $('pfOk').onclick = () => { $('pf').classList.add('hide'); document.body.classList.remove('talk'); renderQuests(); };
 function showEnding() {
   const p = ST.perfume; $('badge').innerHTML = `<div class="eb">${p ? bottleSVGn(p.notes, true) : ''}</div><div class="ek">THE PERFUMER'S JOURNEY · 旅程完成</div><h2>AROMAKER 調香師</h2><p class="en">Maître Parfumeur de Londres</p><p class="et"></p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步倫敦</button>`;
-  $('badge').querySelector('.et').textContent = p ? `你的專屬香水「${p.name}」已收進購物袋。三個篇章、十二種精華，歡迎正式成為 AROMAKER 的調香師。` : '三個篇章全部完成。';
+  $('badge').querySelector('.et').textContent = p ? `你的專屬香水「${p.name}」已收進梳妝間，也能在 aromaker.uk 做成真的香水。三個篇章、十二種精華，歡迎正式成為 AROMAKER 的調香師。` : '三個篇章全部完成。';
   $('bBadge').onclick = () => $('badge').classList.add('hide'); $('badge').classList.remove('hide'); ST.badge = true; save(); snd('fanfare');
   if (player) for (let i = 0; i < 5; i++) setTimeout(() => burst(player.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), [0xffe2a0, 0xc9a6ea, 0xffffff][i % 3], 70), i * 220);
 }
@@ -834,7 +846,7 @@ const RANKS = [[0, '見習調香師', 'Apprentice'], [120, '香氣學徒', 'Scen
 const UNLOCK = { 1: ['wine', '酒紅造型'], 2: ['ivory', '象牙白造型'] };
 const charNeed = { black: 0, wine: 1, ivory: 2 };
 function xpNow() { const o = ST.orbs.reduce((a, b) => a + b, 0), st = CH.flatMap(c => c.steps).filter(x => x.done()).length, v = (ST.vault || []).filter(Boolean).length;
-  return o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0); }
+  return o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
 const rankOf = (x) => { let r = 0; RANKS.forEach((k, i) => { if (x >= k[0]) r = i; }); return r; };
 let lastXp = null;
 function renderRank() {
@@ -885,7 +897,7 @@ function updateTrail(t, tg) {
   trail.count = n; trail.instanceMatrix.needsUpdate = true; trailMat.opacity = .8 + Math.sin(t * 4) * .2;
 }
 // photo mode: hide the UI, frame the shot with the brand mark, and keep a picture
-const PLACE = { city: '紫藤大道 · Wisteria Boulevard', lobby: 'A 塔 · 1F 大廳', office: 'AI 總部 · 8F', mall: '泰晤士河畔購物中心', cabin: 'A 塔電梯' };
+const PLACE = { city: '紫藤大道 · Wisteria Boulevard', lobby: 'A 塔 · 1F 大廳', office: 'AI 總部 · 8F', mall: '泰晤士河畔購物中心', cabin: 'A 塔電梯', estate: '科茲窩 · AROMAKER 香料莊園' };
 function photoMode(on) { document.body.classList.toggle('photo', on); $('photo').classList.toggle('hide', !on); if (on) { $('phPlace').textContent = PLACE[cur] || 'AROMAKER LONDON'; closePanels(); snd('click'); } }
 function takePhoto() {
   try { renderNow(); const src = renderer.domElement, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
@@ -918,8 +930,26 @@ async function syncMembership() {
   } catch (e) { /* offline or not signed in: play as guest */ }
   MEM.checked = true;
   if (MEM.user && !ST.nick) ST.nick = (MEM.user.name || '').slice(0, 12);
-  if (MEM.user) { ST.uid = MEM.user.id; save(); }
+  if (MEM.user) await cloudPull();
   try { renderRank(); if (!$('pMember').classList.contains('hide')) renderMember(); } catch (e) { }
+}
+// cloud save: signed-in members on www.aromaker.com keep game progress in their account (game-only state)
+let cloudT = 0, cloudReady = false;
+async function trpcPost(path, input) { const r = await fetch(`/api/trpc/${path}`, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ json: input }) }); const j = await r.json(); return j?.result?.data?.json; }
+async function trpcGet(path) { const r = await fetch(`/api/trpc/${path}?input=${encodeURIComponent(JSON.stringify({ json: null }))}`, { credentials: 'same-origin' }); const j = await r.json(); return j?.result?.data?.json; }
+function cloudQueue() { if (!cloudReady || !onSite || !MEM.user) return; clearTimeout(cloudT); cloudT = setTimeout(cloudPush, 8000); }
+async function cloudPush() { try { const res = await trpcPost('game.save', { data: JSON.stringify({ ST }), clientUpdatedAt: ST.savedAt || Date.now() }); if (res && res.saved === false && res.clientUpdatedAt > (ST.savedAt || 0) + 2000) await cloudPull(true); } catch (e) { } }
+async function cloudPull(fromPush) {
+  try {
+    const row = await trpcGet('game.load'); const notMine = !MEM.user || ST.uid !== MEM.user.id; // this device's progress was never synced to this account
+    if (row && row.data && (notMine || row.clientUpdatedAt > (ST.savedAt || 0) + 2000)) {
+      const d = JSON.parse(row.data); if (!d || !d.ST) return;
+      localStorage.setItem(SKEY, JSON.stringify({ S, ST: d.ST, pos: null }));
+      if (!sessionStorage.getItem('am-cloud-sync')) { sessionStorage.setItem('am-cloud-sync', '1'); toast('已從你的會員帳號載入遊戲進度'); setTimeout(() => location.reload(), 1200); }
+      return;
+    }
+    cloudReady = true; if (!fromPush && MEM.user) { ST.uid = MEM.user.id; save(); cloudPush(); }
+  } catch (e) { }
 }
 const memberActive = () => MEM.status === 'active' && PLAN_RANK[MEM.plan] > 0;
 const rankBonus = () => { const r = rankOf(xpNow()); return r >= 4 ? .2 : r >= 2 ? .1 : 0; };
@@ -930,7 +960,7 @@ function ptsBalance() { const now = Date.now(); return (ST.ledger || []).reduce(
 const ptsPending = () => (ST.ledger || []).reduce((a, l) => a + (l.v > 0 && (l.avail || 0) > Date.now() ? l.v : 0), 0);
 function memberCode() { if (!ST.code) { ST.code = 'AROMA-' + Math.random().toString(36).slice(2, 8).toUpperCase(); save(); } return ST.code; }
 // daily scent tasks: three per day, chosen from what is still possible, no streak penalty
-const DAILY = [['photo', '拍一張品牌照片'], ['orb', '收集 1 個香氣精華'], ['vault', '找到 1 支珍藏香水瓶'], ['mall', '走進購物中心'], ['office', '參觀 8F AI 總部'], ['shop', '把任一商品放入購物袋'], ['craft', '在調香吧調一次香']];
+const DAILY = [['photo', '拍一張品牌照片'], ['orb', '收集 1 個香氣精華'], ['vault', '找到 1 支珍藏香水瓶'], ['mall', '走進購物中心'], ['office', '參觀 8F AI 總部'], ['farm', '到香料莊園照顧花園'], ['shop', '把任一商品放入購物袋'], ['craft', '在調香吧調一次香']];
 const today = () => new Date().toISOString().slice(0, 10);
 function dailyNow() {
   if (!ST.daily || ST.daily.d !== today()) {
@@ -940,6 +970,95 @@ function dailyNow() {
   } return ST.daily;
 }
 function dayEv(k) { const d = dailyNow(); if (d.keys.includes(k) && !d.done.includes(k)) { d.done.push(k); save(); const nm = DAILY.find(x => x[0] === k)[1]; toast(`每日任務完成：${nm}（${d.done.length}/3）`); if (d.done.length === 3) setTimeout(() => toast('今日香氣任務全部完成！到「會員」領取 60 經驗'), 2800); } }
+/* ======== AROMAKER 香料莊園 · planting, care, harvest, distilling ======== */
+const PLANTS = {
+  blackcurrant: { n: '黑醋栗', note: 3, days: 2 },
+  wisteria: { n: '紫藤', note: 4, days: 3 },
+  rose: { n: '大馬士革玫瑰', note: 5, days: 4 },
+  orris: { n: '鳶尾根', note: 7, days: 14, rare: true },
+  bergamot: { n: '佛手柑', note: 0, days: 3, gh: true, tree: true },
+  lemon: { n: '西西里檸檬', note: 2, days: 3, gh: true, tree: true },
+  pepper: { n: '粉紅胡椒', note: 1, days: 4, gh: true },
+  jasmine: { n: '茉莉', note: 6, days: 5, gh: true },
+  vanilla: { n: '香草', note: 11, days: 7, gh: true, rare: true },
+};
+const PLOTS_BY_TIER = [4, 8, 12, 24], SEEDS_BY_TIER = [0, 1, 3, 6], STAGE_N = ['剛播種', '發芽', '含苞', '盛開', '可收成'];
+const ESTATE_STOP = new THREE.Vector3(-4.6, 0, 88.6);
+const dayKey = (t = Date.now()) => new Date(t).toISOString().slice(0, 10);
+function farm() {
+  if (!ST.farm) { const d = 864e5; ST.farm = { plots: [{ p: 'blackcurrant', t0: Date.now() - 2 * d, care: [dayKey(Date.now() - 2 * d), dayKey(Date.now() - d), dayKey()] }], seeds: 1, crops: [], essences: [], xp: 0, harvests: 0, grant: '' }; save(); }
+  const F = ST.farm, m = new Date().toISOString().slice(0, 7);
+  if (F.grant !== m && memberActive()) { const n = SEEDS_BY_TIER[tierIdx()]; if (n) { F.seeds += n; toast(`本月會員稀有種子 ${n} 包已放進種子舖`); } F.grant = m; save(); }
+  return F;
+}
+const plotCap = () => PLOTS_BY_TIER[tierIdx()];
+const gardenName = () => `${ST.nick || (MEM.user && MEM.user.name) || '我'}的花園`;
+function plotState(i) {
+  const F = farm(), P = F.plots[i]; if (i >= plotCap()) return { lock: true };
+  if (!P) return null; const D = PLANTS[P.p], frac = (Date.now() - P.t0) / (D.days * 864e5);
+  const stage = frac < .15 ? 0 : frac < .45 ? 1 : frac < .8 ? 2 : frac < 1 ? 3 : 4;
+  return { kind: P.p, stage: Math.min(stage, 3), ready: stage >= 4, color: NOTES[D.note][3], tree: !!D.tree, name: D.n, frac };
+}
+function plotGrade(P) { const D = PLANTS[P.p]; const c = new Set(P.care || []).size; const k = c / Math.max(1, Math.min(D.days, 7)); return k >= .8 ? 'A' : k >= .5 ? 'B' : 'C'; }
+function farmXP(n) { const F = farm(), d = dayKey(); if (F.xpDay !== d) { F.xpDay = d; F.xpToday = 0; } const g = Math.max(0, Math.min(n, 120 - F.xpToday)); F.xpToday += g; F.xp += g; save(); renderRank(); }
+function syncPlots() { if (!ES.plots) return; for (const P of ES.plots) ES.setPlot(P.i, plotState(P.i)); }
+function estateOrigin(notes) { const F = ST.farm; if (!F) return ''; const e = (F.essences || []).find(x => notes.includes(PLANTS[x.p].note)); return e ? `${e.g} 級${PLANTS[e.p].n} · ${e.garden} · ${e.d}` : ''; }
+function plantChooser(i) {
+  const F = farm(), t = tierIdx(), opts = [];
+  for (const [k, D] of Object.entries(PLANTS)) { if (D.gh && t < 2) continue; if (D.rare && F.seeds < 1) continue; opts.push({ t: `${D.n} · ${D.days} 天${D.rare ? ' · 稀有種子' : ''}`, pri: !D.rare && !D.gh, fn: () => plantAt(i, k) }); }
+  const lines = [`在第 ${i + 1} 畦播種。生長時間跟著真實時間走，每天來照顧一次，照顧的天數決定收成品質。`, `你有稀有種子 ${F.seeds} 包。${t < 2 ? '溫室植物（佛手柑、檸檬、粉紅胡椒、茉莉、香草）需要 Premier 會員。' : '你可以種溫室植物。'}`];
+  opts.push({ t: '先不種', pri: false }); say('Thomas', '莊園園丁', lines, opts.slice(0, 7));
+}
+function plantAt(i, k) { const F = farm(), D = PLANTS[k]; if (D.rare) { if (F.seeds < 1) return; F.seeds--; } F.plots[i] = { p: k, t0: Date.now(), care: [dayKey()] }; save(); syncPlots(); snd('chime'); burst(new THREE.Vector3(ES.plots[i].x, .6, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 24); dayEv('farm'); farmXP(5); toast(`種下${D.n}，${D.days} 天後收成`); }
+function plotAct(i) {
+  if (i >= plotCap()) { const need = PLOTS_BY_TIER.findIndex(n => n > i); say('Thomas', '莊園園丁', [`這一畦要 ${TIERS[need][0]}才能使用。`, '會員的花園更大，每月還會收到稀有種子。'], [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); return; }
+  const F = farm(), P = F.plots[i]; if (!P) { plantChooser(i); return; }
+  const st = plotState(i), D = PLANTS[P.p];
+  if (st.ready) { const g = plotGrade(P); F.crops.push({ p: P.p, g, d: dayKey() }); F.plots[i] = null; F.harvests = (F.harvests || 0) + 1; save(); syncPlots(); snd('fanfare'); burst(new THREE.Vector3(ES.plots[i].x, .8, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 60); farmXP(30); renderQuests(); toast(`收成 ${g} 級${D.n}！帶到蒸餾穀倉做成香精`); return; }
+  const today = dayKey(); P.care = P.care || [];
+  if (!P.care.includes(today)) { P.care.push(today); save(); snd('chime'); dayEv('farm'); farmXP(5); burst(new THREE.Vector3(ES.plots[i].x, .7, ES.plots[i].z), 0x9fdcff, 20); toast(`照顧好了 · ${D.n}${STAGE_N[st.stage]}，目前品質 ${plotGrade(P)} 級`); return; }
+  const left = Math.max(0, D.days * 864e5 - (Date.now() - P.t0)), h = Math.ceil(left / 36e5);
+  say('Thomas', '莊園園丁', [`${D.n}正在${STAGE_N[st.stage]}，大約 ${h >= 24 ? Math.ceil(h / 24) + ' 天' : h + ' 小時'}後可以收成。`, `今天已經照顧過了，目前品質 ${plotGrade(P)} 級。明天再來。`], [{ t: '好的' }]);
+}
+function distill() {
+  const F = farm(); if (!F.crops.length) { say('Arthur', '蒸餾師', ['銅製蒸餾器已經熱好了，但你還沒有收成。', '先到花園收成植物，再帶來這裡蒸餾成香精。'], [{ t: '好的' }]); return; }
+  const opts = F.crops.slice(0, 6).map((c, k) => ({ t: `${c.g} 級${PLANTS[c.p].n}（${c.d}）`, pri: k === 0, fn: () => {
+    const c2 = F.crops.splice(F.crops.indexOf(c), 1)[0], D = PLANTS[c2.p]; const e = { p: c2.p, g: c2.g, d: dayKey(), garden: gardenName() }; F.essences.unshift(e); F.essences = F.essences.slice(0, 60);
+    const oi = ORB_NOTE.indexOf(D.note), fresh = oi >= 0 && !ST.orbs[oi]; if (oi >= 0) ST.orbs[oi] = 1; save(); ES.steamOn = 4; snd('fanfare'); farmXP(40); renderQuests();
+    setTimeout(() => { noteCard(NOTES[D.note]); toast(`${e.g} 級${D.n}香精完成${fresh ? ' · 新香調已解鎖' : ''}，產地「${e.garden}」`); }, 1200);
+  } }));
+  opts.push({ t: '稍後再蒸餾', pri: false });
+  say('Arthur', '蒸餾師', ['把收成放進銅製蒸餾器，水蒸氣會帶走植物的香氣分子，冷凝後就是香精。', '每份香精都會記下產地、收成日期和品質，調香時會寫進你的配方證書。'], opts);
+}
+function enterEstate() {
+  if (player.g.parent) player.g.parent.remove(player.g); player.onRing = false;
+  placePlayer(ES.spawn.x, ES.spawn.z, PI, 'estate', 1.2); camPitch = .3; syncPlots(); farm();
+  if (!ST.estate) { ST.estate = true; save(); setTimeout(() => say('Thomas', '莊園園丁', ['歡迎來到 AROMAKER 香料莊園！這裡是科茲窩的鄉間。', '左手邊是你的花園，第一畦黑醋栗我已經幫你種好，現在就能收成。右邊是薰衣草田，北邊是蒸餾穀倉，入口旁是種子舖和茶屋。', `訪客有 4 畦花圃，會員更多。這包稀有種子送你，可以種一株鳶尾根。`], [{ t: '開始耕作', pri: true }]), 900); }
+}
+function exitEstate() { fadeTo(() => { if (player.g.parent) player.g.parent.remove(player.g); placePlayer(ESTATE_STOP.x + 1.2, ESTATE_STOP.z - 1.2, PI, 'city'); toast('回到紫藤大道'); }); }
+function setupEstate() {
+  const V = (v) => () => v;
+  // the estate shuttle stop on the boulevard
+  { const g = new THREE.Group(); g.position.copy(ESTATE_STOP); scene.add(g); const dk = new THREE.MeshStandardMaterial({ color: 0x23331f, roughness: .5, metalness: .4 });
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 2.6, 8), dk); post.position.y = 1.3; post.castShadow = true; g.add(post);
+    const sg = new THREE.Mesh(new THREE.BoxGeometry(1.5, .62, .06), new THREE.MeshStandardMaterial({ map: T.tex(T.sign('香料莊園專車 · ESTATE', { w: 1024, h: 256, bg: '#23331f', fg: '#e8d3a0', font: '600 96px "Noto Sans TC", sans-serif' })), emissive: 0x332a10, emissiveIntensity: .4 })); sg.position.set(0, 2.35, 0); g.add(sg);
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, .1, .45), new THREE.MeshStandardMaterial({ color: 0x6a4a30 })); bench.position.set(.9, .45, .4); bench.castShadow = true; g.add(bench);
+    W.circles.push({ x: ESTATE_STOP.x, z: ESTATE_STOP.z, r: .3 }); }
+  addInter({ scene: 'city', pos: V(ESTATE_STOP), r: 2.2, label: () => '搭莊園專車前往科茲窩香料莊園', act: () => fadeTo(() => enterEstate()) });
+  addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => '搭莊園專車回倫敦', act: exitEstate });
+  for (const P of ES.plots) addInter({ scene: 'estate', pos: () => new THREE.Vector3(P.x + 1.6 * (P.x > -10 ? 1 : -1), 0, P.z), r: 1.25, label: () => { if (P.i >= plotCap()) return `第 ${P.i + 1} 畦 · 會員解鎖`; const s = plotState(P.i); if (!s) return `第 ${P.i + 1} 畦 · 空花圃，播種`; if (s.ready) return `收成 ${s.name}`; const cared = ((farm().plots[P.i] || {}).care || []).includes(dayKey()); return `${s.name} · ${STAGE_N[s.stage]} · ${cared ? '今天已照顧' : '照顧一下'}`; }, act: () => plotAct(P.i) });
+  addInter({ scene: 'estate', pos: V(ES.spots.still), r: 2.4, label: () => { const n = (farm().crops || []).length; return n ? `蒸餾 · ${n} 份收成待處理` : '銅製蒸餾器'; }, act: distill });
+  addInter({ scene: 'estate', pos: V(ES.spots.seed), r: 2.2, label: () => `種子舖 · 稀有種子 ${farm().seeds} 包`, act: () => { const F = farm(), t = tierIdx(); say('Beatrice', '種子舖', [`你有稀有種子 ${F.seeds} 包，可以種鳶尾根或香草。`, memberActive() ? `你的方案每月會收到 ${SEEDS_BY_TIER[t]} 包。` : '加入會員後每月會收到稀有種子：Stylish 1 包、Premier 3 包、Private Circle 6 包。', '單獨購買稀有種子與天然原料試香組將在下一階段開放。'], memberActive() ? [{ t: '好的' }] : [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); } });
+  addInter({ scene: 'estate', pos: V(ES.spots.greenhouse), r: 2.4, label: () => tierIdx() >= 2 ? '溫室 · 可種植溫室植物' : '溫室 · Premier 會員可種植', act: () => say('Thomas', '莊園園丁', ['溫室裡種的是英國戶外長不好的植物：佛手柑、西西里檸檬、粉紅胡椒、茉莉、香草。', tierIdx() >= 2 ? '你是 Premier 以上會員，在任一花圃播種時就能選溫室植物。' : 'Premier 與 Private Circle 會員可以種植溫室植物。'], [{ t: '好的' }]) });
+  addInter({ scene: 'estate', pos: V(ES.spots.tea), r: 2.2, label: () => '莊園茶屋', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfff0d0, 25); say('Margaret', '莊園茶屋', ['來杯司康配伯爵茶吧。', `你的花園目前收成 ${farm().harvests || 0} 次、蒸餾出 ${(farm().essences || []).length} 份香精。`, '拜訪朋友的花園、交換插枝，會在會員雲端系統開放後啟用。'], [{ t: '謝謝' }]); } });
+  addInter({ scene: 'estate', pos: V(ES.spots.lavender), r: 2.6, label: () => '薰衣草田', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa88ae0, 40); toast('風吹過薰衣草田，空氣裡是乾淨的草本香'); } });
+  // villagers
+  const cr = crowds.estate, sp = (v, x, z, f, nm, role) => { const c = spawnSpecial(v, x, z, f, nm, role, cr, ES.scene); ES.circles.push({ x, z, r: .4 }); return c; };
+  sp('R_grey', -3.2, 9.5, -PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 13.8, -6.6, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
+  for (const [x, z, f] of ES.seats) { const c = cr.add(rpick(SEATV), x, z); c.face = f; c.sit = true; }
+  for (const [x, z] of [[14, 6], [20, 12], [-20, -12], [4, -18]]) { const c = cr.add(streetV(), x, z); c.face = Math.random() * PI * 2; ES.circles.push({ x, z, r: .35 }); }
+  setInterval(() => { if (cur === 'estate') syncPlots(); }, 30000);
+}
 // private bespoke perfumery — AI proposes, a human perfumer signs off
 const BSTEP = [['review', '調香師簽核中'], ['make', '生產中'], ['ship', '已出貨'], ['done', '已送達']];
 function bespokeTick() { const now = Date.now(); for (const b of ST.bespoke || []) { const i = BSTEP.findIndex(x => x[0] === b.st); const due = b.t + [120, 300, 600][i] * 1000; if (i < 3 && now > due) { b.st = BSTEP[i + 1][0]; save();
@@ -947,34 +1066,54 @@ function bespokeTick() { const now = Date.now(); for (const b of ST.bespoke || [
       ops.emit({ from: msg[0], to: msg[1], text: msg[2], kind: 'done' }); toast(`私人訂製「${b.name}」：${BSTEP[i + 1][1]}`); } } }
 setInterval(bespokeTick, 15000);
 const QUIZ = [['這瓶香水最常在什麼時候用？', [['日常通勤', 0], ['約會與聚餐', 1], ['晚宴與典禮', 2]]], ['你希望別人怎麼形容你？', [['明亮自在', 0], ['優雅溫柔', 1], ['神秘迷人', 2]]], ['偏愛哪個季節的空氣？', [['春夏的清透', 0], ['秋冬的溫暖', 2]]]];
+const DQUIZ = [['這件作品會在什麼場合出現？', [['日常', 0], ['晚宴與典禮', 1], ['重要紀念日', 2]]], ['你想要的感覺？', [['俐落現代', 0], ['優雅古典', 1], ['大膽雕塑感', 2]]]];
+const DSTYLE = { clothing: [['倫敦俐落剪裁', '結構肩線、羊毛與絲的對比，適合日常到晚宴。'], ['黃昏絲緞', '斜裁絲緞、流動垂墜，紫藤色調。'], ['雕塑晚宴服', '立體褶飾與大裙襬，舞台感。']], jewellery: [['紫藤垂墜', '細鏈串起小粒寶石，像垂下的紫藤。'], ['倫敦建築', '幾何金屬線條，取自泰晤士河橋梁。'], ['家族紀念', '可刻字的圓牌與傳承寶石。']], watch: [['極簡錶盤', '細刻度、薄錶殼、皮革錶帶。'], ['夜空錶盤', '琺瑯藍面盤與金色星點。'], ['機械鏤空', '透出機芯的鏤空結構。']] };
 let bq = null;
-function openBespoke() {
-  closePanels(); bq = { step: 0, ans: [] }; $('pBes').classList.remove('hide'); $('scrim').classList.remove('hide'); renderBespoke();
-}
+function openBespoke() { closePanels(); bq = { step: 'cat', ans: [] }; $('pBes').classList.remove('hide'); $('scrim').classList.remove('hide'); renderBespoke(); }
 function bespokeProposals() {
   const a = bq.ans.reduce((x, y) => x + y, 0), own = (t) => NOTES.map((n, i) => i).filter(i => NOTES[i][2] === t && hasNote(i));
   const pickN = (t, k) => { const pool = own(t).length ? own(t) : NOTES.map((n, i) => i).filter(i => NOTES[i][2] === t); return pool.at((a + k) % pool.length); };
   const vibe = ['清新', '柔美', '深邃'];
-  return [0, 1, 2].map(k => { const ns = [pickN(0, k), pickN(1, k + bq.ans[1]), pickN(2, k + bq.ans[2])]; return { notes: ns, name: `${NOTES[ns[1]][0]}・${NOTES[ns[2]][0]}`, tag: ['AI 方案 A · 貼近你的收藏', 'AI 方案 B · 依問答推薦', 'AI 方案 C · 調香師風格延伸'][k], desc: `${vibe[Math.min(2, Math.round(a / 2))]}基調：以${NOTES[ns[0]][0]}開場，${NOTES[ns[1]][0]}為心，${NOTES[ns[2]][0]}收尾。` }; });
+  return [0, 1, 2].map(k => { const ns = [pickN(0, k), pickN(1, k + (bq.ans[1] || 0)), pickN(2, k + (bq.ans[2] || 0))]; return { notes: ns, name: `${NOTES[ns[1]][0]}・${NOTES[ns[2]][0]}`, tag: ['AI 方案 A · 貼近你的收藏', 'AI 方案 B · 依問答推薦', 'AI 方案 C · 調香師風格延伸'][k], desc: `${vibe[Math.min(2, Math.round(a / 2))]}的${NOTES[ns[1]][0]}，收尾是${NOTES[ns[2]][0]}` }; });
 }
-const bespokeThisYear = () => (ST.bespoke || []).filter(b => new Date(b.t).getFullYear() === new Date().getFullYear() && !b.paidOut).length;
-function bespokePrice() { const t = tierIdx(), r = rankOf(xpNow()); if (t >= 3) return 0; if (t === 2 && bespokeThisYear() < 2) return 0; let p = 2800; if (t === 0) p += 500; if (t === 1) p = Math.round(p * .85); if (r >= 4) p = Math.round(p * .9); return p; }
+const bespokeThisYear = () => (ST.bespoke || []).filter(b => b.kind && b.kind !== 'perfume' && new Date(b.t).getFullYear() === new Date().getFullYear()).length;
+function bsLabel(b) { if (b.st === 'handoff') return '已轉至 aromaker.uk'; const x = BSTEP.find(y => y[0] === b.st); return x ? x[1] : ''; }
 function renderBespoke() {
   const box = $('besBody'); box.innerHTML = ''; const h = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; box.append(e); return e; };
-  if (bq.step < QUIZ.length) { const [q, opts] = QUIZ[bq.step]; h('div', 'bk', `AI 禮賓訪談 · ${bq.step + 1}/${QUIZ.length}`); h('div', 'bq', q); const g = h('div', 'bopts');
-    for (const [t, v] of opts) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = t; b.onclick = () => { bq.ans.push(v); bq.step++; snd('click'); renderBespoke(); }; g.append(b); } return; }
-  if (bq.step === QUIZ.length) { h('div', 'bk', 'AI 調香研究室 · 三個方案'); h('div', 'bnote', '依你的問答與已收集的香氣精華提出，選一個送交調香師'); const props = bespokeProposals();
-    for (const pr of props) { const c = h('button', 'bprop'); c.innerHTML = `<span class="bb">${bottleSVGn(pr.notes, false)}</span><span class="bt2"><small></small><b></b><em></em></span>`; c.querySelector('small').textContent = pr.tag; c.querySelector('b').textContent = `「${pr.name}」`; c.querySelector('em').textContent = pr.desc; c.onclick = () => { bq.pick = pr; bq.step++; snd('click'); renderBespoke(); }; } return; }
-  const pr = bq.pick, price = bespokePrice(), t = tierIdx();
-  h('div', 'bk', 'AI 財務 · 報價草案'); const c = h('div', 'bsum'); c.innerHTML = `<span class="bb">${bottleSVGn(pr.notes, false)}</span><span class="bt2"><b></b><em></em><strong></strong></span>`; c.querySelector('b').textContent = `「${pr.name}」10 ml · 刻字`; c.querySelector('em').textContent = pr.desc; c.querySelector('strong').textContent = price ? `預估 ${NT(price)}${t === 0 ? '（含訪客加價 NT$500）' : ''}${rankOf(xpNow()) >= 4 ? '（首席九折）' : ''}` : '金冠會員年度免費一次';
-  const inp = h('input', 'binp'); inp.placeholder = '刻字（最多 12 字，可留白）'; inp.maxLength = 12;
-  h('div', 'bnote', '送出後由真人調香師檢查過敏原與法規並簽核，簽核前不會生產或收費。※ 示範模式：簽核與出貨會自動模擬。');
-  const go = h('button', 'cta gold', '送交調香師簽核'); go.style.width = '100%';
-  go.onclick = () => { const b = { id: 'BS' + Date.now().toString(36).toUpperCase().slice(-5), name: pr.name, notes: pr.notes, engrave: inp.value.trim(), price, t: Date.now(), st: 'review' }; ST.bespoke = ST.bespoke || []; ST.bespoke.unshift(b); save();
-    ops.emit({ from: 'cs', to: 'lab', text: `私人訂製需求單「${b.name}」：AI 已提出三方案，客人選定方案`, kind: 'task' }); setTimeout(() => ops.emit({ from: 'lab', to: 'fin', text: `私人訂製「${b.name}」配方送調香師簽核 · 報價 ${price ? NT(price) : '會員免費'}`, kind: 'approve' }), 1800);
-    snd('fanfare'); burst(player.g.position.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xc9a6ea, 60); closeBespoke(); toast(`已送出私人訂製「${b.name}」，可在「會員 › 訂單與訂製」追蹤`); };
+  const chips = (opts, fn) => { const g = h('div', 'bopts'); for (const [t, v] of opts) { const b = document.createElement('button'); b.className = 'chip'; b.textContent = t; b.onclick = () => { snd('click'); fn(v); renderBespoke(); }; g.append(b); } };
+  const t = tierIdx();
+  if (bq.step === 'cat') { h('div', 'bk', 'AI 禮賓 · 私人訂製諮詢'); h('div', 'bq', '今天想訂製什麼？'); h('div', 'bnote', 'AI 先陪你整理方向；正式委託、報價與付款由 aromaker.uk 處理。');
+    chips([['香水 · 50 ml', 'perfume'], ['服裝設計', 'clothing'], ['珠寶設計', 'jewellery'], ['腕錶設計', 'watch']], (v) => { bq.kind = v; bq.step = 0; bq.ans = []; }); return; }
+  const Q = bq.kind === 'perfume' ? QUIZ : DQUIZ;
+  if (typeof bq.step === 'number' && bq.step < Q.length) { const [q, opts] = Q[bq.step]; h('div', 'bk', `AI 禮賓訪談 · ${bq.step + 1}/${Q.length}`); h('div', 'bq', q); chips(opts, (v) => { bq.ans.push(v); bq.step++; }); return; }
+  if (bq.kind === 'perfume') {
+    if (!bq.pick) { h('div', 'bk', 'AI 調香研究室 · 三個方案'); h('div', 'bnote', '依你的問答與收集的香氣精華提出，選一個帶到 AI 調香師');
+      for (const pr of bespokeProposals()) { const c = h('button', 'bprop'); c.innerHTML = `<span class="bb">${bottleSVGn(pr.notes, false)}</span><span class="bt2"><small></small><b></b><em></em></span>`; c.querySelector('small').textContent = pr.tag; c.querySelector('b').textContent = `「${pr.name}」`; c.querySelector('em').textContent = pr.desc; c.onclick = () => { bq.pick = pr; snd('click'); renderBespoke(); }; } return; }
+    const pr = bq.pick; h('div', 'bk', '訂製香水 · 官方售價'); const c = h('div', 'bsum'); c.innerHTML = `<span class="bb">${bottleSVGn(pr.notes, false)}</span><span class="bt2"><b></b><em></em><strong></strong></span>`; c.querySelector('b').textContent = `「${pr.name}」50 ml`; c.querySelector('em').textContent = pr.desc; c.querySelector('strong').textContent = `Eau de Parfum ${GBP(PERFUME_PRICE.edp)} · Extrait ${GBP(PERFUME_PRICE.extrait)}`;
+    h('div', 'bnote', 'AI 調香師會再確認濃度、過敏原與刻字，付款與出貨由 aromaker.uk 處理。');
+    const go = h('button', 'cta gold', '帶著配方前往 AI 調香師'); go.style.width = '100%';
+    go.onclick = () => { const f = issueFormula(pr.notes, pr.name); ST.bespoke = ST.bespoke || []; ST.bespoke.unshift({ id: f.cert, kind: 'perfume', name: pr.name, notes: pr.notes, t: Date.now(), st: 'handoff' }); save();
+      ops.emit({ from: 'cs', to: 'lab', text: `客人帶著配方「${pr.name}」前往 aromaker.uk AI 調香師`, kind: 'task' }); closeBespoke(); makeReal(f); };
+    return;
+  }
+  const [cname, fees] = DFEE[bq.kind];
+  if (bq.pickD === undefined) { h('div', 'bk', `AI 設計師 · ${cname}三個方向`); h('div', 'bnote', '依你的回答提出，選一個帶到設計工坊');
+    DSTYLE[bq.kind].forEach(([n, d], i) => { const c = h('button', 'bprop'); c.innerHTML = '<span class="bt2"><small></small><b></b><em></em></span>'; c.querySelector('small').textContent = `方向 ${'ABC'[i]}`; c.querySelector('b').textContent = n; c.querySelector('em').textContent = d; c.onclick = () => { bq.pickD = i; snd('click'); renderBespoke(); }; }); return; }
+  const [dn, dd] = DSTYLE[bq.kind][bq.pickD];
+  h('div', 'bk', `${cname}設計委託 · 官方設計費`); h('div', 'bq', `「${dn}」`); h('div', 'bnote', dd);
+  const tb = h('table', 'dfee'); tb.innerHTML = '<tr><th>訪客</th><th>Stylish</th><th>Premier</th><th>Private Circle</th></tr><tr>' + fees.map((f, i) => `<td class="${i === t ? 'me' : ''}">${GBP(f)}</td>`).join('') + '</tr>';
+  h('div', 'mperk', t >= 3 ? '你是 Private Circle：依入會時議定的年度訂製計畫進行。' : t === 2 ? `你是 Premier：年繳會員每年 2 份設計簡報（各含 1 次修改）與 2 次 20 分鐘線上審閱；月繳會員連續付款 3 個月解鎖第 1 份、9 個月解鎖第 2 份。今年已透過世界送出 ${bespokeThisYear()} 份。` : t === 1 ? `你是 Stylish：每件 ${GBP(fees[1])}（會員設計費）。` : `訪客每件 ${GBP(fees[0])}；加入 Stylish 即享會員設計費。`);
+  h('div', 'bnote', '設計費為每件、含適用增值稅。實體打樣、生產 CAD、版型、材料、製作與運送另外報價。');
+  const go = h('button', 'cta gold', '帶著設計方向前往設計工坊'); go.style.width = '100%';
+  go.onclick = async () => { const brief = `AROMAKER ${cname}設計委託\n方向：${dn}\n${dd}\n場合：${DQUIZ[0][1].find(x => x[1] === bq.ans[0])[0]} · 感覺：${DQUIZ[1][1].find(x => x[1] === bq.ans[1])[0]}`; await copyText(brief);
+    ST.bespoke = ST.bespoke || []; ST.bespoke.unshift({ id: 'AD' + Date.now().toString(36).toUpperCase().slice(-5), kind: bq.kind, name: `${cname} · ${dn}`, t: Date.now(), st: 'handoff', fee: fees[t] }); save();
+    ops.emit({ from: 'cs', to: 'ops', text: `客人帶著${cname}設計方向「${dn}」前往 aromaker.uk 設計工坊`, kind: 'task' }); closeBespoke(); toast('設計方向已複製，貼到設計工坊即可開始'); openExternal(UK + '/?view=atelier'); };
+  const back = h('button', 'cta dark', '換個方向'); back.style.width = '100%'; back.style.marginTop = '8px'; back.onclick = () => { bq.pickD = undefined; renderBespoke(); };
 }
 function closeBespoke() { $('pBes').classList.add('hide'); $('scrim').classList.add('hide'); }
+// AROMAKER 調香團隊作品 (house works, clearly labelled as the brand's own) shown beside members' own formulas
+const HOUSE_WORKS = [['Wisteria Lane No.07', [4, 5, 10], 'Rosa · AROMAKER 香氛研發實驗室'], ['倫敦黃昏', [0, 7, 9], 'Olivier · AROMAKER 首席調香師'], ['泰晤士雨後', [2, 6, 10], 'Rosa · AROMAKER 香氛研發實驗室'], ['科茲窩玫瑰', [3, 5, 11], 'Olivier · AROMAKER 首席調香師'], ['夜間藝廊', [1, 7, 8], 'AROMAKER 調香團隊']];
+const WALL_SLOTS = [0, 1, 3, 6];
 // member panel
 let memTab = 'card';
 function openMember(tab) { if (tab) memTab = tab; closePanels(); $('pMember').classList.remove('hide'); $('scrim').classList.remove('hide'); renderMember(); snd('click'); }
@@ -985,14 +1124,14 @@ function renderMember() {
   if (memTab === 'card') {
     const card = h('div', `mcard t${ti}`); card.innerHTML = `<div class="mt"><svg viewBox="0 0 46 60" width="20" height="26"><use href="#em"/></svg><span>AROMAKER LONDON</span></div><div class="mn"></div><div class="mtier"></div><div class="mno"></div>`;
     card.querySelector('.mn').textContent = ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
-    const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>可用 A 點數</span></div><div><b></b><span>待入帳</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = ptsPending().toLocaleString(); bs[2].textContent = `Lv.${r + 1}`;
+    const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>A 點數（即將開放）</span></div><div><b></b><span>配方證書</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = String((ST.formulas || []).length); bs[2].textContent = `Lv.${r + 1}`;
     if (MEM.user && memberActive()) h('div', 'mprog', `已登入 ${MEM.user.email || MEM.user.name || ''} · 會員方案與遊戲權益同步`);
     else if (MEM.user) h('div', 'mprog', `已登入，但目前沒有有效的會員方案（${MEM.status}）。加入 Stylish 即可解鎖 5% 回饋與私人訂製會員價。`);
     else h('div', 'mprog', onSite ? '尚未登入。登入 AROMAKER 會員後，遊戲等級與權益會依你的會員方案同步。' : '會員方案同步只在 www.aromaker.com 進行，這裡以訪客身分遊玩。');
     { const row = h('div', 'mlinks'); const link = (txt, path, cls) => { const a2 = document.createElement('a'); a2.className = 'cta ' + cls; a2.textContent = txt; a2.href = siteUrl(path); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); };
       if (!MEM.user) link('會員登入', '/login', 'dark');
       link(memberActive() ? '管理會員方案' : '查看會員方案', '/membership', 'gold'); }
-    h('div', 'mperk', `你的權益：每 NT$100 回饋 ${T0[2]} 點${rankBonus() ? `，遊戲等級再加 ${rankBonus() * 100}%` : ''}${ti >= 1 ? '、AI 私人造型秘書、私人收藏與線上沙龍、私人訂製會員價 85 折' : ''}${ti >= 2 ? '、個人編號 Passport、每年 2 次私人訂製免費提案' : ''}${ti >= 3 ? '、年度專屬訂製計畫，私人訂製全數包含' : ''}`);
+    h('div', 'mperk', ['訪客：可探索全部公開場景、香料莊園 4 格花圃、保存 1 份配方；設計委託適用訪客設計費。', 'Stylish：線上會員沙龍與 Circle 引介、AI 造型秘書、私人收藏、會員設計費、莊園 8 格花圃。', 'Premier：Stylish 全部權益、編號 Passport、每年 2 份設計簡報（各含 1 次修改）與 2 次 20 分鐘線上審閱、莊園 12 格花圃與溫室。', 'Private Circle：Premier 全部權益、年度專屬訂製計畫、私人線上引介、私人圍牆花園 24 格。'][ti] + ' A 點數回饋將於下一階段開放。');
     const nk = h('input', 'binp'); nk.placeholder = '設定暱稱（顯示在會員卡上）'; nk.value = ST.nick || ''; nk.maxLength = 12; nk.onchange = () => { ST.nick = nk.value.trim(); save(); renderMember(); };
     h('div', 'bnote', '會員方案以 AROMAKER 會員帳號為準；遊戲點數、收藏與任務進度目前存在此瀏覽器。');
   } else if (memTab === 'daily') {
@@ -1004,20 +1143,30 @@ function renderMember() {
   } else if (memTab === 'vanity') {
     h('div', 'bk', '我的梳妝間'); const g = h('div', 'vgrid');
     const add = (svg, name, sub) => { const c = document.createElement('div'); c.className = 'vit'; c.innerHTML = `<div class="vb">${svg}</div><b></b><small></small>`; c.querySelector('b').textContent = name; c.querySelector('small').textContent = sub; g.append(c); };
-    if (ST.perfume) add(bottleSVGn(ST.perfume.notes, false), `「${ST.perfume.name}」`, '調香吧作品');
-    for (const b of ST.bespoke || []) add(bottleSVGn(b.notes, false), `「${b.name}」`, `私人訂製 · ${BSTEP.find(x => x[0] === b.st)[1]}`);
+    if (ST.perfume && !(ST.formulas || []).length) add(bottleSVGn(ST.perfume.notes, false), `「${ST.perfume.name}」`, '調香吧作品');
+    for (const f of ST.formulas || []) add(bottleSVGn(f.notes, false), `「${f.name}」`, `配方證書 ${f.cert}`);
+    for (const b of ST.bespoke || []) if (b.notes && b.kind !== 'perfume') add(bottleSVGn(b.notes, false), `「${b.name}」`, `私人訂製 · ${bsLabel(b)}`);
     for (const t of (ST.twins || []).slice(0, 24)) add(`<div class="vtw" style="background:${t.col}">🛍️</div>`, t.n, `數位分身 No.${String(t.no).padStart(4, '0')}`);
     if (!g.children.length) h('div', 'bnote', '還沒有收藏。調一瓶香水，或在購物中心買下第一件單品，它的數位分身就會出現在這裡。');
     h('div', 'mperk', `珍藏香水瓶 ${(ST.vault || []).filter(Boolean).length}/9 · 品牌照片 ${ST.photos || 0} 張 · 香氣精華 ${ST.orbs.reduce((a, b) => a + b, 0)}/12`);
+  } else if (memTab === 'wall') {
+    h('div', 'bk', '調香師之牆 · 購物中心中庭'); const slots = WALL_SLOTS[ti], mine = (ST.formulas || []).slice(0, slots);
+    h('div', 'bnote', slots ? `你的方案可展出 ${slots} 件配方。展出作品會附上配方證書編號與莊園產地。` : '訪客可以觀賞與收藏作品；加入 Stylish 即可展出自己的配方。');
+    for (const f of mine) { const c = h('div', 'wcard'); c.innerHTML = `<div class="vb">${bottleSVGn(f.notes, false)}</div><div class="t"><b></b><br><span></span></div>`; c.querySelector('b').textContent = `「${f.name}」`; c.querySelector('span').textContent = `${f.by} · ${f.cert}${f.origin ? ' · ' + f.origin : ''}`; }
+    if (slots && !mine.length) h('div', 'bnote', '你還沒有配方。到調香吧完成第一瓶，就能掛上這面牆。');
+    h('div', 'bk', 'AROMAKER 調香團隊作品'); ST.saved = ST.saved || [];
+    for (const [n, notes, by] of HOUSE_WORKS) { const c = h('div', 'wcard'); const on = ST.saved.includes(n); c.innerHTML = `<div class="vb">${bottleSVGn(notes, false)}</div><div class="t"><b></b><br><span></span></div><button class="cta ${on ? 'dark' : 'gold'}"></button>`; c.querySelector('b').textContent = `「${n}」`; c.querySelector('span').textContent = `${by} · ${notes.map(k => NOTES[k][0]).join(' · ')}`;
+      const b = c.querySelector('button'); b.textContent = on ? '已收藏' : '收藏'; b.onclick = () => { const i = ST.saved.indexOf(n); if (i < 0) ST.saved.push(n); else ST.saved.splice(i, 1); save(); snd('click'); renderMember(); }; }
+    h('div', 'bnote', '每季由真人調香師從展出作品中評選限量款（評選與創作者分潤規則將另行公布）。');
   } else if (memTab === 'orders') {
     h('div', 'bk', '私人訂製'); if (!(ST.bespoke || []).length) h('div', 'bnote', '尚未預約。到 A 塔 8F 的私人訂製諮詢室，或按下方按鈕。');
-    for (const b of ST.bespoke || []) { const c = h('div', 'ord'); const i = BSTEP.findIndex(x => x[0] === b.st); c.innerHTML = `<div class="oh"><b></b><span></span></div><div class="steps">${BSTEP.map((x, k) => `<i class="${k <= i ? 'on' : ''}">${x[1]}</i>`).join('')}</div>`; c.querySelector('b').textContent = `「${b.name}」${b.engrave ? ' · 刻字：' + b.engrave : ''}`; c.querySelector('span').textContent = b.price ? NT(b.price) : '會員免費'; }
+    for (const b of ST.bespoke || []) { const c = h('div', 'ord'); c.innerHTML = '<div class="oh"><b></b><span></span></div><small></small>'; c.querySelector('b').textContent = `「${b.name}」${b.engrave ? ' · 刻字：' + b.engrave : ''}`; c.querySelector('span').textContent = bsLabel(b); c.querySelector('small').textContent = `${new Date(b.t).toLocaleDateString('zh-TW')}${b.st === 'handoff' ? ' · 委託進度請在 aromaker.uk 帳戶查看' : ''}`; }
     const bk = h('button', 'cta dark', '預約私人訂製'); bk.style.width = '100%'; bk.onclick = () => { if (cur === 'office') openBespoke(); else { closePanels(); toast('私人訂製諮詢室在 A 塔 8F AI 總部，跟著導引前往'); } };
-    h('div', 'bk', '購物訂單'); if (!(ST.orders || []).length) h('div', 'bnote', '還沒有訂單。');
-    for (const o of (ST.orders || []).slice(0, 10)) { const c = h('div', 'ord'); c.innerHTML = '<div class="oh"><b></b><span></span></div><small></small>'; c.querySelector('b').textContent = `${o.id} · ${o.items.length} 件`; c.querySelector('span').textContent = NT(o.paid); c.querySelector('small').textContent = `${new Date(o.t).toLocaleDateString('zh-TW')} · 回饋 ${o.pts} 點${o.redeem ? ` · 折抵 ${o.redeem} 點` : ''}`; }
+    h('div', 'bk', '官方訂單'); h('div', 'bnote', '在 aromaker.com 與 aromaker.uk 完成的訂單，請到各網站的會員帳戶查看。');
+    { const row = h('div', 'mlinks'); for (const [txt, url] of [['aromaker.com 訂單', siteUrl('/members')], ['aromaker.uk 訂單', UK + '/track']]) { const a2 = document.createElement('a'); a2.className = 'cta dark'; a2.textContent = txt; a2.href = url; a2.target = '_blank'; a2.rel = 'noopener'; row.append(a2); } }
   } else if (memTab === 'invite') {
     const code = memberCode(); h('div', 'bk', '邀請好友'); const cd = h('div', 'icode', code);
-    h('div', 'mperk', '好友用你的邀請碼完成首次消費後，你們各得 200 點 A 點數與 100 調香經驗（每月最多 10 位）。');
+    h('div', 'mperk', '把邀請碼分享給朋友，一起逛倫敦世界、拜訪彼此的香料莊園。邀請獎勵將隨會員雲端系統開放。');
     const sh = h('button', 'cta gold', '分享邀請'); sh.style.width = '100%';
     sh.onclick = async () => { const text = `我在 AROMAKER LONDON 的倫敦世界當調香師，一起來逛！邀請碼 ${code}`; try { if (navigator.share) await navigator.share({ title: 'AROMAKER LONDON', text }); else { await navigator.clipboard.writeText(text); toast('邀請文字已複製'); } } catch (e) { toast('邀請碼：' + code); } };
     h('div', 'bnote', '好友名單、同遊、送禮與排行榜需要會員雲端系統，將在第二、四階段上線。');
@@ -1075,7 +1224,7 @@ function buildMapBase() {
 }
 const POIS = [
   ['大道入口', 'city', 0, 92, PI], ['AROMAKER 旗艦店', 'city', 2, -38.5, PI], ['水道玻璃橋', 'city', chanX(33) - 3.5, 33, PI / 2], ['倫敦花店', 'city', -14, 58, -PI / 2],
-  ['露天咖啡座', 'city', 12, 18, PI / 2], ['大道盡頭觀景', 'city', 6, -36, PI], ['左側精品拱廊', 'city', -19, 12, -PI / 2], ['右側精品拱廊', 'city', 19, -24, PI / 2], ['總部大樓 1F 大廳', 'lobby'], ['AI 總部辦公室 8F', 'office'], ['AROMAKER 購物中心', 'mall'],
+  ['露天咖啡座', 'city', 12, 18, PI / 2], ['大道盡頭觀景', 'city', 6, -36, PI], ['左側精品拱廊', 'city', -19, 12, -PI / 2], ['右側精品拱廊', 'city', 19, -24, PI / 2], ['總部大樓 1F 大廳', 'lobby'], ['AI 總部辦公室 8F', 'office'], ['AROMAKER 購物中心', 'mall'], ['科茲窩香料莊園', 'estate'],
 ];
 function drawMap() {
   const cv = $('mapCv'), g = cv.getContext('2d'), w = cv.width, h = cv.height;
@@ -1103,6 +1252,7 @@ function travel(p) {
     if (p[1] === 'office') { enterOffice(); return; }
     if (p[1] === 'mall') { enterMall(); return; }
     if (p[1] === 'lobby') { enterLobby(); return; }
+    if (p[1] === 'estate') { enterEstate(); return; }
     if (cur !== 'city') { if (player.g.parent) player.g.parent.remove(player.g); setScene('city'); }
     player.onRing = false; ride = null;
     placePlayer(p[2], p[3], p[4], 'city'); toast(p[0]);
@@ -1121,7 +1271,7 @@ function drawMini() {
     const tg = curTarget(); if (tg) { let dx = (tg.x - pp.x) * sc, dz = (tg.z - pp.z) * sc; const m = Math.hypot(dx, dz), R = w / 2 - 12; if (m > R) { dx *= R / m; dz *= R / m; } g.fillStyle = '#10302a'; g.beginPath(); g.arc(dx, dz, 7, 0, 7); g.fill(); g.fillStyle = '#f1dfb4'; g.beginPath(); g.arc(dx, dz, 3.5, 0, 7); g.fill(); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.translate(w / 2, w / 2); g.rotate(camYaw + PI - player.face);
     g.fillStyle = '#c0392b'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke();
-  } else { g.fillStyle = '#10302a'; g.fillRect(0, 0, w, w); g.fillStyle = '#f1dfb4'; g.font = '600 22px "Noto Sans TC"'; g.textAlign = 'center'; g.fillText(cur === 'mall' ? '購物中心' : cur === 'cabin' ? '電梯' : cur === 'lobby' ? '總部 1F 大廳' : 'AI 總部 8F', w / 2, w / 2 + 8); }
+  } else { g.fillStyle = '#10302a'; g.fillRect(0, 0, w, w); g.fillStyle = '#f1dfb4'; g.font = '600 22px "Noto Sans TC"'; g.textAlign = 'center'; g.fillText(cur === 'mall' ? '購物中心' : cur === 'cabin' ? '電梯' : cur === 'lobby' ? '總部 1F 大廳' : cur === 'estate' ? '香料莊園' : 'AI 總部 8F', w / 2, w / 2 + 8); }
   g.restore();
 }
 
@@ -1135,45 +1285,53 @@ const STORE_ITEMS = { couture: ['香檳金訂製長禮服', '象牙白緞面晚�
 const ITEM_ICON = { couture: '👗', jewel: '💎', atelier: '🪞', suit: '🧥', cake: '🍰', book: '📖', shoe: '👞', bread: '🥐', ring: '💍', hat: '🎩', vase: '🏺', bag: '👜', dress: '👗', bridal: '👰', watch: '⌚', beauty: '💄', flower: '💐', tea: '🫖', home: '🕯️', toy: '🧸' };
 const priceOf = (n) => { let h = 7; for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 9973; return (28 + (h % 46) * 10) * 40; };
 const NT = (v) => `NT$${Math.round(v).toLocaleString()}`;
+const GBP = (v) => `£${Number(v).toLocaleString('en-GB')}`;
+const UK = 'https://www.aromaker.uk';
+const PERFUME_PRICE = { edp: 145, extrait: 175 };
+const DFEE = { clothing: ['服裝', [75, 65, 55, 45]], jewellery: ['珠寶', [95, 85, 75, 65]], watch: ['腕錶', [120, 105, 90, 80]] };
+function openExternal(url) { try { window.open(url, '_blank', 'noopener'); } catch (e) { location.href = url; } }
+async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch (e) { return false; } }
+function formulaBrief(f) { return `AROMAKER 配方「${f.name}」\n前調 ${NOTES[f.notes[0]][0]}（${NOTES[f.notes[0]][1]}）\n中調 ${NOTES[f.notes[1]][0]}（${NOTES[f.notes[1]][1]}）\n基調 ${NOTES[f.notes[2]][0]}（${NOTES[f.notes[2]][1]}）${f.cert ? `\n配方證書 ${f.cert}` : ''}${f.origin ? `\n莊園原料：${f.origin}` : ''}\n請依此配方為我調製 50 ml。`; }
+async function makeReal(f) {
+  const ok = await copyText(formulaBrief(f));
+  say('Olivier', '首席調香師', [`「${f.name}」可以由 AROMAKER 調香工坊做成真的香水：50 ml Eau de Parfum ${GBP(PERFUME_PRICE.edp)}，Extrait de Parfum ${GBP(PERFUME_PRICE.extrait)}。`, ok ? '配方已複製。到 aromaker.uk 開啟 AI 調香師，貼上配方，確認濃度與刻字後付款。' : '到 aromaker.uk 開啟 AI 調香師，告訴它這瓶的前、中、基調，確認濃度與刻字後付款。', '付款與出貨由 aromaker.uk 處理，以該網站條款為準。'], [{ t: '前往 AI 調香師', pri: true, fn: () => openExternal(UK + '/') }, { t: '稍後再說', pri: false }]);
+}
 if (ST.cart) for (const it of ST.cart) if (it.p < 1000) it.p *= 40;
 const CITY_KIND = [[/Parfum|Perfum/, 'perfume', '倫敦香水'], [/Couture|Silk|Mayfair/, 'dress', '女裝'], [/Leather/, 'bag', '皮件'], [/Jewel/, 'ring', '珠寶'], [/Gallery|Antique/, 'vase', '古董藝廊'], [/Atelier/, 'hat', '帽飾'], [/Café|Tea/, 'tea', '茶館'], [/Pâtisserie/, 'cake', '甜點'], [/Tailor/, 'suit', '男裝訂製'], [/Florist/, 'flower', '花藝'], [/Bridal/, 'bridal', '婚紗']];
 function storeMeta(sh) { if (sh.item) return sh; const m = CITY_KIND.find(([r]) => r.test(sh.name)) || [0, 'bag', '精品']; return Object.assign(sh, { item: m[1], kind: m[1], sub: m[2], fg: '#e4c98f' }); }
 function cartTotal() { return (ST.cart || []).reduce((a, b) => a + b.p, 0); }
-function renderCart() { const c = ST.cart || []; $('cartTxt').textContent = c.length ? `購物袋 ${c.length} 件 · ${NT(cartTotal())}` : '購物袋是空的'; }
-function toggleCart(n, shop, p) { ST.cart = ST.cart || []; const i = ST.cart.findIndex(x => x.n === n); if (i < 0) { ST.cart.push({ n, shop, p }); toast(`已放入購物袋：${n}`); snd('chime'); dayEv('shop'); } else { ST.cart.splice(i, 1); toast('已從購物袋取出'); } save(); renderCart(); }
+function renderCart() { const c = ST.cart || []; $('cartTxt').textContent = c.length ? `心願單 ${c.length} 件` : '心願單是空的'; }
+function toggleCart(n, shop, p) { ST.cart = ST.cart || []; const i = ST.cart.findIndex(x => x.n === n); if (i < 0) { ST.cart.push({ n, shop, p }); toast(`已加入心願單：${n}`); snd('chime'); dayEv('shop'); } else { ST.cart.splice(i, 1); toast('已從心願單移除'); } save(); renderCart(); }
 function checkout() {
-  const c = ST.cart || []; if (!c.length) { toast('購物袋是空的，先挑幾樣吧'); return; }
+  const c = ST.cart || []; if (!c.length) { toast('心願單是空的，先逛逛吧'); return; }
   closePanels();
-  const sub = cartTotal(), bal = ptsBalance(), maxR = Math.min(bal, Math.floor(sub * .3)), tier = TIERS[tierIdx()];
-  const earn = (paid) => Math.floor(paid / 100 * tier[2] * (1 + rankBonus()));
-  let paid = false; const pay = (redeem) => { if (paid || !(ST.cart || []).length) return; paid = true; placeOrder(c.slice(), sub, redeem, earn(sub - redeem)); };
-  const lines = [`共 ${c.length} 件：${c.map(x => x.n).join('、')}。`, `小計 ${NT(sub)}。你是${tier[0]}，這筆可得 ${earn(sub)} 點 A 點數（鑑賞期 7 天後入帳）。`];
-  if (maxR > 0) lines.push(`你有 ${bal} 點可用，最多可折抵 ${NT(maxR)}（訂單 30%）。`);
-  lines.push('※ 示範結帳，不會實際扣款；正式版將導向 AROMAKER 官網金流。');
-  const ch = []; if (maxR > 0) ch.push({ t: `折抵 ${maxR} 點並付款`, pri: true, fn: () => pay(maxR) });
-  ch.push({ t: maxR > 0 ? '不折抵，直接付款' : '確認付款', pri: !maxR, fn: () => pay(0) }, { t: '再逛逛', pri: false });
-  say('收銀台', 'AROMAKER LONDON', lines, ch);
+  const perfume = c.some(x => x.shop === 'AROMAKER'), wear = c.some(x => x.shop !== 'AROMAKER');
+  const lines = [`心願單 ${c.length} 件：${c.map(x => x.n).join('、')}。`, '商場裡的單品是展示款，不在這裡收款。收藏後會以數位分身放進你的梳妝間。'];
+  if (perfume) lines.push('AROMAKER 香水可在官方商店購買，以英鎊結帳。');
+  if (wear) lines.push('喜歡的服裝、珠寶與腕錶，可以到 aromaker.uk 設計工坊委託專屬設計。');
+  const ch = [{ t: '收藏到梳妝間', pri: true, fn: () => placeOrder(c.slice()) }];
+  if (perfume) ch.push({ t: '前往官方商店', pri: false, fn: () => openExternal(siteUrl('/official-fragrances')) });
+  if (wear) ch.push({ t: '委託設計', pri: false, fn: () => openExternal(UK + '/?view=atelier') });
+  ch.push({ t: '再逛逛', pri: false });
+  say('禮賓', 'AROMAKER LONDON', lines, ch);
 }
-function placeOrder(items, sub, redeem, pts) {
-  const id = 'AM' + Date.now().toString(36).toUpperCase().slice(-6), now = Date.now();
-  ST.orders = ST.orders || []; ST.orders.unshift({ id, items, sub, redeem, paid: sub - redeem, pts, t: now, st: 'paid' });
-  ST.ledger = ST.ledger || []; if (redeem) ST.ledger.push({ t: now, v: -redeem, why: `訂單 ${id} 折抵` });
-  ST.ledger.push({ t: now, v: pts, why: `訂單 ${id} 回饋`, avail: now + 7 * 864e5, exp: now + 372 * 864e5 });
-  ST.twins = ST.twins || []; for (const it of items) ST.twins.unshift({ n: it.n, shop: it.shop, col: it.col || '#10302a', no: (ST.twins.length + 1), t: now, order: id });
+function placeOrder(items) {
+  const now = Date.now(); ST.twins = ST.twins || [];
+  for (const it of items) if (!ST.twins.some(t => t.n === it.n)) ST.twins.unshift({ n: it.n, shop: it.shop, col: it.col || '#10302a', no: (ST.twins.length + 1), t: now });
   ST.bags = (ST.bags || 0) + items.length; const col = new THREE.Color(items[items.length - 1].col || '#10302a').getHex(); for (const k in player.hs) player.hs[k].bag = col;
   ST.cart = []; save(); renderCart(); renderQuests(); burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffd58a, 40); snd('chime');
-  toast(`訂單 ${id} 完成 · ${items.length} 件數位分身已放進梳妝間`);
+  toast(`${items.length} 件數位分身已收進梳妝間`);
 }
 $('bCheckout').onclick = checkout;
 function openStore(sh) {
   storeMeta(sh);
-  $('shopT').textContent = sh.name; $('shopS').textContent = `${sh.sub} · 點選放入購物袋，逛完一起結帳`;
+  $('shopT').textContent = sh.name; $('shopS').textContent = `${sh.sub} · 展示款，加入心願單後可收藏或委託設計`;
   const G = $('shopG'); G.innerHTML = '';
   (STORE_ITEMS[sh.item] || []).forEach((n) => {
     const el = document.createElement('div'); el.className = 'card'; const p = priceOf(n);
-    el.innerHTML = `<div class="bt" style="background:${sh.col}"><div style="font-size:46px;line-height:1">${ITEM_ICON[sh.item] || '🛍️'}</div></div><b></b><small></small><div class="p"><span class="pr">${NT(p)}</span><button></button></div>`;
+    el.innerHTML = `<div class="bt" style="background:${sh.col}"><div style="font-size:46px;line-height:1">${ITEM_ICON[sh.item] || '🛍️'}</div></div><b></b><small></small><div class="p"><span class="pr">展示款</span><button></button></div>`;
     el.querySelector('b').textContent = n; el.querySelector('small').textContent = sh.name;
-    const b = el.querySelector('button'); b.textContent = (ST.cart || []).some(x => x.n === n) ? '已放入' : '放入購物袋';
+    const b = el.querySelector('button'); b.textContent = (ST.cart || []).some(x => x.n === n) ? '已加入' : '加入心願單';
     b.onclick = () => { toggleCart(n, sh.name, p); if (ST.cart.length) ST.cart[ST.cart.length - 1].col = sh.col; openStore(sh); };
     G.append(el);
   });
@@ -1184,12 +1342,16 @@ function openShop(kind) {
   const isF = kind === 'florist'; $('shopT').textContent = isF ? 'The London Florist' : 'AROMAKER 旗艦店';
   $('shopS').textContent = isF ? '挑一束花帶在身上，之後會出現在你的任務紀錄裡' : '倫敦系列香水 · 點選加入心願單';
   const G = $('shopG'); G.innerHTML = '';
+  if (!isF) for (const [n, d, p, c] of [['Nocturne Discovery Set', '香氛探索組 · 煙燻鳶尾、雪松、琥珀', 95, '#2a2238'], ['Private Atelier Gift', '私人工坊禮盒', 145, '#3a2a1a']]) {
+    const el = document.createElement('div'); el.className = 'card';
+    el.innerHTML = `<div class="bt" style="background:${c}">${bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr">${GBP(p)}</span><button>官方購買</button></div>`;
+    el.querySelector('b').textContent = n; el.querySelector('small').textContent = d; el.querySelector('button').onclick = () => openExternal(siteUrl('/official-fragrances')); G.append(el); }
   (isF ? BOUQ : BOTTLES).forEach(([n, d, c]) => {
     const el = document.createElement('div'); el.className = 'card';
-    el.innerHTML = `<div class="bt" style="background:${isF ? '#f3efe5' : '#0d2420'}">${isF ? bouqSVG(c) : bottleSVG(c)}</div><b></b><small></small><div class="p"><span class="pr">${isF ? 'NT$1,800' : 'NT$5,800 · 50 ml'}</span><button></button></div>`;
+    el.innerHTML = `<div class="bt" style="background:${isF ? '#f3efe5' : '#0d2420'}">${isF ? bouqSVG(c) : bottleSVG(c)}</div><b></b><small></small><div class="p"><span class="pr">${isF ? '任務花束' : '官方商店 · 英鎊'}</span><button></button></div>`;
     el.querySelector('b').textContent = n; el.querySelector('small').textContent = d;
-    const b = el.querySelector('button'); const on = isF ? ST.bouquetName === n : (ST.cart || []).some(x => x.n === n); b.textContent = isF ? (on ? '已選擇' : '選這束') : (on ? '已放入' : '放入購物袋');
-    b.onclick = () => { if (isF) { ST.bouquet = true; ST.bouquetName = n; toast(`你挑了「${n}」`); snd('chime'); renderQuests(); } else { toggleCart(n, 'AROMAKER', 5800); const it = ST.cart.find(x => x.n === n); if (it) it.col = '#10302a'; } save(); openShop(kind); };
+    const b = el.querySelector('button'); const on = isF ? ST.bouquetName === n : (ST.cart || []).some(x => x.n === n); b.textContent = isF ? (on ? '已選擇' : '選這束') : (on ? '已加入' : '加入心願單');
+    b.onclick = () => { if (isF) { ST.bouquet = true; ST.bouquetName = n; toast(`你挑了「${n}」`); snd('chime'); renderQuests(); } else { toggleCart(n, 'AROMAKER', 0); const it = ST.cart.find(x => x.n === n); if (it) it.col = '#10302a'; } save(); openShop(kind); };
     G.append(el);
   });
   renderCart(); $('cartBar').style.display = isF ? 'none' : '';
@@ -1482,10 +1644,10 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   await fontsReady;
   const TT = window.__TT = {}; let t0 = performance.now(); const mark = (k) => { const n = performance.now(); TT[k] = Math.round(n - t0); t0 = n; };
   buildWorld(scene); mark('world');
-  OF.scene = null; Object.assign(OF, buildOffice(renderer, MAT.gold)); mark('office'); Object.assign(ML, buildMall(renderer, MAT.gold)); try { fx.addShafts(ML.scene); } catch (e) { } try { fx.addLampHalos(scene, W.lampPos); } catch (e) { } Object.assign(LB, buildLobby(renderer, MAT.gold)); Object.assign(CB, buildCabin(renderer, MAT.gold)); mark('mall');
+  OF.scene = null; Object.assign(OF, buildOffice(renderer, MAT.gold)); mark('office'); Object.assign(ML, buildMall(renderer, MAT.gold)); try { fx.addShafts(ML.scene); } catch (e) { } try { fx.addLampHalos(scene, W.lampPos); } catch (e) { } Object.assign(LB, buildLobby(renderer, MAT.gold)); Object.assign(CB, buildCabin(renderer, MAT.gold)); Object.assign(ES, buildEstate(renderer, MAT.gold)); mark('mall');
   W.gold.push(MAT.gold);
   buildNav(); buildOrbs(); buildPigeons(); buildMapBase(); buildPoiList();
-  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/backdrop.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4) }); spawnPlayer(); player.h.visible = false;
+  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/backdrop.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4), estate: new Crowd(ES.scene, tex, 24) }); spawnPlayer(); player.h.visible = false;
   applyAccent(); applyQuality(); tmodeLabel(); syncSet(); applyTime(S.t);
   renderer.compile(scene, camera); mark('compile');
   EXITS = [V2(-14, 99), V2(14, 99), V2(0, 99), V2(-21, -3), V2(21, -7), V2(-21, 47), V2(21, 43), V2(-6, -41.2), V2(8, -41.2)];
@@ -1497,6 +1659,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   W.circles.push({ x: -3.5, z: -40.6, r: .5 });
   for (const d of DEPTS) { const [x, z, f] = d.staffAt; const c = spawnSpecial(d.staff[2], x, z, f, d.staff[0], d.staff[1], ocrowd, OF.scene); OF.circles.push({ x, z, r: .45 }); c.info = d.staff; c.dept = d; OF.staff.push(c); }
   { const c = spawnSpecial('v4', 16, 12.2, 0, 'Grace', 'AI 接待', ocrowd, OF.scene); c.info = ['Grace', 'AI 接待']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是接待 Grace。', '這一層分成兩層架構：靠窗的是策略幕僚層——市場分析、營運決策、投資；靠這側的是執行層——行銷、影音製作、客服、財務。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
+  try { setupEstate(); } catch (e) { console.error('estate', e); }
   for (const f of [spawnOfficeStaff, updateOfficeStaff, spawnMall, spawnLobby, spawnAmbassadors, setupInteractions, buildVault, renderQuests]) { try { f(); } catch (e) { console.error(e); } }
   updateLoad();
   mark('spawn'); worldReady = true; updateLoad(); frame();
@@ -1506,7 +1669,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   setTimeout(async () => { for (const [I, cy, k] of [[LB, 2.6, .9], [OF, 2.2, .85], [CB, 1.4, .9]]) { try { bakeRoomEnv(renderer, I.scene, 0, cy, 0, k); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, 30)); } try { await warm(LB); await warm(OF); await warm(ML); } catch (e) { console.warn(e); } TT.warm = 'done'; }, 600);
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
-  window.__game = { fx, renderer, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {
@@ -1533,13 +1696,14 @@ function setupInteractions() {
   for (const sh of ML.shops) addInter({ scene: 'mall', pos: V(sh.counter), r: 1.9, label: () => sh.flagship === 'parfum' ? '調香吧 · 調製你的專屬香水' : `在 ${sh.name} 選購`, act: () => sh.flagship === 'parfum' ? openPerfumer() : sh.kind === 'perfume' ? openShop('flagship') : openStore(sh) });
   for (const sh of ML.shops) addInter({ scene: 'mall', pos: V(new THREE.Vector3(sh.front.x, 0, sh.front.y)), r: 1.4, label: () => `${sh.name} · ${sh.sub}（走進店內選購）`, act: () => toast(`歡迎光臨 ${sh.name}，請到店內櫃台選購`) });
   for (const k of ['kiosk-18', 'kiosk18']) addInter({ scene: 'mall', pos: V(ML.spots[k]), r: 2, label: () => 'AROMAKER 香氛試香台', act: () => openShop('flagship') });
+  addInter({ scene: 'mall', pos: V(ML.spots.fountain.clone().add(new THREE.Vector3(3.4, 0, 0))), r: 2, label: () => '調香師之牆', act: () => openMember('wall') });
   addInter({ scene: 'mall', pos: V(ML.spots.fountain), r: 2.4, label: () => '在金色天球儀前拍照', act: () => { camYaw = player.face; camPitch = .3; camDist = 5; doEmote(); burst(player.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xffffff, 60); snd('chime'); toast('拍好了！'); } });
   for (const b of OF.boards) addInter({ scene: 'office', pos: V(b.pos), r: 1.8, label: () => `${b.d.name} · 部門看板`, act: () => say(b.d.name, `${b.d.layer} · ${b.d.en}`, b.d.kpi.map(k => '・' + k)) });
   addInter({ scene: 'office', pos: V(OF.spots.hub), r: 2.4, label: () => 'AI 中樞 · 任務派工', act: () => say('AI 中樞', 'AI HUB', ['所有部門的 AI 員工都透過這裡接收與回報任務。策略幕僚層定方向，執行層負責產出，中樞負責派工、排序與追蹤。', '每一個動作都要依序通過四道閘門：身分驗證 → 權限分級 → 頻率與額度限制 → 稽核日誌。異常行為會自動降級權限。']) });
   addInter({ scene: 'office', pos: V(OF.spots.kill), r: 1.6, label: () => '緊急停止開關', act: () => say('緊急停止開關', 'KILL SWITCH', ['這顆紅色按鈕可以在一秒內暫停所有 AI 員工的對外動作，只保留稽核紀錄。', '它從未被按下過——但它一直在這裡。'], [{ t: '不要按' }]) });
-  addInter({ scene: 'office', pos: V(OF.spots.meeting), r: 2.2, label: () => '私人訂製諮詢室 · AI 調香', act: () => say('Grace', 'AI 禮賓 · 私人訂製', ['歡迎來到私人訂製諮詢室。我先問你三個問題，AI 調香研究室會依你的答案和收集的香氣精華提出三個方案。', '你選定後，配方會送交真人調香師檢查過敏原與法規並簽核，簽核通過才會生產。'], [{ t: '開始訂製', pri: true, fn: openBespoke }, { t: '下次再說' }]) });
-  if (OF.spots.robot) addInter({ scene: 'office', pos: V(OF.spots.robot), r: 2, label: () => '與服務機器人 Nova 互動', act: () => say('Nova', 'AI 服務機器人', ['你好，我是 Nova。我在 AI 中樞旁負責實體任務：送樣品、搬運香材、引導訪客。', '牆上那八面大屏，是 AROMAKER 各個工作室的即時畫面：調香實驗室、高訂設計、珠寶工坊、私人訂製沙龍、AI 營運中心、品牌廣告、物流客服，還有全球會員沙龍。']) });
-  if (OF.spots.logi) addInter({ scene: 'office', pos: V(OF.spots.logi), r: 2.2, label: () => '禮盒包裝線 · 出貨中', act: () => say('禮盒包裝線', 'FULFILMENT', ['你在購物中心下的訂單，會在這條產線由機械手臂完成黑白禮盒包裝。', `目前累計出貨 ${ST.bags || 0} 個購物袋。訂單成立後 AI 客服 Thea 會即時通知你出貨進度。`]) });
+  addInter({ scene: 'office', pos: V(OF.spots.meeting), r: 2.2, label: () => '私人訂製諮詢室 · 香水與設計委託', act: () => say('Grace', 'AI 禮賓 · 私人訂製', ['歡迎來到私人訂製諮詢室。香水、服裝、珠寶、腕錶都可以在這裡先和 AI 整理方向。', '確定後我會把方向交給 aromaker.uk：香水由 AI 調香師完成，設計由設計工坊正式委託，價格以官網為準。'], [{ t: '開始訂製', pri: true, fn: openBespoke }, { t: '下次再說' }]) });
+  if (OF.spots.robot) addInter({ scene: 'office', pos: V(OF.spots.robot), r: 2, label: () => '與服務機器人 Nova 互動', act: () => say('Nova', 'AI 服務機器人', ['你好，我是 Nova。我在 AI 中樞旁負責實體任務：送樣品、搬運香材、引導訪客。', '牆上那八面大屏，是 AROMAKER 各個工作室的即時畫面：調香實驗室、高訂設計、珠寶工坊、私人訂製沙龍、AI 營運中心、品牌廣告、物流客服，還有全球會員沙龍。', '這整層樓的 AI 員工系統，是香意國際為企業打造的同一套服務。如果你也經營一家公司，可以免費設計你的 AI 公司藍圖。'], [{ t: '免費設計 AI 公司藍圖', pri: true, fn: () => openExternal('https://www.aromaker.app/blueprint') }, { t: '謝謝 Nova', pri: false }]) });
+  if (OF.spots.logi) addInter({ scene: 'office', pos: V(OF.spots.logi), r: 2.2, label: () => '禮盒包裝線 · 出貨中', act: () => say('禮盒包裝線', 'FULFILMENT', ['AROMAKER 官方訂單會在這條產線由機械手臂完成黑白禮盒包裝。', '訂單與出貨進度請到 aromaker.com 或 aromaker.uk 的會員帳戶查看。']) });
   addInter({ scene: 'office', pos: V(OF.spots.tea), r: 2, label: () => '茶水吧 · 來杯伯爵茶', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfff0d0, 25); toast('伯爵茶的佛手柑香氣，很倫敦'); } });
   addInter({ scene: 'office', pos: V(OF.spots.ceo), r: 2.2, label: () => ops.stats.pending.length ? `董事長辦公桌 · ${ops.stats.pending.length} 件待簽核` : '董事長辦公桌', act: () => { const P = ops.stats.pending; if (!P.length) { say('董事長辦公桌', 'AROMAKER LONDON', ['目前沒有待簽核的事項。AI 員工正依權限分級自動運作：小額自主核准、中額部門主管核准，超過門檻才會送到這張桌子。'], [{ t: '回到工作' }]); return; } say('待簽核事項', `${P.length} 件 · 超過自主核准門檻`, P.map(p => `・${OPSN[p.from]}：${p.text}`), [{ t: '全部核准', pri: true, fn: () => { const n = ops.approveAll(); snd('chime'); toast(`已核准 ${n} 件，AI 員工將自動執行`); } }, { t: '稍後再看', pri: false }]); } });
   const lines = { Thea: ['我負責會員服務。完成倫敦任務的旅人，會收到私人調香沙龍的邀請。'], Iris: ['我負責品牌行銷。這週的短影音主題是「雨中的倫敦」，素材會從這座世界裡直接取景。'], Theo: ['我負責會員服務。完成倫敦任務的旅人，會收到私人調香沙龍的邀請。'], Mila: ['我負責電商營運。旗艦店裡的心願單，之後可以直接串接官網的購物車。'] };

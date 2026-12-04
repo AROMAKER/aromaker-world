@@ -241,7 +241,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 .mcard .mn{font:600 24px "Noto Serif TC",serif;margin-top:22px}.mcard .mtier{font-size:13px;letter-spacing:.08em;opacity:.85}.mcard .mno{font:13px monospace;letter-spacing:.12em;opacity:.7;margin-top:6px}
 .mstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.mstats div{border:1px solid rgba(216,187,130,.25);border-radius:12px;padding:10px;text-align:center}.mstats b{display:block;font:600 20px "Cormorant Garamond",serif;color:var(--gold2)}.mstats span{font-size:11.5px;color:#cfc4ab}
 .mprog,.mperk{font-size:13px;color:#e6dcc4;margin:8px 0;line-height:1.55}.mperk{color:#cfc4ab}
-.mlinks{display:flex;gap:8px;margin:10px 0}.mlinks .cta.dark{color:#f3e6c8}.mlinks .cta{flex:1;text-align:center;text-decoration:none;padding:10px 8px;font-size:13px}
+.mlinks{display:flex;gap:8px;margin:10px 0}.mlinks .cta.dark{color:#f3e6c8}.wcard{display:flex;gap:10px;align-items:center;border:1px solid rgba(216,187,130,.25);border-radius:12px;padding:8px 10px;margin:8px 0}.wcard .vb{width:44px;flex:none}.wcard .vb svg{width:44px;height:auto}.wcard div.t{flex:1;font-size:12.5px;color:#cfc4ab;line-height:1.5}.wcard b{color:#f1dfb4;font-size:13.5px}.wcard button{flex:none;padding:7px 10px;font-size:12px}.pfcert{font:12px/1.5 "Noto Sans TC",sans-serif;color:#cfc4ab;border:1px solid rgba(216,187,130,.35);border-radius:10px;padding:8px 10px;margin:10px 0;text-align:left}.pfcert b{color:#f1dfb4;font-weight:600}.dfee{width:100%;border-collapse:collapse;font-size:12.5px;color:#e6dcc4;margin:8px 0}.dfee td,.dfee th{padding:5px 6px;border-bottom:1px solid rgba(216,187,130,.2);text-align:left}.dfee .me{color:#f1dfb4;font-weight:600}.mlinks .cta{flex:1;text-align:center;text-decoration:none;padding:10px 8px;font-size:13px}
 .binp{width:100%;margin:10px 0 4px;padding:11px 14px;border-radius:12px;border:1px solid rgba(216,187,130,.4);background:rgba(0,0,0,.25);color:#fff;font:14px "Noto Sans TC",sans-serif;user-select:auto;-webkit-user-select:auto}
 .bnote{font-size:12px;color:#a99f88;margin:8px 0;line-height:1.5}.bk{font-size:12px;letter-spacing:.14em;color:var(--gold);margin:14px 0 8px}.bq{font:600 19px "Noto Serif TC",serif;color:#fff;margin-bottom:12px}
 .bopts{display:grid;gap:8px}.bopts .chip,.bprop{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:14px;border:1px solid rgba(216,187,130,.35);background:rgba(255,255,255,.04);color:#f3ead4;font:14px "Noto Sans TC",sans-serif;text-align:left;cursor:pointer;margin-bottom:8px}
@@ -321,19 +321,19 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <section id="pMember" class="panel glass hide" role="dialog" aria-label="會員中心">
   <button class="x" data-close aria-label="關閉">×</button>
   <h2>AROMAKER Society</h2><div class="sub">會員、A 點數、每日任務、梳妝間與私人訂製</div>
-  <div id="memTabs" class="mtabs"><button data-t="card">會員卡</button><button data-t="daily">每日任務</button><button data-t="vanity">梳妝間</button><button data-t="orders">訂單與訂製</button><button data-t="invite">邀請</button></div>
+  <div id="memTabs" class="mtabs"><button data-t="card">會員卡</button><button data-t="daily">每日任務</button><button data-t="vanity">梳妝間</button><button data-t="wall">調香師之牆</button><button data-t="orders">訂單與訂製</button><button data-t="invite">邀請</button></div>
   <div id="memBody"></div>
 </section>
 <section id="pBes" class="panel glass hide" role="dialog" aria-label="私人訂製">
   <button class="x" id="besClose" aria-label="關閉">×</button>
-  <h2>私人訂製 · Bespoke</h2><div class="sub">AI 提案 · 真人調香師簽核</div>
+  <h2>私人訂製 · Bespoke</h2><div class="sub">AI 整理方向 · aromaker.uk 正式委託</div>
   <div id="besBody"></div>
 </section>
 <section id="pShop" class="panel glass hide" role="dialog">
   <button class="x" data-close aria-label="關閉">×</button>
   <h2 id="shopT"></h2><div class="sub" id="shopS"></div>
   <div class="grid" id="shopG"></div>
-  <div class="cartbar" id="cartBar"><span id="cartTxt">購物袋是空的</span><button id="bCheckout">結帳</button></div>
+  <div class="cartbar" id="cartBar"><span id="cartTxt">心願單是空的</span><button id="bCheckout">收藏與購買</button></div>
   <div class="note">展示用商品資料，之後可直接串接 AROMAKER 官網的商品與購物系統。</div>
 </section>
 <section id="dlg" class="glass hide"><div class="who" id="dWho"></div><p id="dTxt"></p><div class="ch" id="dCh"></div></section>
@@ -347,7 +347,7 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
   <div id="pfMain"><h2>AROMAKER 調香吧</h2><div class="sub">選擇前調、中調、基調，調一瓶只屬於你的香水</div>
   <div class="stage"><div id="pfBottle"></div><div id="pfRows"></div></div>
   <div class="nm" id="pfName"></div><div class="en" id="pfEn"></div><button class="cta gold" style="width:100%" id="pfGo">調製香水</button></div>
-  <div id="pfRes" class="hide"><div class="k">YOUR SIGNATURE SCENT</div><div id="pfResB"></div><div class="nm" id="pfResN"></div><div class="en" id="pfResE"></div><button class="cta gold" style="width:100%" id="pfOk">收進購物袋</button></div>
+  <div id="pfRes" class="hide"><div class="k">YOUR SIGNATURE SCENT</div><div id="pfResB"></div><div class="nm" id="pfResN"></div><div class="en" id="pfResE"></div><div class="pfcert" id="pfCert"></div><button class="cta gold" style="width:100%" id="pfReal">做成真的香水 · 50 ml £145 起</button><button class="cta dark" style="width:100%;margin-top:8px" id="pfOk">收進梳妝間</button></div>
 </div></section>
 <section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>倫敦調香師</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 即時營運</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
