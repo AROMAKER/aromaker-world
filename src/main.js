@@ -925,7 +925,7 @@ async function syncMembership() {
   } catch (e) { /* offline or not signed in: play as guest */ }
   MEM.checked = true;
   if (MEM.user && !ST.nick) ST.nick = (MEM.user.name || '').slice(0, 12);
-  if (MEM.user) await cloudPull();
+  if (MEM.user) { await cloudPull(); await refreshPoints(); await claimEstateGoods(); }
   try { renderRank(); if (!$('pMember').classList.contains('hide')) renderMember(); } catch (e) { }
 }
 // cloud save: signed-in members on www.aromaker.com keep game progress in their account (game-only state)
@@ -951,8 +951,14 @@ const rankBonus = () => { const r = rankOf(xpNow()); return r >= 4 ? .2 : r >= 2
 const spend12 = () => (ST.orders || []).filter(o => o.st !== 'refund' && Date.now() - o.t < 365 * 864e5).reduce((a, o) => a + o.paid, 0);
 const rankCredit = () => { const r = rankOf(xpNow()); return r >= 4 ? 5000 : r >= 2 ? 2000 : 0; };
 function tierIdx() { return memberActive() ? PLAN_RANK[MEM.plan] : 0; }
-function ptsBalance() { const now = Date.now(); return (ST.ledger || []).reduce((a, l) => a + ((l.v < 0 || ((l.avail || 0) <= now && (l.exp || 1e15) > now)) ? l.v : 0), 0); }
-const ptsPending = () => (ST.ledger || []).reduce((a, l) => a + (l.v > 0 && (l.avail || 0) > Date.now() ? l.v : 0), 0);
+// A 點數 come only from paid aromaker.com orders; the server keeps the ledger. Play never creates points.
+const PTS = { available: 0, pending: 0, rate: 3, ok: false };
+async function refreshPoints() { if (!onSite || !MEM.user) return; try { const r = await trpcGet('points.summary'); if (r) { PTS.available = r.available | 0; PTS.pending = r.pending | 0; PTS.expiringSoon = r.expiringSoon | 0; PTS.nextExpiry = r.nextExpiry; PTS.rate = r.earnRatePercent || 3; PTS.ok = true; } } catch (e) { } }
+async function claimEstateGoods() { if (!onSite || !MEM.user) return; try { const r = await trpcCall('game.claimEntitlements', null); const g = (r && r.grants) || []; if (!g.length) return; const F = farm(); F.rare = F.rare || {}; for (const x of g) F.rare[x.plant] = (F.rare[x.plant] || 0) + x.quantity; save(); toast(`已收到購買的種子：${g.map(x => `${(PLANTS[x.plant] || {}).n || x.plant} ×${x.quantity}`).join('、')}`); snd('fanfare'); } catch (e) { } }
+const rareLeft = (k) => { const F = farm(); return ((F.rare || {})[k] || 0) + (F.seeds || 0); };
+function ptsBalanceLocal() { const now = Date.now(); return (ST.ledger || []).reduce((a, l) => a + ((l.v < 0 || ((l.avail || 0) <= now && (l.exp || 1e15) > now)) ? l.v : 0), 0); }
+const ptsBalance = () => PTS.available;
+const ptsPendingLocal = () => (ST.ledger || []).reduce((a, l) => a + (l.v > 0 && (l.avail || 0) > Date.now() ? l.v : 0), 0);
 function memberCode() { if (!ST.code) { ST.code = 'AROMA-' + Math.random().toString(36).slice(2, 8).toUpperCase(); save(); } return ST.code; }
 // daily scent tasks: three per day, chosen from what is still possible, no streak penalty
 const DAILY = [['photo', '拍一張品牌照片'], ['orb', '收集 1 個香氣精華'], ['vault', '找到 1 支珍藏香水瓶'], ['mall', '走進購物中心'], ['office', '參觀 8F AI 總部'], ['farm', '到香料莊園照顧花園'], ['shop', '把任一商品放入購物袋'], ['craft', '在調香吧調一次香']];
@@ -1001,11 +1007,11 @@ function syncPlots() { if (!ES.plots) return; for (const P of ES.plots) ES.setPl
 function estateOrigin(notes) { const F = ST.farm; if (!F) return ''; const e = (F.essences || []).find(x => notes.includes(PLANTS[x.p].note)); return e ? `${e.g} 級${PLANTS[e.p].n} · ${e.garden} · ${e.d}` : ''; }
 function plantChooser(i) {
   const F = farm(), t = tierIdx(), opts = [];
-  for (const [k, D] of Object.entries(PLANTS)) { if (D.gh && t < 2) continue; if (D.rare && F.seeds < 1) continue; opts.push({ t: `${D.n} · ${D.days} 天${D.rare ? ' · 稀有種子' : ''}`, pri: !D.rare && !D.gh, fn: () => plantAt(i, k) }); }
+  for (const [k, D] of Object.entries(PLANTS)) { if (D.gh && t < 2) continue; if (D.rare && rareLeft(k) < 1) continue; opts.push({ t: `${D.n} · ${D.days} 天${D.rare ? ' · 稀有種子' : ''}`, pri: !D.rare && !D.gh, fn: () => plantAt(i, k) }); }
   const lines = [`在第 ${i + 1} 畦播種。生長時間跟著真實時間走，每天來照顧一次，照顧的天數決定收成品質。`, `你有稀有種子 ${F.seeds} 包。${t < 2 ? '溫室植物（佛手柑、檸檬、粉紅胡椒、茉莉、香草）需要 Premier 會員。' : '你可以種溫室植物。'}`];
   opts.push({ t: '先不種', pri: false }); say('Thomas', '莊園園丁', lines, opts.slice(0, 7));
 }
-function plantAt(i, k) { const F = farm(), D = PLANTS[k]; if (D.rare) { if (F.seeds < 1) return; F.seeds--; } F.plots[i] = { p: k, t0: Date.now(), care: [dayKey()] }; save(); syncPlots(); snd('chime'); burst(new THREE.Vector3(ES.plots[i].x, .6, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 24); dayEv('farm'); farmXP(5); toast(`種下${D.n}，${D.days} 天後收成`); }
+function plantAt(i, k) { const F = farm(), D = PLANTS[k]; if (D.rare) { F.rare = F.rare || {}; if ((F.rare[k] || 0) > 0) F.rare[k]--; else if (F.seeds > 0) F.seeds--; else return; } F.plots[i] = { p: k, t0: Date.now(), care: [dayKey()] }; save(); syncPlots(); snd('chime'); burst(new THREE.Vector3(ES.plots[i].x, .6, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 24); dayEv('farm'); farmXP(5); toast(`種下${D.n}，${D.days} 天後收成`); }
 function plotAct(i) {
   if (i >= plotCap()) { const need = PLOTS_BY_TIER.findIndex(n => n > i); say('Thomas', '莊園園丁', [`這一畦要 ${TIERS[need][0]}才能使用。`, '會員的花園更大，每月還會收到稀有種子。'], [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); return; }
   const F = farm(), P = F.plots[i]; if (!P) { plantChooser(i); return; }
@@ -1151,7 +1157,7 @@ function setupEstate() {
   addInter({ scene: 'estate', pos: V(ES.spots.exit), r: 3, label: () => 'AROMAKER SKYWAY · 走上停機坪或走出大門即可飛回倫敦', act: () => boardSkyway('estate') });
   for (const P of ES.plots) addInter({ scene: 'estate', pos: () => new THREE.Vector3(P.x + 1.6 * (P.x > -10 ? 1 : -1), 0, P.z), r: 1.25, label: () => { if (P.i >= plotCap()) return `第 ${P.i + 1} 畦 · 會員解鎖`; const s = plotState(P.i); if (!s) return `第 ${P.i + 1} 畦 · 空花圃，播種`; if (s.ready) return `收成 ${s.name}`; const cared = ((farm().plots[P.i] || {}).care || []).includes(dayKey()); return `${s.name} · ${STAGE_N[s.stage]} · ${cared ? '今天已照顧' : '照顧一下'}`; }, act: () => plotAct(P.i) });
   addInter({ scene: 'estate', pos: V(ES.spots.still), r: 2.4, label: () => { const n = (farm().crops || []).length; return n ? `蒸餾 · ${n} 份收成待處理` : '銅製蒸餾器'; }, act: distill });
-  addInter({ scene: 'estate', pos: V(ES.spots.seed), r: 2.2, label: () => `種子舖 · 稀有種子 ${farm().seeds} 包`, act: () => { const F = farm(), t = tierIdx(); say('Beatrice', '種子舖', [`你有稀有種子 ${F.seeds} 包，可以種鳶尾根或香草。`, memberActive() ? `你的方案每月會收到 ${SEEDS_BY_TIER[t]} 包。` : '加入會員後每月會收到稀有種子：Stylish 1 包、Premier 3 包、Private Circle 6 包。', '單獨購買稀有種子與天然原料試香組將在下一階段開放。'], memberActive() ? [{ t: '好的' }] : [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); } });
+  addInter({ scene: 'estate', pos: V(ES.spots.seed), r: 2.2, label: () => { const F = farm(), R = F.rare || {}; return `種子舖 · 稀有種子 ${(F.seeds || 0) + (R.orris || 0) + (R.vanilla || 0)} 包`; }, act: seedShop });
   addInter({ scene: 'estate', pos: V(ES.spots.greenhouse), r: 2.4, label: () => tierIdx() >= 2 ? '溫室 · 可種植溫室植物' : '溫室 · Premier 會員可種植', act: () => say('Thomas', '莊園園丁', ['溫室裡種的是英國戶外長不好的植物：佛手柑、西西里檸檬、粉紅胡椒、茉莉、香草。', tierIdx() >= 2 ? '你是 Premier 以上會員，在任一花圃播種時就能選溫室植物。' : 'Premier 與 Private Circle 會員可以種植溫室植物。'], [{ t: '好的' }]) });
   addInter({ scene: 'estate', pos: V(ES.spots.tea), r: 2.2, label: () => '莊園茶屋', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xfff0d0, 25); say('Margaret', '莊園茶屋', ['來杯司康配伯爵茶吧。', `你的花園目前收成 ${farm().harvests || 0} 次、蒸餾出 ${(farm().essences || []).length} 份香精。`, '拜訪朋友的花園、交換插枝，會在會員雲端系統開放後啟用。'], [{ t: '謝謝' }]); } });
   addInter({ scene: 'estate', pos: V(ES.spots.lavender), r: 2.6, label: () => '薰衣草田', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa88ae0, 40); toast('風吹過薰衣草田，空氣裡是乾淨的草本香'); } });
@@ -1243,7 +1249,9 @@ function renderMember() {
   } else if (memTab === 'card') {
     const card = h('div', `mcard t${ti}`); card.innerHTML = `<div class="mt"><svg viewBox="0 0 46 60" width="20" height="26"><use href="#em"/></svg><span>AROMAKER LONDON</span></div><div class="mn"></div><div class="mtier"></div><div class="mno"></div>`;
     card.querySelector('.mn').textContent = ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
-    const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>A 點數（即將開放）</span></div><div><b></b><span>配方證書</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = String((ST.formulas || []).length); bs[2].textContent = `Lv.${r + 1}`;
+    const st = h('div', 'mstats'); st.innerHTML = `<div><b></b><span>A 點數</span></div><div><b></b><span>配方證書</span></div><div><b></b><span>遊戲等級</span></div>`; const bs = st.querySelectorAll('b'); bs[0].textContent = ptsBalance().toLocaleString(); bs[1].textContent = String((ST.formulas || []).length); bs[2].textContent = `Lv.${r + 1}`;
+    h('div', 'bnote', 'A 點數：只由 aromaker.com 已付款的官方商品訂單產生（訪客 3%、Stylish 5%、Premier 8%、Private Circle 10%，1 點 = £0.01），付款 14 天後可用、12 個月後到期；只能折抵官方現貨商品，單筆最多 20%，不能折抵會員費、設計委託費與訂製香水；退款時一併扣回。遊玩不會產生 A 點數。');
+    if (MEM.user && (PTS.pending || PTS.expiringSoon)) h('div', 'mprog', `A 點數：${PTS.pending ? `${PTS.pending.toLocaleString()} 點鑑賞期中（付款 14 天後可用）` : ''}${PTS.pending && PTS.expiringSoon ? ' · ' : ''}${PTS.expiringSoon ? `${PTS.expiringSoon.toLocaleString()} 點將在 30 天內到期` : ''}`);
     if (MEM.user && memberActive()) h('div', 'mprog', `已登入 ${MEM.user.email || MEM.user.name || ''} · 會員方案與遊戲權益同步`);
     else if (MEM.user) h('div', 'mprog', `已登入，但目前沒有有效的會員方案（${MEM.status}）。加入 Stylish 即可使用線上會員沙龍、AI 造型秘書與設計簡報會員價。`);
     else h('div', 'mprog', onSite ? '尚未登入。登入 AROMAKER 會員後，遊戲等級與權益會依你的會員方案同步。' : '會員方案同步只在 www.aromaker.com 進行，這裡以訪客身分遊玩。');
@@ -1276,7 +1284,7 @@ function renderMember() {
     h('div', 'bk', 'AROMAKER 調香團隊作品'); ST.saved = ST.saved || [];
     for (const [n, notes, by] of HOUSE_WORKS) { const c = h('div', 'wcard'); const on = ST.saved.includes(n); c.innerHTML = `<div class="vb">${bottleSVGn(notes, false)}</div><div class="t"><b></b><br><span></span></div><button class="cta ${on ? 'dark' : 'gold'}"></button>`; c.querySelector('b').textContent = `「${n}」`; c.querySelector('span').textContent = `${by} · ${notes.map(k => NOTES[k][0]).join(' · ')}`;
       const b = c.querySelector('button'); b.textContent = on ? '已收藏' : '收藏'; b.onclick = () => { const i = ST.saved.indexOf(n); if (i < 0) ST.saved.push(n); else ST.saved.splice(i, 1); save(); snd('click'); renderMember(); }; }
-    h('div', 'bnote', '每季由真人調香師從展出作品中評選限量款（評選與創作者分潤規則將另行公布）。');
+    h('div', 'bnote', '每季由真人調香師從展出作品中評選限量款。入選的配方創作者與 AROMAKER 簽訂創作者合約後，依限量款實際售出瓶數，獲得每瓶淨售價 5% 的設計分潤（創作收入，不是投資報酬）。');
   } else if (memTab === 'orders') {
     h('div', 'bk', '私人訂製'); if (!(ST.bespoke || []).length) h('div', 'bnote', '尚未預約。到 A 塔 8F 的私人訂製諮詢室，或按下方按鈕。');
     for (const b of ST.bespoke || []) { const c = h('div', 'ord'); c.innerHTML = '<div class="oh"><b></b><span></span></div><small></small>'; c.querySelector('b').textContent = `「${b.name}」${b.engrave ? ' · 刻字：' + b.engrave : ''}`; c.querySelector('span').textContent = bsLabel(b); c.querySelector('small').textContent = `${new Date(b.t).toLocaleDateString('zh-TW')}${b.st === 'handoff' ? ' · 委託進度請在 aromaker.uk 帳戶查看' : ''}`; }
@@ -1576,6 +1584,27 @@ function wireDock() {
   setInterval(() => { const n = bagCount(); const bd = $('dockBag'); if (bd) { bd.textContent = n; bd.style.display = n ? '' : 'none'; } }, 800);
 }
 
+/* ---------------- estate seed shop: fixed-content seeds and the natural materials kit, paid through the official checkout ---------------- */
+let ESTATE_GOODS = null;
+async function loadEstateGoods() {
+  if (ESTATE_GOODS) return ESTATE_GOODS;
+  if (onSite) { try { const r = await trpcGet('catalog.estateGoods'); if (Array.isArray(r) && r.length) return (ESTATE_GOODS = r); } catch (e) { } }
+  return (ESTATE_GOODS = [{ id: null, handle: 'estate-seed-orris', title: 'Estate Seed · Orris Root', priceInPence: 800 }, { id: null, handle: 'estate-seed-vanilla', title: 'Estate Seed · Vanilla', priceInPence: 500 }, { id: null, handle: 'natural-materials-tasting-kit', title: 'Natural Materials Tasting Kit', priceInPence: 3500 }]);
+}
+async function seedShop() {
+  const F = farm(), R = F.rare || {}, t = tierIdx(), G = await loadEstateGoods(), by = (h) => G.find(x => x.handle === h);
+  const buy = async (h) => { const p = by(h); if (!p) { toast('這項商品暫時無法購買'); return; } await loadCatalog(); if (!CATALOG.find(c => c.handle === p.handle)) CATALOG.push(p); addToBag(p); openBag(); };
+  const lines = [`你的種子：通用稀有種子 ${F.seeds || 0} 包（可種鳶尾根或香草）、鳶尾根 ${R.orris || 0}、香草 ${R.vanilla || 0}。`,
+    '鳶尾根種子 £8（14 天，後調裡最珍貴）、香草種子 £5（7 天，溫室植物，Premier 以上可種）。內容固定，不抽獎，也不賣加速生長。',
+    '天然原料試香組 £35：6 支 5 ml 天然調香原料，寄到府上，並附鳶尾根與香草種子各 1 包。',
+    memberActive() ? `你的方案每月另外贈送 ${SEEDS_BY_TIER[t]} 包稀有種子。` : '會員每月贈送稀有種子：Stylish 1 包、Premier 3 包、Private Circle 6 包。'];
+  const opts = [{ t: '鳶尾根種子 · £8', pri: true, fn: () => buy('estate-seed-orris') }];
+  if (t >= 2) opts.push({ t: '香草種子 · £5', pri: false, fn: () => buy('estate-seed-vanilla') });
+  opts.push({ t: '天然原料試香組 · £35', pri: false, fn: () => buy('natural-materials-tasting-kit') });
+  if (!memberActive()) opts.push({ t: '查看會員方案', pri: false, fn: () => openExternal(siteUrl('/membership')) });
+  opts.push({ t: '先逛逛', pri: false });
+  say('Beatrice', '種子舖', lines, opts);
+}
 /* ---------------- concierge offers: the real AROMAKER services, at the moment they matter ----------------
    Official prices only; every button leads to the official site to pay. Each kind shows at most once a day,
    never twice within 2½ minutes, and never on top of a dialog or panel. */
@@ -1693,19 +1722,26 @@ async function openBag() {
   const G = $('shopG'); G.innerHTML = '';
   if (!b.length) { const e = document.createElement('div'); e.className = 'bnote'; e.textContent = '購物袋是空的。AROMAKER 旗艦店與 Parfumerie 的官方商品可以直接加入。'; G.append(e); }
   for (const it of b) { const el = document.createElement('div'); el.className = 'card';
-    el.innerHTML = `<div class="bt" style="background:#10302a">${bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr"></span><span class="qty"><button data-d="-1">−</button><em></em><button data-d="1">＋</button></span></div>`;
+    el.innerHTML = `<div class="bt" style="background:#10302a">${/^estate-seed/.test(it.handle) ? '<svg viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="#d8bb82" stroke-width="2" stroke-linecap="round"><rect x="16" y="10" width="32" height="44" rx="4" fill="#173d33"/><path d="M32 46V30"/><path d="M32 34c-6 0-9-4-9-9 6 0 9 4 9 9zM32 31c0-6 4-9 9-9 0 6-4 9-9 9z" fill="#2f6b4f"/><path d="M22 16h20"/></svg>' : bottleSVG('#d8bb82')}</div><b></b><small></small><div class="p"><span class="pr"></span><span class="qty"><button data-d="-1">−</button><em></em><button data-d="1">＋</button></span></div>`;
     el.querySelector('b').textContent = it.title; el.querySelector('small').textContent = `單價 ${pence(it.price)}`; el.querySelector('.pr').textContent = pence(it.price * it.qty); el.querySelector('em').textContent = it.qty;
     el.querySelectorAll('.qty button').forEach(q => q.onclick = () => { it.qty += +q.dataset.d; if (it.qty <= 0) ST.bag = ST.bag.filter(x => x !== it); if (it.qty > 10) it.qty = 10; save(); renderBag(); openBag(); }); G.append(el); }
-  if (b.length) { const f = document.createElement('div'); f.className = 'bagfoot'; f.innerHTML = `<div><span>小計</span><b>${pence(bagTotal())}</b></div><small>運費與稅金於 Stripe 結帳頁確認</small><button class="cta gold" id="bPay">安全結帳 · Stripe</button>`; G.append(f); $('bPay').onclick = payBag; }
+  if (b.length) { if (MEM.user) await refreshPoints();
+    const sub = bagTotal(), canUse = Math.min(Math.floor(sub * .2), PTS.available), useP = canUse > 0 && ST.usePts !== false, paid = sub - (useP ? canUse : 0), earn = Math.floor(paid * (MEM.user ? PTS.rate : (tierIdx() ? [3, 5, 8, 10][tierIdx()] : 3)) / 100);
+    const f = document.createElement('div'); f.className = 'bagfoot';
+    f.innerHTML = `<div><span>小計</span><b>${pence(sub)}</b></div>` +
+      (canUse > 0 ? `<label class="ptsuse"><input type="checkbox" id="bPts" ${useP ? 'checked' : ''}> 使用 A 點數折抵 <b>−${pence(canUse)}</b><small>可用 ${PTS.available.toLocaleString()} 點 · 單筆最多折抵 20%</small></label><div><span>應付</span><b>${pence(paid)}</b></div>` : '') +
+      `<small class="ptsearn">這筆付款完成後約可得 <b>${earn.toLocaleString()}</b> A 點數（14 天後可用）${MEM.user ? '' : ' · 登入會員才會累積'}</small>` +
+      `<small>運費與稅金於 Stripe 結帳頁確認</small><button class="cta gold" id="bPay">安全結帳 · Stripe</button>`;
+    G.append(f); $('bPay').onclick = payBag; if ($('bPts')) $('bPts').onchange = (e) => { ST.usePts = e.target.checked; save(); openBag(); }; }
   $('cartBar').style.display = 'none'; if ($('pShop').classList.contains('hide')) togglePanel('pShop');
 }
 async function payBag() {
   const b = ST.bag || []; if (!b.length) return;
-  if (!onSite) { toast('前往 AROMAKER 官方網站完成結帳'); openExternal('https://www.aromaker.com/official-fragrances'); return; }
+  if (!onSite) { toast('請到 www.aromaker.com 的倫敦世界登入會員後結帳'); openExternal('https://www.aromaker.com/'); return; }
   if (!MEM.user) { toast('請先登入會員帳號再結帳'); location.href = siteUrl('/login'); return; }
   const btn = $('bPay'); if (btn) { btn.disabled = true; btn.textContent = '正在建立安全結帳…'; }
   try { await loadCatalog(); const lines = b.map(it => { const p = CATALOG.find(c => c.handle === it.handle); if (!p || !p.id) throw new Error(`「${it.title}」目前無法購買`); return { productId: p.id, quantity: it.qty }; });
-    const order = await trpcCall('catalog.createOrderIntent', { lines }); const co = await trpcCall('catalog.createCheckout', { orderIntentReference: order.reference });
+    const order = await trpcCall('catalog.createOrderIntent', { lines }); const co = await trpcCall('catalog.createCheckout', { orderIntentReference: order.reference, redeemPoints: ST.usePts !== false && PTS.available > 0 });
     if (!co || !co.checkoutUrl) throw new Error('結帳頁暫時無法開啟'); ST.lastOrder = order.reference; ST.bag = []; save(); renderBag(); location.href = co.checkoutUrl; }
   catch (e) { toast(e.message || '結帳暫時失敗，請稍後再試'); if (btn) { btn.disabled = false; btn.textContent = '安全結帳 · Stripe'; } }
 }
@@ -2092,7 +2128,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { seedShop, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {
