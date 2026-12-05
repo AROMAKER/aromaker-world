@@ -334,7 +334,7 @@ function updateCamera(dt) {
   const sp = Math.hypot(player.vel.x, player.vel.z);
   // auto-follow behind when moving and not dragging
   if (sp > .6 && clock.elapsedTime - lastDrag > 1.6 && !ride) { let d = (player.face + PI) - camYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camYaw += d * (1 - Math.exp(-.9 * dt)) * clamp(sp / 3, .2, 1); }
-  camTarget.set(p.x, p.y + 1.25, p.z);
+  const portrait = camera.aspect < 1; camTarget.set(p.x, p.y + (portrait ? 1.55 : 1.25), p.z);
   const maxD = cur === 'office' ? Math.min(camDist, 4.6) : cur === 'mall' ? Math.min(camDist, 7) : cur === 'estate' ? Math.min(camDist, 8) : camDist;
   rayDir.set(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
   let d = maxD;
@@ -342,6 +342,7 @@ function updateCamera(dt) {
   camDistCur = d < camDistCur ? damp(camDistCur, d, 12, dt) : damp(camDistCur, d, 2.2, dt);
   camPos.copy(camTarget).addScaledVector(rayDir, camDistCur);
   if (cur !== 'city') { const I = INT[cur]; camPos.x = clamp(camPos.x, -I.L / 2 + .3, I.L / 2 - .3); camPos.z = clamp(camPos.z, -I.D / 2 + .3, (I.camZ ?? I.D / 2 - .3)); camPos.y = clamp(camPos.y, .5, I.H - .3); }
+  if (cur !== 'city') { const I = INT[cur], hz = Math.hypot(camPos.x - camTarget.x, camPos.z - camTarget.z), want = camDistCur * Math.cos(camPitch); if (want - hz > .2) camPos.y = Math.min((I.H || 30) - .35, camPos.y + (want - hz) * .75); }
   camPos.y = Math.max(camPos.y, (player.onRing ? player.y : 0) + .35);
   if (snapCam) { camera.position.copy(camPos); snapCam = false; } else camera.position.lerp(camPos, 1 - Math.exp(-14 * dt));
   camera.lookAt(camTarget);
@@ -1504,6 +1505,7 @@ function travel(p) {
 }
 // minimap
 function drawMini() {
+  if (document.body.dataset.sc !== cur) document.body.dataset.sc = cur;
   const cv = $('miniCv'), g = cv.getContext('2d'), w = cv.width;
   g.save(); g.clearRect(0, 0, w, w); g.fillStyle = '#d9d0bd'; g.fillRect(0, 0, w, w);
   if (cur === 'city' && player) {
@@ -1921,7 +1923,7 @@ let pendingStart = null;
 function startGame(fromTravel, opts = {}) {
   if (!worldReady) { pendingStart = () => startGame(fromTravel, opts); $('bEnter').textContent = '載入中…'; return; }
   pendingStart = null; $('bEnter').textContent = '進入世界';
-  ensureAudio(); inGame = true; setTimeout(renderQuests, 200); syncMembership();
+  ensureAudio(); inGame = true; document.body.classList.add('ingame'); setTimeout(renderQuests, 200); syncMembership();
   $('title').classList.add('hide'); $('hud').classList.remove('hide');
   if (TOUCH) { $('joy').classList.remove('hide'); $('tbtn').classList.remove('hide'); }
   if (!player) spawnPlayer();

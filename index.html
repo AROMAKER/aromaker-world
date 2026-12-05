@@ -335,6 +335,14 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 }
 @media (pointer:coarse){#prompt kbd{display:none}}
 body.touch #quest{bottom:auto!important;max-height:calc(100vh - 360px);overflow:hidden}
+body:not(.ingame) #dock{display:none!important}
+body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
+@media (max-width:760px){
+  #clock{display:none!important}
+  #rank{top:calc(116px + var(--sat))!important}
+  #quest{top:calc(154px + var(--sat))!important}
+  #orbs,#rank{transform:scale(.92);transform-origin:left top}
+}
 </style>
 </head>
 <body>
