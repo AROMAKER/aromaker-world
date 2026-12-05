@@ -48,7 +48,7 @@ const QUAL = { low: { dpr: 1.5, sh: 1024, bloom: false, ao: false, npc: 12 }, mi
 const NPCN = { low: 34, mid: 70, high: 100 };
 let composer, bloom, gtao, grade, renderPass;
 const GradeShader = {
-  uniforms: { tDiffuse: { value: null }, uVig: { value: .36 }, uSat: { value: 1.08 }, uWarm: { value: .02 }, uT: { value: 0 }, uGrain: { value: .009 }, uCA: { value: .0005 }, uPx: { value: new THREE.Vector2(1 / 800, 1 / 800) }, uSharp: { value: .2 } },
+  uniforms: { tDiffuse: { value: null }, uVig: { value: .36 }, uSat: { value: 1.08 }, uWarm: { value: .02 }, uT: { value: 0 }, uGrain: { value: .005 }, uCA: { value: .0005 }, uPx: { value: new THREE.Vector2(1 / 800, 1 / 800) }, uSharp: { value: .08 } },
   vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   // cinematic finish: edge-only chromatic fringe, soft filmic S-curve, split toning (cool shadows / warm highlights), gentle vignette, fine animated grain
   fragmentShader: `uniform sampler2D tDiffuse;uniform float uVig,uSat,uWarm,uT,uGrain,uCA,uSharp;uniform vec2 uPx;varying vec2 vUv;
@@ -59,7 +59,7 @@ const GradeShader = {
   c.rgb=mix(c.rgb,1.-exp(-c.rgb*1.35),.55);c.rgb=clamp(c.rgb,0.,1.);c.rgb=mix(c.rgb,c.rgb*c.rgb*(3.-2.*c.rgb),.16);
   l=dot(c.rgb,vec3(.2126,.7152,.0722));c.rgb+=mix(vec3(-.006,.002,.01),vec3(.018,.008,-.012),smoothstep(.15,.75,l));
   c.rgb+=vec3(uWarm,uWarm*.4,-uWarm);c.rgb*=1.-uVig*smoothstep(.04,.5,r2)*.9;
-  c.rgb+=(h(vUv*vec2(913.,577.)+fract(uT)*97.)-.5)*uGrain;gl_FragColor=c;}`
+  c.rgb+=(h(vUv*vec2(913.,577.))-.5)*uGrain;gl_FragColor=c;}`
 };
 function setupComposer() {
   const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 });
@@ -76,14 +76,16 @@ function setupComposer() {
 }
 setupComposer();
 // adaptive resolution: start at a safe density, step it up while frames are fast, down when they are slow
-const GOV = { dpr: 0, ema: 1 / 60, n: 0, good: 0, aoOff: false };
+const shadowKey = new THREE.Vector3(1e9, 0, 1e9);
+const GOV = { dpr: 0, downs: 0, last: 0, ema: 1 / 60, n: 0, good: 0, aoOff: false };
 const dprMax = () => Math.min(devicePixelRatio, QUAL[S.q].dpr), dprMin = () => Math.min(devicePixelRatio, S.q === 'low' ? 1 : 1.25);
 function dprNow() { if (!GOV.dpr) GOV.dpr = Math.min(dprMax(), Math.max(dprMin(), TOUCH ? 1.75 : 2)); return Math.min(GOV.dpr, dprMax()); }
 function govern(raw) {
   if (!inGame || document.hidden || raw > .25) return; GOV.ema += (raw - GOV.ema) * .05; if (++GOV.n < 45) return; GOV.n = 0;
   const fps = 1 / GOV.ema, cur0 = dprNow();
-  if (fps < 46) { GOV.good = 0; if (cur0 > dprMin() + .01) { GOV.dpr = Math.max(dprMin(), cur0 - .25); resize(); } else if (QUAL[S.q].ao && gtao.enabled) { gtao.enabled = false; GOV.aoOff = true; } }
-  else if (fps > 57) { if (++GOV.good >= 3 && cur0 < dprMax() - .01) { GOV.good = 0; GOV.dpr = Math.min(dprMax(), cur0 + .25); resize(); } }
+  const now = performance.now(), moving = player && Math.hypot(player.vel.x, player.vel.z) > .3; if (now - GOV.last < 4000) return;
+  if (fps < 42) { GOV.good = 0; if (cur0 > dprMin() + .01) { GOV.dpr = Math.max(dprMin(), cur0 - .25); GOV.downs++; GOV.last = now; resize(); } else if (QUAL[S.q].ao && gtao.enabled) { gtao.enabled = false; GOV.aoOff = true; } }
+  else if (fps > 58 && !GOV.downs && !moving) { if (++GOV.good >= 6 && cur0 < dprMax() - .01) { GOV.good = 0; GOV.dpr = Math.min(dprMax(), cur0 + .25); GOV.last = now; resize(); } }
   else GOV.good = 0;
 }
 function resize() {
@@ -336,8 +338,8 @@ function updateCamera(dt) {
   const maxD = cur === 'office' ? Math.min(camDist, 4.6) : cur === 'mall' ? Math.min(camDist, 7) : cur === 'estate' ? Math.min(camDist, 8) : camDist;
   rayDir.set(Math.sin(camYaw) * Math.cos(camPitch), Math.sin(camPitch), Math.cos(camYaw) * Math.cos(camPitch));
   let d = maxD;
-  for (const b of colliders().colliders) { const t = rayBox(camTarget, rayDir, b); if (t !== null && t < d) d = Math.max(.6, t - .35); }
-  camDistCur = d < camDistCur ? damp(camDistCur, d, 25, dt) : damp(camDistCur, d, 3, dt);
+  for (const b of colliders().colliders) { if ((b.x1 - b.x0) < .9 && (b.z1 - b.z0) < .9) continue; const t = rayBox(camTarget, rayDir, b); if (t !== null && t < d) d = Math.max(.6, t - .35); }
+  camDistCur = d < camDistCur ? damp(camDistCur, d, 12, dt) : damp(camDistCur, d, 2.2, dt);
   camPos.copy(camTarget).addScaledVector(rayDir, camDistCur);
   if (cur !== 'city') { const I = INT[cur]; camPos.x = clamp(camPos.x, -I.L / 2 + .3, I.L / 2 - .3); camPos.z = clamp(camPos.z, -I.D / 2 + .3, (I.camZ ?? I.D / 2 - .3)); camPos.y = clamp(camPos.y, .5, I.H - .3); }
   camPos.y = Math.max(camPos.y, (player.onRing ? player.y : 0) + .35);
@@ -1320,7 +1322,7 @@ seg('sAcc', 'acc', applyAccent); seg('sWx', 'wx', () => { applyTime(S.t); if (cu
 $('bReset').onclick = () => { ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0, ch: 0, rank: 0, vault: Array(9).fill(0), photos: 0, intro: true }; orbs.forEach(o => o.g.visible = true); VAULT.forEach(v => v.g.visible = true); lastXp = null; S.char = 'black'; if (player) spawnPlayer(); renderQuests(); save(); toast('遊戲進度已重設'); };
 $('bTitle').onclick = () => { closePanels(); toTitle(); };
 function applyAccent() { const a = goldTint[S.acc]; for (const m of W.gold) m.color.setHex(a[0]); document.documentElement.style.setProperty('--gold', a[1]); document.documentElement.style.setProperty('--gold2', a[2]); }
-function applyQuality() { const q = QUAL[S.q]; GOV.dpr = 0; GOV.aoOff = false; resize(); sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } applyNpcCount(); }
+function applyQuality() { const q = QUAL[S.q]; GOV.dpr = 0; GOV.downs = 0; GOV.aoOff = false; resize(); sun.shadow.mapSize.set(q.sh, q.sh); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } applyNpcCount(); }
 
 /* ---------------- map ---------------- */
 const MAPB = { x0: -40, x1: 40, z0: -70, z1: 104 };
@@ -2008,7 +2010,7 @@ function frame() {
   }
   const s = sceneOf(cur);
   if (W.streakU) W.streakU.value.copy(camera.position);
-  renderer.shadowMap.needsUpdate = S.q === 'high' || frameNo % 2 === 0;
+  { const tp = sun.target.position, moved = tp.x !== shadowKey.x || tp.z !== shadowKey.z; shadowKey.copy(tp); renderer.shadowMap.needsUpdate = S.q === 'high' || moved || frameNo % 2 === 0 || (player && Math.hypot(player.vel.x, player.vel.z) > .05); }
   if (QUAL[S.q].bloom || QUAL[S.q].ao) composer.render(); else renderer.render(s, camera);
 }
 

@@ -307,6 +307,34 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 .icode{font:600 28px monospace;letter-spacing:.16em;text-align:center;color:var(--gold2);padding:16px;border:1px dashed rgba(241,223,180,.5);border-radius:14px;user-select:all;-webkit-user-select:all}
 #pMember .cta,#pBes .cta{margin-top:8px}
 @media (max-width:760px){#top button span{display:none}}
+
+/* ── phone layout (final say): HUD top-left column, controls sit above the dock, nothing overlaps ── */
+@media (max-width:760px),(pointer:coarse) and (max-width:1024px){
+  #mini{width:96px!important;height:96px!important;top:calc(70px + var(--sat))!important;right:calc(14px + var(--sar))!important}
+  #orbs{top:calc(78px + var(--sat))!important;left:calc(16px + var(--sal))!important}
+  #clock{top:calc(116px + var(--sat))!important;left:calc(16px + var(--sal))!important;right:auto!important;bottom:auto!important}
+  #rank{top:calc(152px + var(--sat))!important;left:calc(16px + var(--sal))!important;right:auto!important}
+  #quest{top:calc(192px + var(--sat))!important;bottom:auto!important;left:calc(16px + var(--sal))!important;width:min(200px,48vw)!important;max-width:48vw!important;min-width:0!important;box-sizing:border-box;padding:8px 11px!important}#quest *{min-width:0}#quest li span{white-space:normal}
+  #quest li:not(.cur){display:none}#quest.open li{display:flex}#quest .qh{margin-bottom:3px}#quest .qh b{font-size:16px!important}#quest .qbar{margin-bottom:5px}#quest li{font-size:12.5px}
+  #aiFeed{top:calc(304px + var(--sat))!important;bottom:auto!important;right:calc(12px + var(--sar))!important;width:min(172px,44vw)!important;font-size:10px!important;padding:8px 9px!important}
+  #aiFeed li:nth-child(n+2){display:none}
+  #joy{left:calc(16px + var(--sal))!important;bottom:calc(88px + var(--sab))!important;width:112px!important;height:112px!important}
+  #joy i{width:48px!important;height:48px!important;margin:-24px 0 0 -24px!important}
+  #tbtn{right:calc(14px + var(--sar))!important;bottom:calc(88px + var(--sab))!important;gap:10px!important}
+  #tbtn button{width:52px!important;height:52px!important;font-size:12px!important}
+  .panel h2{font-size:21px!important;padding-right:40px}
+  #dlg{bottom:calc(84px + var(--sab))!important;max-height:52vh;overflow:auto}
+  #prompt{bottom:calc(214px + var(--sab))!important;max-width:calc(100vw - 28px);white-space:normal!important;font-size:13px!important;line-height:1.35}
+}
+@media (pointer:coarse) and (max-height:520px){
+  #rank,#clock{display:none!important}#aiFeed{display:none!important}
+  #quest{top:calc(116px + var(--sat))!important}#quest li{display:none!important}#quest.open li{display:flex!important}
+  #joy{bottom:calc(74px + var(--sab))!important;width:100px!important;height:100px!important}
+  #tbtn{bottom:calc(74px + var(--sab))!important;gap:8px!important}#tbtn button{width:46px!important;height:46px!important;font-size:11px!important}
+  #prompt{bottom:calc(84px + var(--sab))!important}
+}
+@media (pointer:coarse){#prompt kbd{display:none}}
+body.touch #quest{bottom:auto!important;max-height:calc(100vh - 360px);overflow:hidden}
 </style>
 </head>
 <body>
@@ -418,6 +446,6 @@ body.photo #hud,body.photo #top,body.photo #brand,body.photo #joy,body.photo #tb
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1796399235"></script>
+<script src="app.js?v=1796453150"></script>
 </body>
 </html>
