@@ -342,7 +342,7 @@ function updateCamera(dt) {
   camDistCur = d < camDistCur ? damp(camDistCur, d, 12, dt) : damp(camDistCur, d, 2.2, dt);
   camPos.copy(camTarget).addScaledVector(rayDir, camDistCur);
   if (cur !== 'city') { const I = INT[cur]; camPos.x = clamp(camPos.x, -I.L / 2 + .3, I.L / 2 - .3); camPos.z = clamp(camPos.z, -I.D / 2 + .3, (I.camZ ?? I.D / 2 - .3)); camPos.y = clamp(camPos.y, .5, I.H - .3); }
-  if (cur !== 'city') { const I = INT[cur], hz = Math.hypot(camPos.x - camTarget.x, camPos.z - camTarget.z), want = camDistCur * Math.cos(camPitch); if (want - hz > .2) camPos.y = Math.min((I.H || 30) - .35, camPos.y + (want - hz) * .75); }
+  if (cur !== 'city') { const I = INT[cur], hz = Math.hypot(camPos.x - camTarget.x, camPos.z - camTarget.z), want = camDistCur * Math.cos(camPitch); if (want - hz > .2) camPos.y = Math.min((I.H || 30) - .35, camTarget.y + 2.6, camPos.y + (want - hz) * .45); }
   camPos.y = Math.max(camPos.y, (player.onRing ? player.y : 0) + .35);
   if (snapCam) { camera.position.copy(camPos); snapCam = false; } else camera.position.lerp(camPos, 1 - Math.exp(-14 * dt));
   camera.lookAt(camTarget);
@@ -784,6 +784,7 @@ function pumpChapter() {
   const c = CH[i]; $('chK').textContent = k === 'done' ? `${c.n} 完成` : c.n; $('chT').textContent = c.t; $('chE').textContent = c.en; $('chD').textContent = k === 'done' ? '新的香氣篇章即將展開' : c.d;
   const el = $('chap'); el.className = k === 'done' ? 'done' : ''; void el.offsetWidth; el.classList.add('on'); snd(k === 'done' ? 'fanfare' : 'chime');
   if (k === 'done' && player && cur === 'city') for (let j = 0; j < 4; j++) setTimeout(() => fx.shell(player.g.position.x + (Math.random() - .5) * 30, 26 + Math.random() * 10, player.g.position.z - 30 - Math.random() * 20), j * 450);
+  if (k === 'done') setTimeout(offerSociety, 6500);
   if (k === 'done' && player) for (let j = 0; j < 3; j++) setTimeout(() => burst(player.g.position.clone().add(new THREE.Vector3(0, 1.6, 0)), 0xffe2a0, 60), j * 250);
   setTimeout(() => { el.classList.remove('on'); setTimeout(() => { el.classList.add('hide'); setTimeout(pumpChapter, 300); }, 750); }, 3900);
 }
@@ -1571,7 +1572,47 @@ function dockSet(k) { document.querySelectorAll('#dock button').forEach(b => b.c
 function wireDock() {
   const act = { go: openQuick, mall: () => travel(QUICK()[1].p), fit: () => { const q = QUICK()[2]; if (cur === 'mall' && ML.spots.mirror && player.g.position.distanceTo(ML.spots.mirror) < 6) openFitting(); else travel(q.p); }, bag: () => openBag(), vip: () => openMember('perks'), me: () => togglePanel('pSet') };
   document.querySelectorAll('#dock button').forEach(b => b.onclick = () => { snd('click'); dockSet(b.dataset.k); act[b.dataset.k](); });
+  setInterval(() => { const v = $('dockVip'); if (v) v.textContent = memberActive() ? '會員' : '加入會員'; }, 1500);
   setInterval(() => { const n = bagCount(); const bd = $('dockBag'); if (bd) { bd.textContent = n; bd.style.display = n ? '' : 'none'; } }, 800);
+}
+
+/* ---------------- concierge offers: the real AROMAKER services, at the moment they matter ----------------
+   Official prices only; every button leads to the official site to pay. Each kind shows at most once a day,
+   never twice within 2½ minutes, and never on top of a dialog or panel. */
+const OFFERS = (() => { try { return JSON.parse(localStorage.getItem('am_offer') || '{}'); } catch (e) { return {}; } })();
+let offerLast = -1e9, offerT = 0;
+function offer(kind, o, tries = 0) {
+  if (OFFERS[kind] === dayKey() || !inGame) return;
+  if (!o.force && performance.now() - offerLast < 150000) return;
+  if (dlgOpen || panelOpen() || document.body.classList.contains('skyfly') || !$('chap').classList.contains('hide')) { if (tries < 8) setTimeout(() => offer(kind, o, tries + 1), 5000); return; }
+  OFFERS[kind] = dayKey(); try { localStorage.setItem('am_offer', JSON.stringify(OFFERS)); } catch (e) { }
+  offerLast = performance.now();
+  const el = $('offer'); el.innerHTML = ''; const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; el.appendChild(e); return e; };
+  h('div', 'ok', o.k); h('h4', '', o.t); if (o.d) h('p', '', o.d);
+  if (o.lines) { const l = h('div', 'ol'); for (const [a, sub, pr] of o.lines) { const r = document.createElement('div'); const L = document.createElement('span'); L.textContent = a; if (sub) { const sm = document.createElement('small'); sm.textContent = sub; L.appendChild(sm); } const P = document.createElement('b'); P.textContent = pr; r.append(L, P); l.appendChild(r); } }
+  const ob = h('div', 'ob'); const close = () => { el.classList.remove('on'); setTimeout(() => el.classList.add('hide'), 450); };
+  const b2 = document.createElement('button'); b2.textContent = o.alt || '稍後再說'; b2.onclick = () => { snd('click'); close(); };
+  const b1 = document.createElement('button'); b1.className = 'pri'; b1.textContent = o.cta; b1.onclick = () => { snd('click'); close(); o.fn(); };
+  ob.append(b2, b1); if (o.note) h('div', 'on2', o.note);
+  el.classList.remove('hide'); void el.offsetWidth; el.classList.add('on'); snd('chime');
+  clearTimeout(offerT); offerT = setTimeout(close, 16000);
+}
+function offerSociety() {
+  if (memberActive()) return;
+  offer('society', { k: 'AROMAKER SOCIETY', t: '成為會員，倫敦為你多開一扇門', d: '會員權益在官網與這個世界同步生效。',
+    lines: [['Stylish', '線上會員沙龍 · 會員設計費 · 莊園 8 畦花圃', '£12／月'], ['Premier', '編號 Passport · 每年 2 份設計簡報 · 莊園 12 畦', '£39／月'], ['Private Circle', '邀請制 · 年度專屬訂製計畫', '£3,600 起']],
+    cta: '查看會員方案', fn: () => openExternal(siteUrl('/membership')), note: '年繳 Stylish £120、Premier £390 · 以 Stripe 英鎊付款' });
+}
+function offerCommission(kinds) {
+  const t = tierIdx(), tn = ['訪客價', 'Stylish 會員價', 'Premier 會員價', 'Private Circle 價'][t];
+  const rows = Object.entries(DFEE).filter(([k]) => !kinds || kinds.includes(k)).map(([, [n, fees]]) => [`${n}設計委託`, tn, GBP(fees[t])]);
+  offer('commission', { force: true, k: 'AROMAKER ATELIER', t: '把這套造型做成你的', d: '設計師依你試穿的單品，為你畫出專屬設計稿。', lines: rows,
+    cta: '委託設計', fn: () => $('fitBrief') ? $('fitBrief').click() : openExternal(UK + '/?view=atelier'), note: t === 2 ? 'Premier 可改用年度設計簡報額度' : '打樣、製作與運送另行報價' });
+}
+function offerBoutique() {
+  offer('boutique', { k: 'THE BOUTIQUE', t: '今晚的精選', d: '購物中心的品牌現貨，結帳走官方商店。',
+    lines: [['Nocturne Discovery Set', '夜間香氛探索組', '£95'], ['Private Atelier Gift', '私人工坊禮盒', '£145']],
+    cta: '前往官方精品', fn: () => openExternal(siteUrl('/official-fragrances')) });
 }
 /* ---------------- AROMAKER Atelier smart fitting mirror ---------------- */
 const LOOK = [
@@ -1632,7 +1673,7 @@ async function fitGo() {
   if (!MEM.user) { toast('請先登入會員帳號'); location.href = siteUrl('/login'); return; }
   if (!FIT.consent) { toast('請先勾選照片使用同意'); return; }
   FIT.busy = true; renderFitting();
-  try { const r = await trpcCall('fitting.tryOn', { photo: FIT.photo, pieces: FIT.picks, consent: true }); FIT.result = r.url; snd('fanfare'); toast('試穿完成'); }
+  try { const r = await trpcCall('fitting.tryOn', { photo: FIT.photo, pieces: FIT.picks, consent: true }); FIT.result = r.url; snd('fanfare'); setTimeout(() => offerCommission([...new Set(FIT.picks.map(id => ({ garment: 'clothing', jewel: 'jewellery', jewellery: 'jewellery', watch: 'watch' })[LOOK.find(x => x[0] === id)[1]]).filter(Boolean))]), 2500); toast('試穿完成'); }
   catch (e) { toast(e.message || '試穿暫時失敗，請稍後再試'); }
   FIT.busy = false; renderFitting();
 }
@@ -1735,7 +1776,7 @@ function openShop(kind) {
 /* ---------------- scenes ---------------- */
 function setScene(sc) {
   if (ML.video) { if (sc === 'mall') ML.video.play().catch(() => { }); else ML.video.pause(); }
-  cur = sc; const s = sceneOf(sc); try { applyTime(S.t); } catch (e) { }
+  cur = sc; if (sc === 'mall') setTimeout(() => { if (cur === 'mall') offerBoutique(); }, 9000); const s = sceneOf(sc); try { applyTime(S.t); } catch (e) { }
   renderPass.scene = s; gtao.scene = s;
   sun.castShadow = sc === 'city';
   $('aiFeed').classList.toggle('hide', sc !== 'office'); if (sc === 'office') renderFeed();
@@ -2051,7 +2092,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

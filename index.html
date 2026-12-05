@@ -343,6 +343,34 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
   #quest{top:calc(154px + var(--sat))!important}
   #orbs,#rank{transform:scale(.92);transform-origin:left top}
 }
+
+/* ── premium: line icons, branded scene veil, concierge offer card ── */
+#dock i svg{display:block;margin:0 auto;color:#e6cf9c;filter:drop-shadow(0 1px 2px rgba(0,0,0,.35))}
+#dock button.on i svg,#dock button:hover i svg{color:#fff3d6}
+#dock button span{letter-spacing:.08em}
+#fade .fmark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.96);display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0;transition:opacity .35s .1s,transform .6s cubic-bezier(.2,.7,.2,1)}
+#fade.on .fmark{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#fade .fmark b{font:500 18px "Cormorant Garamond",serif;letter-spacing:.42em;color:#f1dfb4;margin-left:.42em}
+#fade .fmark span{font:500 9px "Noto Sans TC",sans-serif;letter-spacing:.6em;color:#bda26e;margin-left:.6em}
+#fade .fmark em{display:block;width:120px;height:1px;margin-top:10px;background:linear-gradient(90deg,transparent,#e9cf96,transparent);transform-origin:center;animation:fline 1.2s ease-in-out infinite}
+@keyframes fline{0%,100%{transform:scaleX(.25);opacity:.4}50%{transform:scaleX(1);opacity:1}}
+#offer{position:fixed;left:50%;bottom:calc(96px + var(--sab));transform:translate(-50%,16px);width:min(420px,92vw);z-index:46;opacity:0;transition:opacity .45s,transform .6s cubic-bezier(.2,.8,.2,1);
+  padding:18px 18px 14px;border-radius:18px;color:#f3e8cf;background:linear-gradient(160deg,rgba(20,38,33,.96),rgba(10,22,19,.97));
+  border:1px solid transparent;background-clip:padding-box;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,236,190,.14)}
+#offer::before{content:"";position:absolute;inset:-1px;border-radius:19px;padding:1px;background:linear-gradient(135deg,#f6e2ad,#8c6b33 40%,#f1d9a0 70%,#7a5a28);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+#offer.on{opacity:1;transform:translate(-50%,0)}
+#offer .ok{font:600 10.5px "Noto Sans TC",sans-serif;letter-spacing:.32em;color:#c9ab6e}
+#offer h4{margin:4px 0 2px;font:500 23px "Cormorant Garamond","Noto Serif TC",serif;letter-spacing:.03em;color:#fbf0d6}
+#offer p{margin:0 0 10px;font-size:13px;line-height:1.55;color:#d9ccb0}
+#offer .ol{display:grid;gap:6px;margin:0 0 12px}
+#offer .ol div{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:8px 11px;border-radius:10px;background:rgba(255,240,205,.05);border:1px solid rgba(233,207,150,.16);font-size:13px}
+#offer .ol div small{display:block;font-size:11px;color:#b7a985;margin-top:2px}
+#offer .ol div b{font:600 15px "Cormorant Garamond",serif;color:#f1d9a0;white-space:nowrap}
+#offer .ob{display:flex;gap:8px}
+#offer .ob button{flex:1;padding:11px 10px;border-radius:999px;font:600 13px "Noto Sans TC",sans-serif;letter-spacing:.06em;cursor:pointer;border:1px solid rgba(233,207,150,.45);background:transparent;color:#f1e2bd}
+#offer .ob button.pri{background:linear-gradient(180deg,#f3dca6,#c9a25e);color:#1f1a10;border-color:transparent;box-shadow:0 6px 18px rgba(201,162,94,.35)}
+#offer .on2{font-size:10.5px;color:#9f9479;margin-top:9px;text-align:center}
+@media (max-width:760px){#offer{bottom:calc(214px + var(--sab))}}
 </style>
 </head>
 <body>
@@ -390,12 +418,12 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 
 <div id="scrim" class="hide"></div>
 <nav id="dock" class="glass" aria-label="主選單">
-  <button data-k="go"><i>🧭</i><span>傳送</span></button>
-  <button data-k="mall"><i>🛍️</i><span>商場</span></button>
-  <button data-k="fit"><i>🪞</i><span>試衣鏡</span></button>
-  <button data-k="bag"><i>👜</i><span>購物袋</span><em id="dockBag" style="display:none">0</em></button>
-  <button data-k="vip"><i>👑</i><span>會員</span></button>
-  <button data-k="me"><i>⚙️</i><span>設定</span></button>
+  <button data-k="go"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg></i><span>傳送</span></button>
+  <button data-k="mall"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 016 0V8"/></svg></i><span>商場</span></button>
+  <button data-k="fit"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="16" rx="5"/><path d="M12 18.5v3M9 21.5h6"/><path d="M10 7l2-2"/></svg></i><span>試衣鏡</span></button>
+  <button data-k="bag"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9h12l-1.2 11H7.2z"/><path d="M9 9a3 3 0 016 0"/><path d="M9 12.5h.01M15 12.5h.01"/></svg></i><span>購物袋</span><em id="dockBag" style="display:none">0</em></button>
+  <button data-k="vip"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8l4 3.5L12 5l4.5 6.5 4-3.5-1.8 10H5.3z"/><path d="M5.5 20.5h13"/></svg></i><span id="dockVip">會員</span></button>
+  <button data-k="me"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></i><span>設定</span></button>
 </nav>
 <section id="pQuick" class="panel glass hide" role="dialog" aria-label="快速傳送"><button class="x" data-close aria-label="關閉">×</button><h2>快速傳送</h2><div class="sub">一鍵直達商場、試衣鏡與各項功能</div><div id="quickBody"></div></section>
 <section id="pFit" class="panel glass hide" role="dialog" aria-label="智慧試衣鏡"><button class="x" data-close>×</button><h2>AROMAKER Atelier · 智慧試衣鏡</h2><div class="sub">上傳你的照片，試穿禮服、珠寶與腕錶</div><div id="fitBody"></div></section>
@@ -452,7 +480,8 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 <section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>AROMAKER 倫敦會員</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 營運模擬（示意情境）</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
-<div id="fade"></div>
+<div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
+<div id="offer" class="hide" role="dialog" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
 <script src="app.js"></script>
 </body>
