@@ -377,6 +377,31 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 .bagfoot .ptsuse b{color:#f1d9a0;font-family:"Cormorant Garamond",serif;font-size:15px}
 .bagfoot .ptsuse small{grid-column:2/4;color:#b9ab88;font-size:11px}
 .bagfoot .ptsearn{display:block;margin:6px 0 2px;color:#d8c69b}.bagfoot .ptsearn b{color:#f1d9a0}
+
+#shot .shotb{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}#shot .shotb .cta{flex:1;min-width:90px}
+#coach{position:fixed;left:50%;top:calc(18% + var(--sat));transform:translate(-50%,-8px);max-width:min(340px,86vw);z-index:44;padding:12px 18px;border-radius:16px;text-align:center;
+  font:500 14px/1.55 "Noto Sans TC",sans-serif;color:#fbf0d6;background:rgba(12,26,22,.88);border:1px solid rgba(233,207,150,.5);box-shadow:0 14px 40px rgba(0,0,0,.45);
+  opacity:0;pointer-events:none;transition:opacity .5s,transform .6s cubic-bezier(.2,.8,.2,1);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#coach.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#coach::before{content:"✦ ";color:#e9cf96}
+
+#greet{position:fixed;inset:0;z-index:47;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at center,rgba(8,16,14,.78),rgba(5,10,9,.94));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);opacity:0;transition:opacity .6s}
+#greet.on{opacity:1}
+#greet>*{max-width:360px}
+#greet{flex-direction:column;text-align:center;color:#f6ead0}
+#greet .gk{font:500 10px "Noto Sans TC",sans-serif;letter-spacing:.5em;color:#c9ab6e;margin-left:.5em}
+#greet h3{margin:10px 0 18px;font:500 30px/1.25 "Cormorant Garamond","Noto Serif TC",serif;color:#fff5dc;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+#greet .gclock{display:flex;gap:28px;justify-content:center;margin-bottom:18px}
+#greet .gclock div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 18px;border-radius:14px;border:1px solid rgba(233,207,150,.35);background:rgba(12,26,22,.6)}
+#greet .gclock b{font:500 26px "Cormorant Garamond",serif;letter-spacing:.06em;color:#f1d9a0}
+#greet .gclock span{font-size:11px;letter-spacing:.3em;color:#bfae86}
+#greet .gline{margin:0 0 10px;font:italic 400 17px/1.6 "Cormorant Garamond","Noto Serif TC",serif;color:#f3e6c8}
+#greet .gvisit{font-size:12px;color:#bfae86;margin-bottom:20px;letter-spacing:.06em}
+#greet .cta{min-width:220px}
+#greet .glang{position:absolute;top:calc(18px + var(--sat));right:calc(18px + var(--sar));background:rgba(12,26,22,.7);border:1px solid rgba(233,207,150,.45);color:#f1e2bd;border-radius:999px;padding:6px 14px;font:500 12px "Noto Sans TC",sans-serif;cursor:pointer}
+#greet h3,#greet .gclock,#greet .gline,#greet .gvisit,#greet .cta{transform:translateY(10px);opacity:0;transition:transform .8s cubic-bezier(.2,.8,.2,1),opacity .8s}
+#greet.on h3{transition-delay:.1s}#greet.on .gclock{transition-delay:.25s}#greet.on .gline{transition-delay:.45s}#greet.on .gvisit{transition-delay:.6s}#greet.on .cta{transition-delay:.75s}
+#greet.on h3,#greet.on .gclock,#greet.on .gline,#greet.on .gvisit,#greet.on .cta{transform:none;opacity:1}
 </style>
 </head>
 <body>
@@ -475,7 +500,7 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
   <div class="ib"><button id="introMute" aria-label="聲音">🔊</button><button id="introSkip">略過 ›</button></div><div class="ip"><i id="introBar"></i></div><div class="it" id="introTap">點一下開始播放</div></section>
 <section id="photo" class="hide"><div class="fr"></div><div class="pl"><svg viewBox="0 0 46 60" width="22" height="28"><use href="#em"/></svg><b>AROMAKER LONDON</b><small id="phPlace"></small></div><button id="phExit" aria-label="離開拍照">✕</button><button id="phShoot" aria-label="拍照"></button><div class="ht">拖曳轉換角度 · 按表情擺姿勢</div></section>
 <div id="flash"></div>
-<section id="shot" class="hide"><div class="card glass"><img id="shotImg" alt="AROMAKER LONDON 照片"><p>長按圖片即可儲存或分享</p><button class="cta gold" id="shotX">繼續拍照</button></div></section>
+<section id="shot" class="hide"><div class="card glass"><img id="shotImg" alt="AROMAKER LONDON 照片"><div class="shotb"><button class="cta gold" id="shotShare">分享</button><button class="cta" id="shotSave">儲存</button><button class="cta" id="shotX">繼續拍照</button></div></div></section>
 <section id="chap" class="hide"><div class="w"><div class="k" id="chK"></div><div class="t" id="chT"></div><div class="e" id="chE"></div><div class="ln"></div><div class="d" id="chD"></div></div></section>
 <section id="pf" class="hide"><div class="card glass"><button class="x" id="pfClose" aria-label="關閉">×</button>
   <div id="pfMain"><h2>AROMAKER 調香吧</h2><div class="sub">選擇前調、中調、基調，調一瓶只屬於你的香水</div>
@@ -487,8 +512,10 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 營運模擬（示意情境）</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
+<div id="coach" role="status"></div>
+<section id="greet" class="hide" role="dialog" aria-label="Welcome"></section>
 <div id="offer" class="hide" role="dialog" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1796492522"></script>
+<script src="app.js?v=1796542443"></script>
 </body>
 </html>

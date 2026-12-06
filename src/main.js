@@ -211,7 +211,7 @@ addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 let camYaw = PI, camPitch = .28, camDist = innerWidth < innerHeight ? 5.2 : 4.3, camDistCur = 4.3, lastDrag = -10;
 const drags = new Map();
-canvas.addEventListener('pointerdown', (e) => { canvas.focus(); drags.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId); ensureAudio(); });
+canvas.addEventListener('pointerdown', (e) => { canvas.focus(); drags.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), multi: drags.size > 0 }); canvas.setPointerCapture(e.pointerId); ensureAudio(); });
 canvas.addEventListener('pointermove', (e) => {
   const d = drags.get(e.pointerId); if (!d) return;
   if (drags.size === 2) { // pinch
@@ -221,7 +221,8 @@ canvas.addEventListener('pointermove', (e) => {
   const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
   const k = TOUCH ? 1.5 : 1; camYaw -= dx * .0048 * k; camPitch = clamp(camPitch + dy * .0036 * k, -.2, 1.2); lastDrag = clock.elapsedTime;
 });
-const endDrag = (e) => drags.delete(e.pointerId);
+const endDrag = (e) => { const d = drags.get(e.pointerId); drags.delete(e.pointerId);
+  if (e.type === 'pointerup' && d && !d.multi && !drags.size && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 10 && performance.now() - d.t0 < 400) tapTo(e.clientX, e.clientY); };
 canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('wheel', (e) => { camDist = clamp(camDist * (1 + Math.sign(e.deltaY) * .1), 2.2, 12); e.preventDefault(); }, { passive: false });
 { const j = $('joy'), knob = j.querySelector('i'); let id = null;
@@ -236,6 +237,27 @@ canvas.addEventListener('wheel', (e) => { camDist = clamp(camDist * (1 + Math.si
   $('bEmo').onclick = () => doEmote();
   $('quest').onclick = () => { if (TOUCH) $('quest').classList.toggle('open'); };
 }
+
+/* ---------------- tap to walk: tap the ground to stroll there; tap a person, shop or spot to walk over and open it ---------------- */
+const tapRay = new THREE.Raycaster(), tapNdc = new THREE.Vector2(), tapPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), tapHit = new THREE.Vector3(), tapV = new THREE.Vector3();
+const tapMark = new THREE.Mesh(new THREE.RingGeometry(.22, .3, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: 0xffe2a6, transparent: true, opacity: 0, depthWrite: false, toneMapped: false }));
+tapMark.renderOrder = 19; let tapMarkT = 9;
+function tapTo(cx, cy) {
+  if (!inGame || !player || dlgOpen || panelOpen() || ride || cutscene || document.body.classList.contains('photo') || (autoWalk && !autoWalk.tap)) return;
+  const r = canvas.getBoundingClientRect(); tapNdc.set((cx - r.left) / r.width * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  const p = player.g.position; let pick = null, best = 52;
+  for (const it of INTER) { if (it.scene !== cur || (it.ok && !it.ok())) continue; const q = it.pos(); tapV.set(q.x, (q.y || 0) + 1.1, q.z).project(camera); if (tapV.z > 1) continue;
+    const sx = (tapV.x + 1) / 2 * r.width + r.left, sy = (1 - tapV.y) / 2 * r.height + r.top, dpx = Math.hypot(sx - cx, sy - cy); if (dpx < best && Math.hypot(q.x - p.x, q.z - p.z) < 40) { best = dpx; pick = it; } }
+  let tx, tz;
+  if (pick) { const q = pick.pos(), dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz) || 1, stand = Math.min(pick.r * .55, 1.1); tx = q.x + dx / d * stand; tz = q.z + dz / d * stand; }
+  else { tapRay.setFromCamera(tapNdc, camera); tapPlane.constant = -(player.onRing ? player.y : 0); if (!tapRay.ray.intersectPlane(tapPlane, tapHit)) return; tx = tapHit.x; tz = tapHit.z; if (Math.hypot(tx - p.x, tz - p.z) > 45) return; }
+  const sc = sceneOf(cur); if (tapMark.parent !== sc) sc.add(tapMark); tapMark.position.set(tx, (player.onRing ? player.y : 0) + .03, tz); tapMarkT = 0;
+  const dist = Math.hypot(tx - p.x, tz - p.z);
+  if (pick && dist < pick.r * .9) { snd('click'); pick.act(); return; }
+  autoWalk = { to: new THREE.Vector2(tx, tz), t: 0, max: dist / 2.6 + 2.5, tap: true, spd: dist > 7 ? 3.4 : 2.2, then: pick ? () => { const q = pick.pos(), pp = player.g.position; if (!dlgOpen && !panelOpen() && Math.hypot(q.x - pp.x, q.z - pp.z) < pick.r) { snd('click'); pick.act(); } } : null };
+  snd('click'); try { navigator.vibrate && navigator.vibrate(8); } catch (e) { }
+}
+function updateTapMark(dt) { if (tapMarkT > 1.2) { tapMark.material.opacity = 0; return; } tapMarkT += dt; const k = tapMarkT / 1.2; tapMark.scale.setScalar(1 + k * 1.6); tapMark.material.opacity = .9 * (1 - k); }
 
 /* ---------------- player ---------------- */
 let player = null, cur = 'city', inGame = false, ride = null;
@@ -281,6 +303,7 @@ function updatePlayer(dt) {
     if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
     if (joy.on) { ix = joy.x; iz = joy.y; }
   }
+  if (autoWalk && autoWalk.tap && (ix || iz)) autoWalk = null;
   let mag = Math.min(1, Math.hypot(ix, iz));
   const run = !locked && (keys.ShiftLeft || keys.ShiftRight || runToggle || (joy.on && mag > .96));
   fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw)); right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
@@ -290,7 +313,7 @@ function updatePlayer(dt) {
   const tv = dir.multiplyScalar(top * mag);
   if (cutscene) tv.set(0, 0, 0);
   if (autoWalk) { autoWalk.t += dt; const dx = autoWalk.to.x - p.x, dz = autoWalk.to.y - p.z, d = Math.hypot(dx, dz);
-    if (d < .18 || autoWalk.t > autoWalk.max) { const f = autoWalk.then; autoWalk = null; if (f) f(); } else tv.set(dx / d * 1.55, 0, dz / d * 1.55); }
+    if (d < .18 || autoWalk.t > autoWalk.max) { const f = autoWalk.then; autoWalk = null; if (f) f(); } else { const v = autoWalk.spd || 1.55; tv.set(dx / d * v, 0, dz / d * v); } }
   const acc = player.grounded ? 10 : 2.5;
   player.vel.x = damp(player.vel.x, tv.x, acc, dt); player.vel.z = damp(player.vel.z, tv.z, acc, dt);
   const sp = Math.hypot(player.vel.x, player.vel.z);
@@ -893,19 +916,27 @@ function updateTrail(t, tg) {
 }
 // photo mode: hide the UI, frame the shot with the brand mark, and keep a picture
 const PLACE = { city: '紫藤大道 · Wisteria Boulevard', lobby: 'A 塔 · 1F 大廳', office: 'AI 總部 · 8F', mall: '泰晤士河畔購物中心', cabin: 'A 塔電梯', estate: '科茲窩 · AROMAKER 香料莊園' };
+function coach(t) { const el = $('coach'); if (!el) return; el.textContent = t; el.classList.add('on'); clearTimeout(coach.t); coach.t = setTimeout(() => el.classList.remove('on'), 6500); el.onclick = () => el.classList.remove('on'); }
 function photoMode(on) { document.body.classList.toggle('photo', on); $('photo').classList.toggle('hide', !on); if (on) { $('phPlace').textContent = PLACE[cur] || 'AROMAKER LONDON'; closePanels(); snd('click'); } }
+const SHOT = { blob: null };
+async function shareShot() {
+  const b = SHOT.blob; if (!b) return; const f = new File([b], `AROMAKER-London-${Date.now()}.jpg`, { type: 'image/jpeg' });
+  try { if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: 'AROMAKER LONDON', text: '我在 AROMAKER 倫敦世界拍的照片 · www.aromaker.com' }); dayEv('share'); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  saveShot();
+}
+function saveShot() { const b = SHOT.blob; if (!b) return; const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `AROMAKER-London-${new Date().toISOString().slice(0, 10)}.jpg`; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); toast('照片已儲存'); }
 function takePhoto() {
   try { renderNow(); const src = renderer.domElement, w = src.width, h = src.height, c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src, 0, 0);
     const k = Math.min(w, h) / 400, m = 16 * k; g.strokeStyle = 'rgba(241,223,180,.9)'; g.lineWidth = 2 * k; g.strokeRect(m, m, w - m * 2, h - m * 2);
     const gr = g.createLinearGradient(0, h - 120 * k, 0, h); gr.addColorStop(0, 'rgba(8,20,18,0)'); gr.addColorStop(1, 'rgba(8,20,18,.75)'); g.fillStyle = gr; g.fillRect(0, h - 120 * k, w, 120 * k);
     T.drawEmblem(g, w / 2 - 10 * k, h - 96 * k, 30 * k, '#f1dfb4'); g.fillStyle = '#f1dfb4'; g.textAlign = 'center'; g.font = `500 ${18 * k}px "Cormorant Garamond",Georgia,serif`; g.fillText('A R O M A K E R   L O N D O N', w / 2, h - 46 * k);
     g.font = `${9 * k}px "Noto Sans TC",sans-serif`; g.fillStyle = 'rgba(241,223,180,.8)'; g.fillText(`${PLACE[cur] || ''}  ·  ${new Date().toLocaleDateString('zh-TW')}`, w / 2, h - 28 * k);
-    $('shotImg').src = c.toDataURL('image/jpeg', .9); c.width = c.height = 1; $('shot').classList.remove('hide');
+    $('shotImg').src = c.toDataURL('image/jpeg', .9); c.toBlob((b) => { SHOT.blob = b; c.width = c.height = 1; }, 'image/jpeg', .9); $('shot').classList.remove('hide');
     $('flash').classList.remove('on'); void $('flash').offsetWidth; $('flash').classList.add('on'); snd('chime');
     ST.photos = (ST.photos || 0) + 1; save(); renderQuests(); dayEv('photo');
   } catch (e) { toast('拍照失敗，請再試一次'); }
 }
-if ($('bPhoto')) { $('bPhoto').onclick = () => photoMode(true); $('phExit').onclick = () => photoMode(false); $('phShoot').onclick = takePhoto; $('shotX').onclick = () => $('shot').classList.add('hide'); }
+if ($('bPhoto')) { $('bPhoto').onclick = () => photoMode(true); $('phExit').onclick = () => photoMode(false); $('phShoot').onclick = takePhoto; $('shotX').onclick = () => $('shot').classList.add('hide'); if ($('shotShare')) $('shotShare').onclick = shareShot; if ($('shotSave')) $('shotSave').onclick = saveShot; }
 /* ======== MEMBERSHIP · A-POINTS · DAILY · VANITY · INVITE · BESPOKE ======== */
 // tiers follow the real AROMAKER memberships (Stripe plans on www.aromaker.com): none / stylish / premier / elite
 const TIERS = [['訪客', 'Guest', 3, 0], ['Stylish 會員', 'Stylish', 5, 0], ['Premier 會員', 'Premier', 8, 0], ['Private Circle', 'Private Circle', 10, 0]];
@@ -1013,7 +1044,7 @@ function plantChooser(i) {
 }
 function plantAt(i, k) { const F = farm(), D = PLANTS[k]; if (D.rare) { F.rare = F.rare || {}; if ((F.rare[k] || 0) > 0) F.rare[k]--; else if (F.seeds > 0) F.seeds--; else return; } F.plots[i] = { p: k, t0: Date.now(), care: [dayKey()] }; save(); syncPlots(); snd('chime'); burst(new THREE.Vector3(ES.plots[i].x, .6, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 24); dayEv('farm'); farmXP(5); toast(`種下${D.n}，${D.days} 天後收成`); }
 function plotAct(i) {
-  if (i >= plotCap()) { const need = PLOTS_BY_TIER.findIndex(n => n > i); say('Thomas', '莊園園丁', [`這一畦要 ${TIERS[need][0]}才能使用。`, '會員的花園更大，每月還會收到稀有種子。'], [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl('/membership')) }, { t: '好的', pri: false }]); return; }
+  if (i >= plotCap()) { const need = PLOTS_BY_TIER.findIndex(n => n > i); say('Thomas', '莊園園丁', [`這一畦要 ${TIERS[need][0]}才能使用。`, '會員的花園更大，每月還會收到稀有種子。'], [{ t: '查看會員方案', pri: true, fn: () => openExternal(siteUrl(memberActive() ? '/membership' : '/membership-guide')) }, { t: '好的', pri: false }]); return; }
   const F = farm(), P = F.plots[i]; if (!P) { plantChooser(i); return; }
   const st = plotState(i), D = PLANTS[P.p];
   if (st.ready) { const g = plotGrade(P); F.crops.push({ p: P.p, g, d: dayKey() }); F.plots[i] = null; F.harvests = (F.harvests || 0) + 1; save(); syncPlots(); snd('fanfare'); burst(new THREE.Vector3(ES.plots[i].x, .8, ES.plots[i].z), new THREE.Color(NOTES[D.note][3]).getHex(), 60); farmXP(30); renderQuests(); toast(`收成 ${g} 級${D.n}！帶到蒸餾穀倉做成香精`); return; }
@@ -1245,7 +1276,7 @@ function renderMember() {
       c.querySelector('b').textContent = P.n; c.querySelector('.pkh span').textContent = 'AROMAKER MEMBERSHIP'; c.querySelector('.pkp').textContent = P.p;
       for (const f of P.f) { const li = document.createElement('li'); li.textContent = f; c.querySelector('.pkf').append(li); } for (const f of P.w) { const li = document.createElement('li'); li.textContent = f; c.querySelector('.pkg').append(li); } }
     h('div', 'bnote', '三種會員目前皆為線上服務，不含實體門市預約與實體活動；實體商品與配送另行購買。月繳 Premier 的設計簡報於連續付款滿 3 個月與 9 個月後開放，年繳自啟用起適用。');
-    { const row = h('div', 'mlinks'); const a2 = document.createElement('a'); a2.className = 'cta gold'; a2.textContent = memberActive() ? '管理會員方案' : '查看並加入會員'; a2.href = siteUrl('/membership'); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); if (!MEM.user) { const b2 = document.createElement('a'); b2.className = 'cta dark'; b2.textContent = '會員登入'; b2.href = siteUrl('/login'); b2.target = onSite ? '_self' : '_blank'; b2.rel = 'noopener'; row.append(b2); } }
+    { const row = h('div', 'mlinks'); const a2 = document.createElement('a'); a2.className = 'cta gold'; a2.textContent = memberActive() ? '管理會員方案' : '查看並加入會員'; a2.href = siteUrl(memberActive() ? '/membership' : '/membership-guide'); a2.target = onSite ? '_self' : '_blank'; a2.rel = 'noopener'; row.append(a2); if (!MEM.user) { const b2 = document.createElement('a'); b2.className = 'cta dark'; b2.textContent = '會員登入'; b2.href = siteUrl('/login'); b2.target = onSite ? '_self' : '_blank'; b2.rel = 'noopener'; row.append(b2); } }
   } else if (memTab === 'card') {
     const card = h('div', `mcard t${ti}`); card.innerHTML = `<div class="mt"><svg viewBox="0 0 46 60" width="20" height="26"><use href="#em"/></svg><span>AROMAKER LONDON</span></div><div class="mn"></div><div class="mtier"></div><div class="mno"></div>`;
     card.querySelector('.mn').textContent = ST.nick || (MEM.user && MEM.user.name) || '倫敦訪客'; card.querySelector('.mtier').textContent = `${T0[0]} · ${T0[1]}`; card.querySelector('.mno').textContent = `No. ${memberCode()}`;
@@ -1580,10 +1611,55 @@ function dockSet(k) { document.querySelectorAll('#dock button').forEach(b => b.c
 function wireDock() {
   const act = { go: openQuick, mall: () => travel(QUICK()[1].p), fit: () => { const q = QUICK()[2]; if (cur === 'mall' && ML.spots.mirror && player.g.position.distanceTo(ML.spots.mirror) < 6) openFitting(); else travel(q.p); }, bag: () => openBag(), vip: () => openMember('perks'), me: () => togglePanel('pSet') };
   document.querySelectorAll('#dock button').forEach(b => b.onclick = () => { snd('click'); dockSet(b.dataset.k); act[b.dataset.k](); });
-  setInterval(() => { const v = $('dockVip'); if (v) v.textContent = memberActive() ? '會員' : '加入會員'; }, 1500);
+  setInterval(() => { const v = $('dockVip'); if (v) v.textContent = memberActive() ? L('會員', 'Member') : L('加入會員', 'Join'); }, 1500);
   setInterval(() => { const n = bagCount(); const bd = $('dockBag'); if (bd) { bd.textContent = n; bd.style.display = n ? '' : 'none'; } }, 800);
 }
 
+
+/* ---------------- a daily welcome between London and Taipei: real local times, the visitor's name, one line for today ---------------- */
+const isEN = () => (ST.lang ? ST.lang === 'en' : !/^zh/i.test(navigator.language || 'zh'));
+const L = (zh, en) => isEN() ? en : zh;
+const DAY_LINES = [
+  ['倫敦的霧散得慢，正好讓你慢慢挑。', 'London fog lifts slowly, which suits a slow choice.'],
+  ['好的香氣不必大聲，靠近的人自然會記得。', 'A good scent never needs to be loud; those close to you will remember.'],
+  ['今天穿一件讓你想走遠一點的衣服。', 'Wear something today that makes you want to walk a little further.'],
+  ['台北的雨和倫敦的雨，聞起來其實很像。', 'Rain in Taipei and rain in London smell more alike than you think.'],
+  ['鳶尾根要等上好幾年，值得的東西都不急。', 'Orris root takes years to ripen; worthwhile things are rarely in a hurry.'],
+  ['你的品味，就是你最安靜的自我介紹。', 'Your taste is the quietest way to introduce yourself.'],
+  ['在泰晤士河邊停一下，什麼都不買也很好。', 'Pause by the Thames. Buying nothing is perfectly fine too.'],
+  ['一點點佛手柑，就能讓星期一亮起來。', 'A touch of bergamot can brighten a Monday.'],
+  ['被記得的不是香水的名字，而是你出現的那一刻。', 'People remember the moment you arrived, not the name of the perfume.'],
+  ['給自己留一個只屬於你的味道。', 'Keep one scent that belongs only to you.'],
+  ['好的西裝和好的香氣一樣，都是為了讓你更像你。', 'A good suit and a good scent do the same job: make you more yourself.'],
+  ['今晚的倫敦，燈會為你多亮一會兒。', 'Tonight, London keeps its lights on a little longer for you.'],
+  ['慢慢逛，莊園的花不會跑掉。', 'Take your time; the estate flowers are not going anywhere.'],
+  ['從台北到倫敦，九千多公里，一步就到。', 'Over nine thousand kilometres from Taipei to London, and here in a single step.'],
+];
+const clockIn = (tz) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()); } catch (e) { return '--:--'; } };
+function greetPart() { const hh = +clockIn(isEN() ? 'Europe/London' : 'Asia/Taipei').slice(0, 2); return hh < 5 ? L('夜深了', 'Good evening') : hh < 12 ? L('早安', 'Good morning') : hh < 18 ? L('午安', 'Good afternoon') : L('晚安', 'Good evening'); }
+function applyLang() {
+  const dock = { go: ['傳送', 'Travel'], mall: ['商場', 'Mall'], fit: ['試衣鏡', 'Mirror'], bag: ['購物袋', 'Bag'], me: ['設定', 'Settings'] };
+  document.querySelectorAll('#dock button').forEach((b) => { const k = b.dataset.k, sp = b.querySelector('span'); if (dock[k] && sp) sp.textContent = L(...dock[k]); });
+  const v = $('dockVip'); if (v) v.textContent = memberActive() ? L('會員', 'Member') : L('加入會員', 'Join');
+  if ($('shotShare')) { $('shotShare').textContent = L('分享', 'Share'); $('shotSave').textContent = L('儲存', 'Save'); $('shotX').textContent = L('繼續拍照', 'Keep shooting'); }
+  document.documentElement.lang = isEN() ? 'en-GB' : 'zh-Hant-TW';
+}
+function greet(force) {
+  const today = dayKey();
+  if (!force && ST.greetDay === today) return;
+  if (cutscene || dlgOpen || panelOpen() || !inGame) { setTimeout(() => greet(force), 2500); return; }
+  if (ST.greetDay !== today) { ST.visitDays = (ST.visitDays || 0) + 1; ST.greetDay = today; save(); }
+  const el = $('greet'), nick = ST.nick || (MEM.user && MEM.user.name) || '', day = Math.floor(Date.now() / 864e5), line = DAY_LINES[day % DAY_LINES.length];
+  el.innerHTML = ''; const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; el.appendChild(e); return e; };
+  const lg = h('button', 'glang', isEN() ? '中文' : 'English'); lg.onclick = () => { ST.lang = isEN() ? 'zh' : 'en'; save(); applyLang(); greet(true); };
+  h('div', 'gk', 'AROMAKER LONDON');
+  h('h3', '', nick ? L(`${greetPart()}，${nick}。`, `${greetPart()}, ${nick}.`) : L(`${greetPart()}，歡迎來到倫敦。`, `${greetPart()}, and welcome to London.`));
+  const cl = h('div', 'gclock'); for (const [zh, en, tz] of [['倫敦', 'London', 'Europe/London'], ['台北', 'Taipei', 'Asia/Taipei']]) { const c = document.createElement('div'); const t = document.createElement('b'); t.textContent = clockIn(tz); const n = document.createElement('span'); n.textContent = L(zh, en); c.append(t, n); cl.appendChild(c); }
+  h('p', 'gline', isEN() ? `“${line[1]}”` : `「${line[0]}」`);
+  h('div', 'gvisit', ST.visitDays > 1 ? L(`這是你第 ${ST.visitDays} 天來到 AROMAKER 倫敦`, `Day ${ST.visitDays} of your AROMAKER London`) : L('第一次來？跟著地上的金色箭頭走就好', 'First visit? Just follow the golden arrows on the ground'));
+  const b = h('button', 'cta gold', L('開始今天的漫步', 'Begin today’s stroll')); b.onclick = () => { el.classList.remove('on'); snd('click'); setTimeout(() => el.classList.add('hide'), 500); };
+  el.classList.remove('hide'); void el.offsetWidth; el.classList.add('on'); snd('chime');
+}
 /* ---------------- estate seed shop: fixed-content seeds and the natural materials kit, paid through the official checkout ---------------- */
 let ESTATE_GOODS = null;
 async function loadEstateGoods() {
@@ -1601,7 +1677,7 @@ async function seedShop() {
   const opts = [{ t: '鳶尾根種子 · £8', pri: true, fn: () => buy('estate-seed-orris') }];
   if (t >= 2) opts.push({ t: '香草種子 · £5', pri: false, fn: () => buy('estate-seed-vanilla') });
   opts.push({ t: '天然原料試香組 · £35', pri: false, fn: () => buy('natural-materials-tasting-kit') });
-  if (!memberActive()) opts.push({ t: '查看會員方案', pri: false, fn: () => openExternal(siteUrl('/membership')) });
+  if (!memberActive()) opts.push({ t: '查看會員方案', pri: false, fn: () => openExternal(siteUrl(memberActive() ? '/membership' : '/membership-guide')) });
   opts.push({ t: '先逛逛', pri: false });
   say('Beatrice', '種子舖', lines, opts);
 }
@@ -1630,7 +1706,7 @@ function offerSociety() {
   if (memberActive()) return;
   offer('society', { k: 'AROMAKER SOCIETY', t: '成為會員，倫敦為你多開一扇門', d: '會員權益在官網與這個世界同步生效。',
     lines: [['Stylish', '線上會員沙龍 · 會員設計費 · 莊園 8 畦花圃', '£12／月'], ['Premier', '編號 Passport · 每年 2 份設計簡報 · 莊園 12 畦', '£39／月'], ['Private Circle', '邀請制 · 年度專屬訂製計畫', '£3,600 起']],
-    cta: '查看會員方案', fn: () => openExternal(siteUrl('/membership')), note: '年繳 Stylish £120、Premier £390 · 以 Stripe 英鎊付款' });
+    cta: '查看會員方案', fn: () => openExternal(siteUrl(memberActive() ? '/membership' : '/membership-guide')), note: '年繳 Stylish £120、Premier £390 · 以 Stripe 英鎊付款' });
 }
 function offerCommission(kinds) {
   const t = tierIdx(), tn = ['訪客價', 'Stylish 會員價', 'Premier 會員價', 'Private Circle 價'][t];
@@ -1641,7 +1717,7 @@ function offerCommission(kinds) {
 function offerBoutique() {
   offer('boutique', { k: 'THE BOUTIQUE', t: '今晚的精選', d: '購物中心的品牌現貨，結帳走官方商店。',
     lines: [['Nocturne Discovery Set', '夜間香氛探索組', '£95'], ['Private Atelier Gift', '私人工坊禮盒', '£145']],
-    cta: '前往官方精品', fn: () => openExternal(siteUrl('/official-fragrances')) });
+    cta: '逛旗艦店', fn: () => openShop('flagship') });
 }
 /* ---------------- AROMAKER Atelier smart fitting mirror ---------------- */
 const LOOK = [
@@ -1754,7 +1830,7 @@ function checkout() {
   if (perfume) lines.push('AROMAKER 香水可在官方商店購買，以英鎊結帳。');
   if (wear) lines.push('喜歡的服裝、珠寶與腕錶，可以到 aromaker.uk 設計工坊委託專屬設計。');
   const ch = [{ t: '收藏到梳妝間', pri: true, fn: () => placeOrder(c.slice()) }];
-  if (perfume) ch.push({ t: '前往官方商店', pri: false, fn: () => openExternal(siteUrl('/official-fragrances')) });
+  if (perfume) ch.push({ t: '前往官方商店', pri: false, fn: () => openShop('flagship') });
   if (wear) ch.push({ t: '委託設計', pri: false, fn: () => openExternal(UK + '/?view=atelier') });
   ch.push({ t: '再逛逛', pri: false });
   say('禮賓', 'AROMAKER LONDON', lines, ch);
@@ -2000,7 +2076,7 @@ let pendingStart = null;
 function startGame(fromTravel, opts = {}) {
   if (!worldReady) { pendingStart = () => startGame(fromTravel, opts); $('bEnter').textContent = '載入中…'; return; }
   pendingStart = null; $('bEnter').textContent = '進入世界';
-  ensureAudio(); inGame = true; document.body.classList.add('ingame'); setTimeout(renderQuests, 200); syncMembership();
+  ensureAudio(); inGame = true; document.body.classList.add('ingame'); applyLang(); setTimeout(() => greet(), 2500); if (!ST.tipTap) setTimeout(() => { if (!inGame) return; coach(TOUCH ? L('輕點地面就能走過去 · 點人物或店面會自動走去打開', 'Tap the ground to walk there · tap a person or shop to walk over and open it') : L('點地面就能走過去 · 點人物或店面會自動走去打開；也可以用 WASD', 'Click the ground to walk there · click a person or shop to open it · or use WASD')); ST.tipTap = 1; save(); }, 16000); setTimeout(renderQuests, 200); syncMembership();
   $('title').classList.add('hide'); $('hud').classList.remove('hide');
   if (TOUCH) { $('joy').classList.remove('hide'); $('tbtn').classList.remove('hide'); }
   if (!player) spawnPlayer();
@@ -2079,7 +2155,7 @@ function frame() {
     if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
     updateOrbs(t, dt); updateVault(t); updateMarker(t);
-    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateDlg(dt); updateAudio(dt);
+    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); updateDlg(dt); updateAudio(dt);
     if (frameNo % 2 === 0 && inGame) drawMini();
     // shadow camera follows
     const fp = inGame && player ? player.g.position : new THREE.Vector3(0, 0, -20);
@@ -2128,7 +2204,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { seedShop, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { greet, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {
