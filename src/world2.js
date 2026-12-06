@@ -301,6 +301,14 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   W.backdrop = (tex) => {
     const pw = 100, ph = pw * 4096 / 3411;
     const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, toneMapped: false, depthWrite: true, alphaTest: .02 });
+    // the painting is a dusk scene; regrade it live so it matches real daylight, night and rain
+    const U = { uDay: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 } }; W.backdropU = U;
+    m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.fragmentShader = 'uniform float uDay, uNight, uWet;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.299,.587,.114));
+        vec3 dayc = vec3(c.r * .78 + c.b * .05, c.g * 1.06 + c.r * .14, c.b * 1.04 + c.g * .04) * 1.22 + .035;
+        vec3 nightc = vec3(c.r * .42, c.g * .46, c.b * .7) + max(c - .72, 0.) * 1.6;
+        vec3 wetc = mix(vec3(l) * vec3(.86,.9,.96), c, .35) * .92;
+        c = mix(c, dayc, uDay); c = mix(c, nightc, uNight); c = mix(c, wetc, uWet * (1. - uNight * .5)); diffuseColor.rgb = c; }`); };
     const bd = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).translate(0, ph / 2 - 1.6, 0), m); bd.position.set(0, 0, -64); bd.renderOrder = -1; root.add(bd); W.backdropMesh = bd;
   };
   W.spots.flagship = new THREE.Vector3(2, 0, -40.5);

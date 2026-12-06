@@ -28,7 +28,7 @@ if (TOUCH) document.body.classList.add('touch');
 
 /* ---------------- settings & save ---------------- */
 const SKEY = 'aromaker-london-v2';
-const DEF = { char: 'black', acc: 'gold', wx: 'clear', q: TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
+const DEF = { tsrc: 'local', wxMode: 'live', lang: 'auto', char: 'black', acc: 'gold', wx: 'clear', q: TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
 let S = { ...DEF }, ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0 }, savedPos = null;
 try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { Object.assign(S, d.S || {}); Object.assign(ST, d.ST || {}); savedPos = d.pos || null; } } catch (e) { }
 function save() { ST.savedAt = Date.now(); try { if (typeof cloudQueue === 'function') cloudQueue(); } catch (e) { } try { localStorage.setItem(SKEY, JSON.stringify({ S, ST, pos: (player && cur === 'city' && !player.onRing && !ride) ? [player.g.position.x, player.g.position.z, player.face] : savedPos })); } catch (e) { } }
@@ -686,22 +686,23 @@ function applyTime(h) {
   renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : cur === 'estate' ? .78 : .74 + night * .35 + wx * .12;
   if (crowd) { crowd.level = .98 * (1 - wx * .12); ocrowd.level = 1; }
   starM.opacity = 0; moon.visible = false;
+  if (W.backdropU) { W.backdropU.uDay.value = clamp(day * (1 - dusk * .8), 0, 1) * (S.tsrc === 'concept' ? 0 : 1); W.backdropU.uNight.value = clamp(smooth(-4, -14, el), 0, 1) * .85 * (S.tsrc === 'concept' ? 0 : 1); W.backdropU.uWet.value = wx; }
   for (const n of W.night) n.mat.emissiveIntensity = (n.mat.userData.d0 ??= n.mat.emissiveIntensity) * (1 - night) + n.k * night;
   for (const l of nightLights) l.intensity = night * 30;
   if (W.poolMat) W.poolMat.opacity = .12 + .5 * night * (1 - wx * .3);
   const wet = S.wx === 'rain'; for (const m of W.wet) { m.roughness = wet ? .08 : .22; m.envMapIntensity = wet ? 1.4 : .75; }
-  rain.visible = wet; $('wx').textContent = { clear: '晴', cloud: '陰', rain: '雨' }[S.wx];
+  rain.visible = wet; $('wx').textContent = LIVE.label && S.wxMode === 'live' ? `${LIVE.label}${LIVE.temp != null ? ` ${Math.round(LIVE.temp)}°` : ''}` : { clear: L('晴', 'Clear'), cloud: L('陰', 'Cloudy'), rain: L('雨', 'Rain') }[S.wx];
   const key = Math.round(h * 6) + S.wx;
   if (key !== lastEnvKey) { lastEnvKey = key; const old = envRT; envRT = pmrem.fromScene(envScene, 0, 1, 8000); scene.environment = envRT.texture; scene.environmentIntensity = .35 + .4 * day + .3 * tw; if (old) old.dispose(); }
   if (OF.viewM) { OF.viewM.map = night > .5 ? OF.nightP : OF.dayP; OF.viewM.color.setScalar(.45 + .55 * Math.max(day, night)); OF.sun.intensity = 1.1 * day + .1; }
   // clock face
   const hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
-  if (mm !== lastMin) { lastMin = mm; if (W.clockTex) { W.clockTex.image = T.clockFace(hh, mm); W.clockTex.needsUpdate = true; } $('clockT').textContent = `倫敦 ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; if (mm === 0 && hh !== lastBell && inGame && cur === 'city') { lastBell = hh; bell(Math.min(4, hh % 12 || 12)); } }
+  if (mm !== lastMin) { lastMin = mm; if (W.clockTex) { W.clockTex.image = T.clockFace(hh, mm); W.clockTex.needsUpdate = true; } $('clockT').textContent = clockChip(); if (mm === 0 && hh !== lastBell && inGame && cur === 'city') { lastBell = hh; bell(Math.min(4, hh % 12 || 12)); } }
 }
 let lastMin = -1, lastBell = -1;
 const TMODES = [[19.95, '暮光']];
 function tmodeLabel() { const m = TMODES.find(x => x[0] === S.tmode) || TMODES[0]; $('timeLbl').textContent = m[1]; }
-$('bTime').onclick = () => { S.tmode = 19.95; S.t = 19.95; tmodeLabel(); applyTime(S.t); toast('場景依概念圖固定為紫色暮光'); return; const i = TMODES.findIndex(x => x[0] === S.tmode); const n = TMODES[(i + 1) % TMODES.length]; S.tmode = n[0]; if (n[0] !== 'auto') S.t = n[0]; tmodeLabel(); applyTime(S.t); save(); toast(`時段：${n[1]}`); };
+$('bTime').onclick = () => { const order = ['local', 'london', 'concept'], nx = order[(order.indexOf(S.tsrc) + 1) % 3]; S.tsrc = nx; save(); syncSet(); S.t = realHour(); applyTime(S.t); fetchWeather(true); toast({ local: L('場景跟著你的當地時間與天氣', 'Scene follows your local time and weather'), london: L('場景跟著倫敦即時時間與天氣', 'Scene follows live London time and weather'), concept: L('場景固定為品牌暮光', 'Scene set to signature twilight') }[nx]); return; const i = TMODES.findIndex(x => x[0] === S.tmode); const n = TMODES[(i + 1) % TMODES.length]; S.tmode = n[0]; if (n[0] !== 'auto') S.t = n[0]; tmodeLabel(); applyTime(S.t); save(); toast(`時段：${n[1]}`); };
 
 /* ---------------- interactions ---------------- */
 let eleanor, florist;
@@ -724,7 +725,8 @@ function interact() { if (nearI) { snd('click'); nearI.act(); } }
 
 /* ---------------- dialogue ---------------- */
 let dlgOpen = false, dlgQ = [], dlgFull = '', dlgShown = 0, dlgCur = null;
-function say(who, role, lines, choices) { dlgQ = lines.slice(); dlgCur = { who, role, choices }; dlgOpen = true; $('dlg').classList.remove('hide'); document.body.classList.add('talk'); $('dWho').innerHTML = ''; $('dWho').append(who, Object.assign(document.createElement('small'), { textContent: role })); nextLine(); }
+function say(who, role, lines, choices) { if (isEN() && lines.some(x => CJK.test(x))) { const cached = lines.map(x => TR.cache[x.trim()]); if (cached.every(Boolean) || !onSite || TR.off) lines = lines.map((x, i) => cached[i] || x); else { trList(lines).then((l2) => { if (dlgCur && dlgCur.who === who) say0(who, role, l2, choices); }); return say0(who, role, ['…'], choices); } } return say0(who, role, lines, choices); }
+function say0(who, role, lines, choices) { dlgQ = lines.slice(); dlgCur = { who, role, choices }; dlgOpen = true; $('dlg').classList.remove('hide'); document.body.classList.add('talk'); $('dWho').innerHTML = ''; $('dWho').append(who, Object.assign(document.createElement('small'), { textContent: role })); nextLine(); }
 function nextLine() { dlgFull = dlgQ.shift(); dlgShown = 0; $('dTxt').textContent = ''; renderChoices(); }
 function renderChoices() {
   const ch = $('dCh'); ch.innerHTML = '';
@@ -1349,7 +1351,7 @@ function updateMarker(t) {
 }
 
 /* ---------------- panels ---------------- */
-const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit', 'pQuick'];
+const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit', 'pQuick', 'pAsk'];
 function panelOpen() { return PANELS.some(p => !$(p).classList.contains('hide')); }
 function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') { mapTab = cur === 'estate' ? 'estate' : 'world'; drawMap(); } if (id === 'pSet') syncSet(); snd('click'); } }
 function closePanels() { PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
@@ -1357,9 +1359,9 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = closePanels);
 $('bMap').onclick = () => togglePanel('pMap'); $('bSet').onclick = () => togglePanel('pSet');
 
 function seg(id, key, fn) { $(id).querySelectorAll('button').forEach(b => b.onclick = () => { S[key] = b.dataset.v; syncSet(); fn && fn(); save(); }); }
-function syncSet() { for (const [id, k] of [['sChar', 'char'], ['sAcc', 'acc'], ['sWx', 'wx'], ['sQ', 'q'], ['sSnd', 'snd']]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[k])); }
+function syncSet() { for (const [id, k] of [['sLang', 'lang'], ['sTime', 'tsrc'], ['sChar', 'char'], ['sAcc', 'acc'], ['sWx', 'wxMode'], ['sQ', 'q'], ['sSnd', 'snd']]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[k])); }
 seg('sChar', 'char', () => { if (player) spawnPlayer(); });
-seg('sAcc', 'acc', applyAccent); seg('sWx', 'wx', () => { applyTime(S.t); if (cur === 'estate' && ES.setWeather) { ES.setWeather(S.wx === 'rain' ? 'rain' : S.wx === 'cloud' ? 'overcast' : 'clear'); $('wx').textContent = ES.wxName(); } }); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
+seg('sLang', 'lang', () => { applyLang(); trScan(); }); seg('sTime', 'tsrc', () => { S.t = realHour(); applyTime(S.t); fetchWeather(true); }); seg('sAcc', 'acc', applyAccent); seg('sWx', 'wxMode', () => { if (S.wxMode === 'live') fetchWeather(true); else S.wx = S.wxMode; applyTime(S.t); if (cur === 'estate' && ES.setWeather) { ES.setWeather(S.wx === 'rain' ? 'rain' : S.wx === 'cloud' ? 'overcast' : 'clear'); $('wx').textContent = ES.wxName(); } }); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
 $('bReset').onclick = () => { ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0, ch: 0, rank: 0, vault: Array(9).fill(0), photos: 0, intro: true }; orbs.forEach(o => o.g.visible = true); VAULT.forEach(v => v.g.visible = true); lastXp = null; S.char = 'black'; if (player) spawnPlayer(); renderQuests(); save(); toast('遊戲進度已重設'); };
 $('bTitle').onclick = () => { closePanels(); toTitle(); };
 function applyAccent() { const a = goldTint[S.acc]; for (const m of W.gold) m.color.setHex(a[0]); document.documentElement.style.setProperty('--gold', a[1]); document.documentElement.style.setProperty('--gold2', a[2]); }
@@ -1604,7 +1606,7 @@ const QUICK = () => [
 function openQuick() {
   closePanels(); closeDlg(); const el = $('quickBody'); el.innerHTML = '';
   for (const q of QUICK()) { if (!q.p) continue; const b = document.createElement('button'); b.className = 'qk'; b.innerHTML = `<span class="qi">${q.ic}</span><b></b>`; b.querySelector('b').textContent = q.t; b.onclick = () => { snd('click'); travel(q.p); }; el.append(b); }
-  for (const [ic, t, fn] of [['🗺️', '世界地圖', () => togglePanel('pMap')], ['📷', '拍照模式', () => { const b = document.querySelector('#top button:nth-of-type(3)'); if (b) b.click(); }], ['🌗', '切換日夜', () => $('bTime').click()]]) { const b = document.createElement('button'); b.className = 'qk sub'; b.innerHTML = `<span class="qi">${ic}</span><b></b>`; b.querySelector('b').textContent = t; b.onclick = () => { closePanels(); fn(); }; el.append(b); }
+  for (const [ic, t, fn] of [['✦', L('問問 Eleanor', 'Ask Eleanor'), () => openAsk()], ['🗺️', '世界地圖', () => togglePanel('pMap')], ['📷', '拍照模式', () => { const b = document.querySelector('#top button:nth-of-type(3)'); if (b) b.click(); }], ['🌗', '切換日夜', () => $('bTime').click()]]) { const b = document.createElement('button'); b.className = 'qk sub'; b.innerHTML = `<span class="qi">${ic}</span><b></b>`; b.querySelector('b').textContent = t; b.onclick = () => { closePanels(); fn(); }; el.append(b); }
   $('pQuick').classList.remove('hide'); $('scrim').classList.remove('hide');
 }
 function dockSet(k) { document.querySelectorAll('#dock button').forEach(b => b.classList.toggle('on', b.dataset.k === k)); }
@@ -1616,8 +1618,84 @@ function wireDock() {
 }
 
 
+
+/* ---------------- real time, date and weather where the visitor is (or live London) ---------------- */
+const TZ_CITY = { 'Asia/Taipei': ['台北', 'Taipei', 25.04, 121.56], 'Europe/London': ['倫敦', 'London', 51.51, -0.13], 'Asia/Hong_Kong': ['香港', 'Hong Kong', 22.32, 114.17], 'Asia/Tokyo': ['東京', 'Tokyo', 35.68, 139.69], 'Asia/Shanghai': ['上海', 'Shanghai', 31.23, 121.47], 'Asia/Singapore': ['新加坡', 'Singapore', 1.35, 103.82], 'Asia/Kuala_Lumpur': ['吉隆坡', 'Kuala Lumpur', 3.14, 101.69], 'Asia/Seoul': ['首爾', 'Seoul', 37.57, 126.98], 'Europe/Paris': ['巴黎', 'Paris', 48.86, 2.35], 'Europe/Dublin': ['都柏林', 'Dublin', 53.35, -6.26], 'America/New_York': ['紐約', 'New York', 40.71, -74.01], 'America/Los_Angeles': ['洛杉磯', 'Los Angeles', 34.05, -118.24], 'Australia/Sydney': ['雪梨', 'Sydney', -33.87, 151.21] };
+const myTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London'; } catch (e) { return 'Europe/London'; } })();
+const zoneNow = () => S.tsrc === 'london' ? 'Europe/London' : myTZ;
+function cityOf(tz) { const c = TZ_CITY[tz]; if (c) return { name: L(c[0], c[1]), lat: c[2], lon: c[3] }; const n = (tz.split('/').pop() || 'London').replace(/_/g, ' '); return { name: n, lat: null, lon: null }; }
+function realHour() { if (S.tsrc === 'concept') return 19.95; try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: zoneNow(), hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => +(p.find(x => x.type === t) || {}).value || 0; return (g('hour') % 24) + g('minute') / 60; } catch (e) { return 19.95; } }
+function dateLabel() { try { return new Intl.DateTimeFormat(isEN() ? 'en-GB' : 'zh-TW', { timeZone: zoneNow(), month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()); } catch (e) { return ''; } }
+function clockChip() { const h = realHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), t = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; return S.tsrc === 'concept' ? `${L('倫敦', 'London')} 19:57` : `${cityOf(zoneNow()).name} ${t}`; }
+const LIVE = { label: '', temp: null, code: -1, at: 0, city: '' };
+const WMO = (c) => c <= 1 ? ['clear', '晴', 'Clear'] : c <= 3 ? ['cloud', '多雲', 'Cloudy'] : c <= 48 ? ['cloud', '霧', 'Fog'] : c <= 67 || (c >= 80 && c <= 82) ? ['rain', '雨', 'Rain'] : c <= 77 || c === 85 || c === 86 ? ['cloud', '雪', 'Snow'] : ['rain', '雷雨', 'Storm'];
+async function fetchWeather(force) {
+  if (S.wxMode !== 'live') return; if (!force && Date.now() - LIVE.at < 15 * 60e3) return;
+  let c = cityOf(zoneNow()); if (c.lat == null) c = cityOf('Europe/London');
+  try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&current=temperature_2m,weather_code&timezone=auto`); const j = await r.json(); const cur0 = j && j.current; if (!cur0) return;
+    const w = WMO(cur0.weather_code | 0); LIVE.code = cur0.weather_code | 0; LIVE.temp = cur0.temperature_2m; LIVE.label = L(w[1], w[2]); LIVE.zh = w[1]; LIVE.en = w[2]; LIVE.city = c.name; LIVE.at = Date.now();
+    const changed = S.wx !== w[0]; S.wx = w[0]; applyTime(S.t); if (cur === 'estate' && ES.setWeather) ES.setWeather(w[0] === 'rain' ? (LIVE.code >= 95 ? 'storm' : 'rain') : w[0] === 'cloud' ? (LIVE.code === 45 || LIVE.code === 48 ? 'fog' : 'overcast') : 'clear');
+    if (changed && inGame) toast(L(`${c.name}現在${w[1]} ${Math.round(LIVE.temp)}°，倫敦世界跟著一起變天`, `${c.name} is ${w[2].toLowerCase()} at ${Math.round(LIVE.temp)}°; the London World follows`));
+  } catch (e) { /* offline: keep the current sky */ }
+}
+setInterval(() => fetchWeather(), 5 * 60e3);
+/** A small scent forecast from the visitor's own weather and hour. */
+function scentForecast() {
+  const h = realHour(), night = h < 6 || h >= 19, wx = S.wx, t = LIVE.temp;
+  if (wx === 'rain') return night ? L('雨夜適合鳶尾、雪松與一點琥珀，安靜又溫暖。', 'A rainy night calls for orris, cedar and a touch of amber: quiet and warm.') : L('下雨天，試試佛手柑配白麝香，讓濕氣變得清爽。', 'On a rainy day, bergamot with white musk keeps things fresh.');
+  if (t != null && t >= 27) return L('天氣熱，選橙花、綠茶或海鹽，輕盈不黏膩。', 'It is warm out: neroli, green tea or sea salt stay light.');
+  if (t != null && t <= 10) return L('天冷了，香草、廣藿香和木質調最有擁抱感。', 'Cold weather loves vanilla, patchouli and woods, like a warm embrace.');
+  if (night) return L('夜晚適合玫瑰與煙燻木質，留下一點神秘。', 'Evening suits rose and smoky woods; leave a little mystery.');
+  return h < 12 ? L('早晨用柑橘與薰衣草開場，整天都清爽。', 'Start the morning with citrus and lavender for a clear head.') : L('午後來點無花果或茶香，輕鬆又有質感。', 'Afternoons suit fig or tea notes: relaxed but refined.');
+}
+
+/* ---------------- AI translation for English visitors (on www.aromaker.com) ---------------- */
+const TR = { cache: (() => { try { return JSON.parse(localStorage.getItem('am_tr') || '{}'); } catch (e) { return {}; } })(), q: new Map(), t: 0, busy: false, off: false };
+const CJK = /[㐀-鿿]/;
+const TR_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'SVG']);
+function trNode(n) {
+  if (!isEN() || TR.off) return; const v = n.nodeValue; if (!v || !CJK.test(v)) return; const p = n.parentElement; if (!p || TR_SKIP.has(p.tagName) || p.closest('#dTxt,#askLog,[data-notr]')) return;
+  const k = v.trim(); if (TR.cache[k]) { n.nodeValue = v.replace(k, TR.cache[k]); return; }
+  if (!onSite) return; if (!TR.q.has(k)) TR.q.set(k, []); TR.q.get(k).push(n); clearTimeout(TR.t); TR.t = setTimeout(trFlush, 180);
+}
+async function trFlush() {
+  if (TR.busy || !TR.q.size) return; TR.busy = true; const keys = [...TR.q.keys()].slice(0, 30), nodes = keys.map(k => TR.q.get(k)); keys.forEach(k => TR.q.delete(k));
+  try { const r = await trpcCall('world.translate', { texts: keys, to: 'en' }); const out = (r && r.texts) || [];
+    keys.forEach((k, i) => { const e = out[i]; if (!e || e === k) return; TR.cache[k] = e; for (const n of nodes[i]) if (n.nodeValue && n.nodeValue.includes(k)) n.nodeValue = n.nodeValue.replace(k, e); });
+    try { const ks = Object.keys(TR.cache); if (ks.length > 3000) for (const k of ks.slice(0, 600)) delete TR.cache[k]; localStorage.setItem('am_tr', JSON.stringify(TR.cache)); } catch (e) { }
+  } catch (e) { if (/PRECONDITION|unavailable/i.test(String(e && e.message))) TR.off = true; }
+  TR.busy = false; if (TR.q.size) setTimeout(trFlush, 400);
+}
+async function trList(lines) {
+  if (!isEN() || !lines.some(x => CJK.test(x))) return lines; const need = lines.filter(x => CJK.test(x) && !TR.cache[x.trim()]);
+  if (need.length && onSite && !TR.off) { try { const r = await trpcCall('world.translate', { texts: need.map(x => x.trim()), to: 'en' }); (r.texts || []).forEach((e, i) => { if (e) TR.cache[need[i].trim()] = e; }); } catch (e) { } }
+  return lines.map(x => TR.cache[x.trim()] || x);
+}
+function trScan(root = document.body) { if (!isEN()) return; const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) trNode(n); }
+new MutationObserver((ms) => { if (!isEN()) return; for (const m of ms) { if (m.type === 'characterData') trNode(m.target); else m.addedNodes.forEach(a => a.nodeType === 3 ? trNode(a) : a.nodeType === 1 && trScan(a)); } }).observe(document.body, { subtree: true, childList: true, characterData: true });
+
+/* ---------------- Ask Eleanor: a private AI reply that knows your time, weather, city and style ---------------- */
+const ASK = { hist: [] };
+function openAsk(seed) {
+  closePanels(); closeDlg(); const log = $('askLog'); if (!log.childElementCount) askBubble('a', L(`${greetPart()}${ST.nick ? `，${ST.nick}` : ''}。我是 Eleanor。${LIVE.label ? `${LIVE.city}現在${LIVE.zh || LIVE.label}${LIVE.temp != null ? ` ${Math.round(LIVE.temp)}°` : ''}，` : ''}想聊香氣、穿搭，還是今天該去哪裡逛？`, `${greetPart()}${ST.nick ? `, ${ST.nick}` : ''}. I'm Eleanor. ${LIVE.label ? `It's ${(LIVE.en || LIVE.label).toLowerCase()}${LIVE.temp != null ? ` and ${Math.round(LIVE.temp)}°` : ''} in ${LIVE.city}. ` : ''}Shall we talk scent, style, or where to go today?`));
+  const chips = $('askChips'); chips.innerHTML = ''; for (const q of [L('今天適合什麼香氣？', 'Which scent suits today?'), L('幫我配一套倫敦週末穿搭', 'Style me for a London weekend'), L('第一次來，從哪裡開始？', 'First time here: where should I start?'), L('送禮給重要的人，有什麼建議？', 'A gift for someone special?')]) { const b = document.createElement('button'); b.textContent = q; b.onclick = () => askSend(q); chips.append(b); }
+  $('askT').textContent = L('私人禮賓 · Eleanor', 'Private concierge · Eleanor'); $('askS').textContent = L('依你的當地時間、天氣與喜好私人回覆', 'Personal replies shaped by your local time, weather and taste'); $('askIn').placeholder = L('想問 Eleanor 什麼？', 'Ask Eleanor anything…'); $('askGo').textContent = L('送出', 'Send'); $('askNote').textContent = L('AI 回覆僅供參考；價格與訂單以官網為準。', 'AI replies are guidance only; prices and orders are confirmed on the official site.');
+  $('pAsk').classList.remove('hide'); $('scrim').classList.remove('hide'); if (seed) askSend(seed); else if (!TOUCH) setTimeout(() => $('askIn').focus(), 200);
+}
+$('askGo').onclick = () => askSend(); $('askIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); askSend(); } });
+function askBubble(who, text) { const d = document.createElement('div'); d.className = 'ab ' + who; d.textContent = text; $('askLog').append(d); $('askLog').scrollTop = 1e6; return d; }
+async function askSend(text) {
+  const msg = (text ?? $('askIn').value).trim(); if (!msg) return; $('askIn').value = ''; askBubble('u', msg); const wait = askBubble('a typing', '…');
+  if (!onSite) { wait.remove(); askBubble('a', L('到 www.aromaker.com 的倫敦世界，我就能依你的時間、天氣和喜好私人回覆你。', 'Visit the London World on www.aromaker.com and I can reply personally, with your time, weather and taste in mind.')); return; }
+  const h = realHour(), f = (ST.formulas || []).slice(-1)[0];
+  try {
+    const r = await trpcCall('world.concierge', { message: msg, lang: isEN() ? 'en' : 'zh', history: ASK.hist.slice(-6), context: { city: cityOf(zoneNow()).name, localTime: `${dateLabel()} ${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`, weather: LIVE.label || undefined, tempC: LIVE.temp == null ? undefined : LIVE.temp, place: (PLACE[cur] || '').slice(0, 40), nick: (ST.nick || '').slice(0, 24) || undefined, recentFormula: f ? String(f.name || '').slice(0, 120) : undefined, wishlist: (ST.wish || []).slice(0, 8).map(x => String(x).slice(0, 60)) } });
+    wait.remove(); askBubble('a', r.reply); ASK.hist.push({ role: 'user', text: msg }, { role: 'assistant', text: r.reply }); snd('chime');
+  } catch (e) { wait.remove(); askBubble('a', e.message && !/fetch/i.test(e.message) ? e.message : L('禮賓暫時無法回覆，請稍後再試。', 'The concierge cannot reply just now. Please try again shortly.')); }
+}
+
 /* ---------------- a daily welcome between London and Taipei: real local times, the visitor's name, one line for today ---------------- */
-const isEN = () => (ST.lang ? ST.lang === 'en' : !/^zh/i.test(navigator.language || 'zh'));
+const isEN = () => (S.lang === 'en' || (S.lang !== 'zh' && !/^zh/i.test(navigator.language || 'zh')));
 const L = (zh, en) => isEN() ? en : zh;
 const DAY_LINES = [
   ['倫敦的霧散得慢，正好讓你慢慢挑。', 'London fog lifts slowly, which suits a slow choice.'],
@@ -1636,7 +1714,7 @@ const DAY_LINES = [
   ['從台北到倫敦，九千多公里，一步就到。', 'Over nine thousand kilometres from Taipei to London, and here in a single step.'],
 ];
 const clockIn = (tz) => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date()); } catch (e) { return '--:--'; } };
-function greetPart() { const hh = +clockIn(isEN() ? 'Europe/London' : 'Asia/Taipei').slice(0, 2); return hh < 5 ? L('夜深了', 'Good evening') : hh < 12 ? L('早安', 'Good morning') : hh < 18 ? L('午安', 'Good afternoon') : L('晚安', 'Good evening'); }
+function greetPart() { const hh = Math.floor(realHour()); return hh < 5 ? L('夜深了', 'Good evening') : hh < 12 ? L('早安', 'Good morning') : hh < 18 ? L('午安', 'Good afternoon') : L('晚安', 'Good evening'); }
 function applyLang() {
   const dock = { go: ['傳送', 'Travel'], mall: ['商場', 'Mall'], fit: ['試衣鏡', 'Mirror'], bag: ['購物袋', 'Bag'], me: ['設定', 'Settings'] };
   document.querySelectorAll('#dock button').forEach((b) => { const k = b.dataset.k, sp = b.querySelector('span'); if (dock[k] && sp) sp.textContent = L(...dock[k]); });
@@ -1651,13 +1729,16 @@ function greet(force) {
   if (ST.greetDay !== today) { ST.visitDays = (ST.visitDays || 0) + 1; ST.greetDay = today; save(); }
   const el = $('greet'), nick = ST.nick || (MEM.user && MEM.user.name) || '', day = Math.floor(Date.now() / 864e5), line = DAY_LINES[day % DAY_LINES.length];
   el.innerHTML = ''; const h = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; el.appendChild(e); return e; };
-  const lg = h('button', 'glang', isEN() ? '中文' : 'English'); lg.onclick = () => { ST.lang = isEN() ? 'zh' : 'en'; save(); applyLang(); greet(true); };
+  const lg = h('button', 'glang', isEN() ? '中文' : 'English'); lg.onclick = () => { S.lang = isEN() ? 'zh' : 'en'; save(); syncSet(); applyLang(); trScan(); greet(true); };
   h('div', 'gk', 'AROMAKER LONDON');
   h('h3', '', nick ? L(`${greetPart()}，${nick}。`, `${greetPart()}, ${nick}.`) : L(`${greetPart()}，歡迎來到倫敦。`, `${greetPart()}, and welcome to London.`));
   const cl = h('div', 'gclock'); for (const [zh, en, tz] of [['倫敦', 'London', 'Europe/London'], ['台北', 'Taipei', 'Asia/Taipei']]) { const c = document.createElement('div'); const t = document.createElement('b'); t.textContent = clockIn(tz); const n = document.createElement('span'); n.textContent = L(zh, en); c.append(t, n); cl.appendChild(c); }
+  h('div', 'gdate', `${dateLabel()}${LIVE.label ? ` · ${cityOf(zoneNow()).name} ${LIVE.label}${LIVE.temp != null ? ` ${Math.round(LIVE.temp)}°` : ''}` : ''}`);
+  h('div', 'gscent', `${L('今日香氣', 'Today’s scent')} · ${scentForecast()}`);
   h('p', 'gline', isEN() ? `“${line[1]}”` : `「${line[0]}」`);
   h('div', 'gvisit', ST.visitDays > 1 ? L(`這是你第 ${ST.visitDays} 天來到 AROMAKER 倫敦`, `Day ${ST.visitDays} of your AROMAKER London`) : L('第一次來？跟著地上的金色箭頭走就好', 'First visit? Just follow the golden arrows on the ground'));
   const b = h('button', 'cta gold', L('開始今天的漫步', 'Begin today’s stroll')); b.onclick = () => { el.classList.remove('on'); snd('click'); setTimeout(() => el.classList.add('hide'), 500); };
+  const b2 = h('button', 'gask', L('✦ 問問 Eleanor：今天穿什麼、擦什麼', '✦ Ask Eleanor what to wear today')); b2.onclick = () => { el.classList.remove('on'); setTimeout(() => el.classList.add('hide'), 500); openAsk(); };
   el.classList.remove('hide'); void el.offsetWidth; el.classList.add('on'); snd('chime');
 }
 /* ---------------- estate seed shop: fixed-content seeds and the natural materials kit, paid through the official checkout ---------------- */
@@ -2076,7 +2157,7 @@ let pendingStart = null;
 function startGame(fromTravel, opts = {}) {
   if (!worldReady) { pendingStart = () => startGame(fromTravel, opts); $('bEnter').textContent = '載入中…'; return; }
   pendingStart = null; $('bEnter').textContent = '進入世界';
-  ensureAudio(); inGame = true; document.body.classList.add('ingame'); applyLang(); setTimeout(() => greet(), 2500); if (!ST.tipTap) setTimeout(() => { if (!inGame) return; coach(TOUCH ? L('輕點地面就能走過去 · 點人物或店面會自動走去打開', 'Tap the ground to walk there · tap a person or shop to walk over and open it') : L('點地面就能走過去 · 點人物或店面會自動走去打開；也可以用 WASD', 'Click the ground to walk there · click a person or shop to open it · or use WASD')); ST.tipTap = 1; save(); }, 16000); setTimeout(renderQuests, 200); syncMembership();
+  ensureAudio(); inGame = true; document.body.classList.add('ingame'); applyLang(); fetchWeather(true); trScan(); setTimeout(() => greet(), 2500); if (!ST.tipTap) setTimeout(() => { if (!inGame) return; coach(TOUCH ? L('輕點地面就能走過去 · 點人物或店面會自動走去打開', 'Tap the ground to walk there · tap a person or shop to walk over and open it') : L('點地面就能走過去 · 點人物或店面會自動走去打開；也可以用 WASD', 'Click the ground to walk there · click a person or shop to open it · or use WASD')); ST.tipTap = 1; save(); }, 16000); setTimeout(renderQuests, 200); syncMembership();
   $('title').classList.add('hide'); $('hud').classList.remove('hide');
   if (TOUCH) { $('joy').classList.remove('hide'); $('tbtn').classList.remove('hide'); }
   if (!player) spawnPlayer();
@@ -2122,8 +2203,7 @@ const clock = new THREE.Clock();
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime; frameNo++; govern(raw);
-  S.tmode = 19.95; S.t = 19.95;
-  if (frameNo % 20 === 1) applyTime(S.t);
+  if (frameNo % 20 === 1) { S.t = realHour(); applyTime(S.t); }
   overcast.position.copy(camera.position); cloudM.uniforms.uTime.value = t; clouds.position.x = camera.position.x; clouds.position.z = camera.position.z;
   for (const a of W.anim) a(t, dt);
   for (const m of W.waterMats) { m.normalMap.offset.x = t * .012; m.normalMap.offset.y = t * .02; }
@@ -2204,7 +2284,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { greet, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {
@@ -2248,7 +2328,7 @@ function talkEleanor() {
   if (!ST.talked) {
     say('Eleanor', '禮賓', ['歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。', '街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。', '旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。'], [{ t: '開始倫敦會員之旅', fn: () => { ST.talked = true; renderQuests(); save(); }, pri: true }, { t: '先看會員禮遇', fn: () => { ST.talked = true; renderQuests(); save(); openMember('perks'); } }]);
   } else if (ST.perfume) {
-    say('Eleanor', '禮賓', ['歡迎回來。今天想逛高級訂製、珠寶還是腕錶？', memberActive() ? `你目前是 ${TIERS[tierIdx()][0]}，會員禮遇隨時可以在會員卡查看。` : '如果想把喜歡的設計做成真的，Premier 會員每年有兩份訂製設計簡報，服裝、珠寶、腕錶都能用。'], [{ t: '查看會員禮遇', fn: () => openMember('perks'), pri: true }, { t: '謝謝' }]);
+    say('Eleanor', '禮賓', ['歡迎回來。今天想逛高級訂製、珠寶還是腕錶？', memberActive() ? `你目前是 ${TIERS[tierIdx()][0]}，會員禮遇隨時可以在會員卡查看。` : '如果想把喜歡的設計做成真的，Premier 會員每年有兩份訂製設計簡報，服裝、珠寶、腕錶都能用。'], [{ t: L('問我今天的私人建議', 'Ask me for today’s advice'), fn: () => openAsk(), pri: true }, { t: '查看會員禮遇', fn: () => openMember('perks'), pri: false }, { t: '謝謝' }]);
   } else {
     const ci = chIndex(), c = CH[Math.min(ci, 2)], st = c.steps.find(x => !x.done());
     say('Eleanor', '禮賓', [`你正在「${c.n} · ${c.t}」。前調 ${tc(0)}/4、中調 ${tc(1)}/4、基調 ${tc(2)}/4。`, st ? `下一步：${st.t()}。跟著頭頂的金色標記走就對了。` : '繼續探索吧！'], [{ t: '繼續旅程' }]);
