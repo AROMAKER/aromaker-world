@@ -416,6 +416,23 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 #askChips button{flex:none;padding:7px 12px;border-radius:999px;border:1px solid rgba(233,207,150,.4);background:rgba(12,26,22,.5);color:#f1e2bd;font-size:12.5px;cursor:pointer}
 #askF{display:flex;gap:8px;margin-top:6px}#askIn{flex:1;min-width:0;padding:11px 14px;border-radius:999px;border:1px solid rgba(233,207,150,.4);background:rgba(8,18,16,.7);color:#fff;font-size:16px}
 #askF .cta{padding:10px 18px}
+
+#askWho{display:flex;gap:6px;overflow-x:auto;margin:8px 0 2px;scrollbar-width:none}
+#askWho button{flex:none;padding:6px 12px;border-radius:999px;border:1px solid rgba(233,207,150,.28);background:transparent;color:#cdbb92;font:500 12px "Cormorant Garamond","Noto Sans TC",serif;letter-spacing:.06em;cursor:pointer}
+#askWho button.on{background:linear-gradient(180deg,#f0d9a3,#c9a25e);color:#1f1a10;border-color:transparent}
+
+#askMic{flex:none;width:44px;height:44px;border-radius:50%;border:1px solid rgba(233,207,150,.45);background:rgba(8,18,16,.7);color:#e9cf96;display:grid;place-items:center;cursor:pointer}
+#askMic.on{background:#c9a25e;color:#1f1a10;animation:askp 1s ease-in-out infinite}
+#askLog .aacts{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px}
+#askLog .aacts button{padding:8px 13px;border-radius:999px;border:1px solid rgba(233,207,150,.55);background:rgba(241,217,160,.12);color:#f6e2b4;font:600 12.5px "Noto Sans TC",sans-serif;cursor:pointer}
+#askLog .aclr{align-self:center;background:none;border:0;color:#a99d7f;font-size:11.5px;text-decoration:underline;cursor:pointer;margin-bottom:4px}
+
+html[lang=en-GB] #quest:not(.open)::after{content:'Tap to see all'}
+
+#tbtn .fpo{display:none}
+body.fp #tbtn #bEmo,body.fp #tbtn #bJump{display:none}
+body.fp #tbtn .fpo{display:block}
+#tbtn #bAsk2{background:linear-gradient(180deg,rgba(240,217,163,.9),rgba(201,162,94,.9));color:#1f1a10;font-weight:700}
 </style>
 </head>
 <body>
@@ -457,7 +474,7 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
     <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
   <div id="help" class="glass">WASD 移動 · Shift 奔跑 · 空白鍵 跳躍 · E 互動 · F 表情 · 拖曳 轉視角 · M 地圖</div>
   <div id="joy" class="hide"><i></i></div>
-  <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">表情</button><button id="bJump">跳躍</button></div>
+  <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">表情</button><button id="bJump">跳躍</button><button id="bAsk2" class="fpo">✦ 問 AI</button><button id="bShot2" class="fpo">拍照</button></div>
 </div>
 <div id="toast" class="glass"></div>
 
@@ -485,6 +502,7 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
   <h2>品牌設定</h2><div class="sub">外觀、畫質與世界設定會記在此瀏覽器</div>
   <div class="lab">角色造型</div><div class="seg" id="sChar"><button data-v="black">經典黑皮革</button><button data-v="wine">酒紅</button><button data-v="ivory">象牙白</button></div>
   <div class="lab">品牌主色</div><div class="seg" id="sAcc"><button data-v="gold">香檳金</button><button data-v="rose">玫瑰金</button><button data-v="emerald">翡翠綠</button></div>
+  <div class="lab">視角</div><div class="seg" id="sView"><button data-v="fp">第一人稱（寫實）</button><button data-v="tp">第三人稱（看見角色）</button></div>
   <div class="lab">語言 Language</div><div class="seg" id="sLang"><button data-v="auto">自動</button><button data-v="zh" data-notr>中文</button><button data-v="en" data-notr>English</button></div>
   <div class="lab">時間</div><div class="seg" id="sTime"><button data-v="local">我的當地</button><button data-v="london">倫敦即時</button><button data-v="concept">品牌暮光</button></div>
   <div class="lab">天氣</div><div class="seg" id="sWx"><button data-v="live">即時</button><button data-v="clear">晴</button><button data-v="cloud">陰</button><button data-v="rain">雨</button></div>
@@ -529,7 +547,7 @@ body[data-sc]:not([data-sc="city"]) #mini{display:none!important}
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
 <div id="coach" role="status"></div>
-<section id="pAsk" class="panel glass hide" role="dialog" aria-label="Eleanor"><button class="x" data-close aria-label="關閉">×</button><h2 id="askT">私人禮賓 · Eleanor</h2><div class="sub" id="askS"></div><div id="askLog"></div><div id="askChips"></div><form id="askF" onsubmit="return false"><input id="askIn" maxlength="500" autocomplete="off"><button class="cta gold" id="askGo">送出</button></form><div class="bnote" id="askNote">AI 回覆僅供參考；價格與訂單以官網為準。</div></section>
+<section id="pAsk" class="panel glass hide" role="dialog" aria-label="Eleanor"><button class="x" data-close aria-label="關閉">×</button><h2 id="askT">私人禮賓 · Eleanor</h2><div class="sub" id="askS"></div><div id="askWho"></div><div id="askLog"></div><div id="askChips"></div><form id="askF" onsubmit="return false"><button type="button" id="askMic" aria-label="語音輸入"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><input id="askIn" maxlength="500" autocomplete="off"><button class="cta gold" id="askGo">送出</button></form><div class="bnote" id="askNote">AI 回覆僅供參考；價格與訂單以官網為準。</div></section>
 <section id="greet" class="hide" role="dialog" aria-label="Welcome"></section>
 <div id="offer" class="hide" role="dialog" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
