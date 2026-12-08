@@ -29,9 +29,9 @@ if (TOUCH) document.body.classList.add('touch');
 /* ---------------- settings & save ---------------- */
 const SKEY = 'aromaker-london-v2';
 const LOWEND = TOUCH && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
-const DEF = { view: 'fp', tsrc: 'local', wxMode: 'live', lang: 'auto', char: 'black', acc: 'gold', wx: 'clear', q: LOWEND ? 'low' : TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
+const DEF = { viewV: 2, view: 'tp', tsrc: 'local', wxMode: 'live', lang: 'auto', char: 'black', acc: 'gold', wx: 'clear', q: LOWEND ? 'low' : TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
 let S = { ...DEF }, ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0 }, savedPos = null;
-try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { Object.assign(S, d.S || {}); Object.assign(ST, d.ST || {}); savedPos = d.pos || null; } } catch (e) { }
+try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { Object.assign(S, d.S || {}); if (S.viewV !== 2) { S.viewV = 2; S.view = 'tp'; } Object.assign(ST, d.ST || {}); savedPos = d.pos || null; } } catch (e) { }
 function save() { ST.savedAt = Date.now(); try { if (typeof cloudQueue === 'function') cloudQueue(); } catch (e) { } try { localStorage.setItem(SKEY, JSON.stringify({ S, ST, pos: (player && cur === 'city' && !player.onRing && !ride) ? [player.g.position.x, player.g.position.z, player.face] : savedPos })); } catch (e) { } }
 
 /* ---------------- renderer ---------------- */
@@ -182,7 +182,8 @@ const bubble = new THREE.Group(); const bubBg = new THREE.Sprite(new THREE.Sprit
 bubBg.scale.setScalar(.95); bubFace.position.z = .01; bubble.add(bubBg, bubFace); bubble.visible = false; bubBg.renderOrder = 30; bubFace.renderOrder = 31; bubFace.material.depthTest = false; bubBg.material.depthTest = false;
 const EMOTES = ['kiss', 'hair', 'wink', 'perfume']; let emoteI = 0;
 function doEmote() {
-  if (!player || !inGame) return; const e = EMOTES[emoteI++ % EMOTES.length]; player.emote = e; player.emoteT = 0; player.emoteD = e === 'hair' ? 2.4 : 2.2;
+  if (!player || !inGame) return;
+  if (S.view !== 'fp') { player.poseT = 3.2; snd('chime'); try { navigator.vibrate && navigator.vibrate(10); } catch (e) { } return; } const e = EMOTES[emoteI++ % EMOTES.length]; player.emote = e; player.emoteT = 0; player.emoteD = e === 'hair' ? 2.4 : 2.2;
   const fi = { kiss: 2, wink: 0, perfume: 3 }[e];
   if (fi !== undefined) { bubFace.material.map = faceTex[fi]; bubFace.material.needsUpdate = true; const a = faceTex[fi].userData.aspect; bubFace.scale.set(.78 * a, .78, 1); bubble.visible = true; sceneOf(cur).add(bubble); }
   if (e === 'kiss') setTimeout(() => { for (let i = 0; i < 4; i++) setTimeout(() => spawnHeart(player.g.position.clone().add(new THREE.Vector3(0, 1.55, 0))), i * 160); snd('chime'); }, 350);
@@ -315,11 +316,12 @@ function updatePlayer(dt) {
   fwd.set(-Math.sin(camYaw), 0, -Math.cos(camYaw)); right.set(Math.cos(camYaw), 0, -Math.sin(camYaw));
   const dir = new THREE.Vector3().addScaledVector(fwd, iz).addScaledVector(right, ix);
   if (dir.lengthSq() > 1e-4) dir.normalize();
-  const top = run ? 4.6 : 1.75;
+  const real = S.view !== 'fp';
+  const top = real ? (run ? 2.5 : 1.35) : (run ? 4.6 : 1.75);
   const tv = dir.multiplyScalar(top * mag);
   if (cutscene) tv.set(0, 0, 0);
   if (autoWalk) { autoWalk.t += dt; const dx = autoWalk.to.x - p.x, dz = autoWalk.to.y - p.z, d = Math.hypot(dx, dz);
-    if (d < .18 || autoWalk.t > autoWalk.max) { const f = autoWalk.then; autoWalk = null; if (f) f(); } else { const v = autoWalk.spd || 1.55; tv.set(dx / d * v, 0, dz / d * v); } }
+    if (d < .18 || autoWalk.t > autoWalk.max) { const f = autoWalk.then; autoWalk = null; if (f) f(); } else { const v = Math.min(autoWalk.spd || 1.55, S.view !== 'fp' ? 2.3 : 9); tv.set(dx / d * v, 0, dz / d * v); } }
   const acc = player.grounded ? 10 : 2.5;
   player.vel.x = damp(player.vel.x, tv.x, acc, dt); player.vel.z = damp(player.vel.z, tv.z, acc, dt);
   const sp = Math.hypot(player.vel.x, player.vel.z);
@@ -329,16 +331,19 @@ function updatePlayer(dt) {
     else { collide(p, .36); const b = INT[cur].bounds(p.x, p.z); p.x = b[0]; p.z = b[1]; }
     // jump & gravity
     const base = player.onRing ? (player.ringY ?? W.ringProject(p.x, p.z).y) : 0;
+    if (wantJump && S.view !== 'fp') { wantJump = false; doEmote(); }
     if (wantJump && player.grounded && !locked) { player.vy = 4.6; player.grounded = false; snd('jump'); }
     wantJump = false;
     player.vy -= 15 * dt; player.y += player.vy * dt;
     if (player.y <= base) { if (!player.grounded && player.vy < -3) snd('land'); player.y = base; player.vy = 0; player.grounded = true; }
     p.y = player.y;
   }
-  if (sp > .15) { const tf = Math.atan2(player.vel.x, player.vel.z); let d = tf - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (1 - Math.exp(-12 * dt)); player.turn = d; } else player.turn = 0;
+  if (sp > .15) { const tf = Math.atan2(player.vel.x, player.vel.z); let d = tf - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (1 - Math.exp(-(S.view !== 'fp' ? 6.5 : 12) * dt)); player.turn = d; if (mag > .05 || autoWalk) player.poseT = 0; }
+  if (player.poseT > 0 && !(mag > .05 || autoWalk) && S.view !== 'fp') { const c = camera.position, tf = Math.atan2(c.x - p.x, c.z - p.z); let d = tf - player.face; d = Math.atan2(Math.sin(d), Math.cos(d)); player.face += d * (1 - Math.exp(-4 * dt)); }
+  if (sp <= .15) player.turn = 0;
   player.g.rotation.y = player.face;
   if (sp > .3 && player.emote === 'hair') player.emote = null;
-  const H = player.hs[cur]; for (const k in player.hs) player.hs[k].visible = k === cur; H.pos.copy(player.g.position); H.face = player.face; H.speed = player.grounded ? sp : 0;
+  const H = player.hs[cur]; for (const k in player.hs) player.hs[k].visible = k === cur && S.view === 'fp' && false; H.pos.copy(player.g.position); H.face = player.face; H.speed = player.grounded ? sp : 0;
   // footsteps
   if (player.grounded && sp > .5) { const ph = (H.ph / PI) % 1; if (ph < player.stepPh) snd('step', sp > 3 ? 1 : .6); player.stepPh = ph; }
   if (!player.emote && sp < .1) { player.idleT = (player.idleT || 0) + dt; if (player.idleT > 10) { player.idleT = 0; player.emote = 'hair'; player.emoteT = 0; player.emoteD = 2.4; } } else player.idleT = 0;
@@ -553,27 +558,69 @@ let AMB_TEX = null; const REALS = [];
 const softShadow = (() => { const t = new THREE.CanvasTexture(T.canvas(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 4, 64, 64, 62); r.addColorStop(0, 'rgba(0,0,0,.62)'); r.addColorStop(.45, 'rgba(0,0,0,.32)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); })); return t; })();
 const reflFade = (() => { const t = new THREE.CanvasTexture(T.canvas(4, 128, (g) => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, '#000'); r.addColorStop(.55, '#000'); r.addColorStop(1, '#fff'); g.fillStyle = r; g.fillRect(0, 0, 4, 128); })); return t; })();
 const SCENE_TINT = { city: [1, .965, .975], mall: [1.02, .965, .9], lobby: [1, .975, .95], office: [.98, .98, 1], estate: [1.02, 1, .96] };
-function spawnReal(x, z, face, name, role, sc) { if (isEN() && name === 'AROMAKER 代言人') name = 'AROMAKER Ambassador';
-  if (!AMB_TEX) { AMB_TEX = new THREE.TextureLoader().load('sprites/ambassador.webp'); AMB_TEX.colorSpace = THREE.SRGBColorSpace; AMB_TEX.anisotropy = 8; AMB_TEX.generateMipmaps = true; }
-  const H = 1.76, Wd = H * 560 / 1599, g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const mat = new THREE.MeshBasicMaterial({ map: AMB_TEX, transparent: true, alphaTest: .04, depthWrite: false, toneMapped: false });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(Wd, H).translate(0, H / 2, 0), mat); m.renderOrder = 4; pivot.add(m);
-  const rmat = new THREE.MeshBasicMaterial({ map: AMB_TEX, alphaMap: reflFade, transparent: true, opacity: .2, depthWrite: false, toneMapped: false });
-  const refl = new THREE.Mesh(new THREE.PlaneGeometry(Wd, H).translate(0, -H / 2, 0), rmat); refl.scale.y = 1; refl.rotation.z = 0; refl.geometry.scale(1, -1, 1); refl.geometry.translate(0, 0, 0); refl.renderOrder = 3; refl.visible = false; pivot.add(refl);
+/* The AROMAKER ambassador, built from her official model sheet: front, left, back and right views,
+   chosen by where the camera stands, so she reads as a real person from every side. */
+const AMB_V = { front: .4053, sideL: .31, back: .3545, sideR: .3182 }; let AMB_T = null;
+function ambTex() { if (AMB_T) return AMB_T; const tl = new THREE.TextureLoader(); AMB_T = {}; for (const k in AMB_V) { const t = tl.load(`sprites/amb_${k}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; AMB_T[k] = t; } return AMB_T; }
+function makeFigure(H = 1.76, withRefl = false) {
+  const T0 = ambTex(), g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
+  const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H } };
+  // gait in a long gown: hips sway, shoulders counter-sway, the hem kicks forward with the stepping leg,
+  // a soft rise on each step; the plane is gently rounded so the figure keeps volume as the camera moves
+  const sway = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uWalk, uPh, uH;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      float hh = clamp(abs(position.y) / uH, 0., 1.), xx = position.x;
+      float hem = smoothstep(.42, .0, hh), hip = exp(-pow((hh - .53) / .1, 2.)), sho = exp(-pow((hh - .8) / .07, 2.)), leg = smoothstep(.55, .1, hh);
+      float st = sin(uPh), w = uWalk;
+      transformed.x += st * .022 * w * hip + st * .016 * w * leg - st * .008 * w * sho;
+      transformed.z += sign(xx) * st * .07 * w * hem * hem + (1. - 4. * xx * xx) * .05;
+      transformed.y += (abs(st) - .5) * .014 * w * (.4 + .6 * smoothstep(.0, .5, hh));`); }; return m; };
+  const mk = (op) => sway(new THREE.MeshBasicMaterial({ map: T0.front, transparent: true, alphaTest: .04, depthWrite: false, toneMapped: false, opacity: op }));
+  const mat = mk(1), mat2 = mk(0);
+  const geo = new THREE.PlaneGeometry(1, H, 10, 40).translate(0, H / 2, 0);
+  const m = new THREE.Mesh(geo, mat); m.renderOrder = 22; pivot.add(m);
+  const m2 = new THREE.Mesh(geo, mat2); m2.renderOrder = 21; pivot.add(m2);
+  const rmat = sway(new THREE.MeshBasicMaterial({ map: T0.front, alphaMap: reflFade, transparent: true, opacity: .2, depthWrite: false, toneMapped: false }));
+  const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, H, 10, 40).translate(0, -H / 2, 0), rmat); refl.geometry.scale(1, -1, 1); refl.renderOrder = 3; refl.visible = withRefl; pivot.add(refl);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: softShadow, transparent: true, depthWrite: false })); sh.position.y = .012; sh.renderOrder = 2; g.add(sh);
-  g.position.set(x, 0, z); const scn = sc || scene; scn.add(g);
+  const f = { g, pivot, m, m2, mat, mat2, rmat, refl, H, view: '', fade: 0, U };
+  f.setView = (v) => { if (f.view === v) return; if (f.view) { mat2.map = mat.map; m2.scale.x = m.scale.x; f.fade = 1; mat2.needsUpdate = true; }
+    f.view = v; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * AMB_V[v]; m.scale.x = w; refl.scale.x = w; };
+  f.tick = (dt) => { if (f.fade > 0) { f.fade = Math.max(0, f.fade - dt / .22); mat2.opacity = f.fade; mat.opacity = 1 - f.fade * .35; } else { mat2.opacity = 0; mat.opacity = 1; } };
+  f.setView('front'); return f;
+}
+function aimFigure(f, pos, face) {
+  const c = camera.position, a = Math.atan2(c.x - pos.x, c.z - pos.z); f.pivot.rotation.y = a;
+  let r = a - face; r = Math.atan2(Math.sin(r), Math.cos(r)); const ar = Math.abs(r);
+  const m = .06, v = f.view; let nv = ar < PI * .27 ? 'front' : ar > PI * .73 ? 'back' : r > 0 ? 'sideL' : 'sideR';
+  if (v && nv !== v) { const ok = (v === 'front' && ar < PI * .27 + m) || (v === 'back' && ar > PI * .73 - m) || ((v === 'sideL' || v === 'sideR') && ar > PI * .27 - m && ar < PI * .73 + m && (r > 0) === (v === 'sideL')); if (ok) nv = v; }
+  f.setView(nv);
+}
+function spawnReal(x, z, face, name, role, sc) { if (isEN() && name === 'AROMAKER 代言人') name = 'AROMAKER Ambassador';
+  const scn = sc || scene, kind = scn === scene ? 'city' : scn === (ML && ML.scene) ? 'mall' : scn === (LB && LB.scene) ? 'lobby' : 'city';
+  const f = makeFigure(1.76, kind !== 'city'); f.g.position.set(x, 0, z); scn.add(f.g);
   const l = labelSprite(name, role, .62); l.position.set(x, 2.12, z); scn.add(l); LABELS.push(l);
-  const kind = scn === scene ? 'city' : scn === (ML && ML.scene) ? 'mall' : scn === (LB && LB.scene) ? 'lobby' : 'city';
-  if (kind !== 'city') refl.visible = true;
-  const o = { pos: g.position, face, frame: -1, label: l, plain: true, real: true, g, pivot, m, mat, rmat, kind, t0: Math.random() * 6 }; REALS.push(o); return o;
+  const o = { pos: f.g.position, face, frame: -1, label: l, plain: true, real: true, fig: f, g: f.g, m: f.m, mat: f.mat, rmat: f.rmat, kind, t0: Math.random() * 6 }; REALS.push(o); return o;
+}
+function tintFigure(f, kind, t, t0, speed = 0, dt = .016) {
+  const tint = SCENE_TINT[kind] || SCENE_TINT.city, k = kind === 'city' ? (1 - nightF * .42) * (S.wx === 'rain' ? .9 : 1) : .97;
+  f.mat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k); f.mat2.color.copy(f.mat.color); f.rmat.color.copy(f.mat.color);
+  const walk = Math.min(1, speed / 1.4); f.U.uWalk.value = damp(f.U.uWalk.value, walk, 8, dt); f.U.uPh.value += dt * Math.max(3.2, speed * 4.4) * (f.U.uWalk.value > .02 ? 1 : 0); if (f.U.uWalk.value < .02) f.U.uPh.value = 0;
+  f.m.scale.y = f.m2.scale.y = 1 + Math.sin(t * 1.5 + t0) * .003 * (1 - walk); f.m.rotation.z = f.m2.rotation.z = 0; f.m.position.y = f.m2.position.y = 0; f.tick(dt);
 }
 function updateReals(t) {
-  for (const o of REALS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue; const c = camera.position;
-    o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z);
-    const tint = SCENE_TINT[o.kind] || SCENE_TINT.city, k = o.kind === 'city' ? (1 - nightF * .42) * (S.wx === 'rain' ? .9 : 1) : .97;
-    o.mat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k); o.rmat.color.copy(o.mat.color);
-    const br = 1 + Math.sin(t * 1.5 + o.t0) * .0035; o.m.scale.set(1, br, 1); o.m.rotation.z = Math.sin(t * .7 + o.t0) * .006;
-    o.label.position.set(o.pos.x, 2.12, o.pos.z); }
+  const dtR = Math.min(.05, t - (updateReals.lt || t)); updateReals.lt = t;
+  for (const o of REALS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue; aimFigure(o.fig, o.pos, o.face); tintFigure(o.fig, o.kind, t, o.t0, 0, dtR); o.label.position.set(o.pos.x, 2.12, o.pos.z); }
+  // the player is the ambassador herself in third-person view
+  if (player && S.view !== 'fp') {
+    if (!player.fig) { player.fig = makeFigure(1.72, false); }
+    if (player.fig.g.parent !== player.g) player.g.add(player.fig.g);
+    player.fig.g.position.set(0, 0, 0); player.fig.g.visible = !FLY;
+    const wp = player.g.position; player.fig.g.updateMatrixWorld();
+    aimFigure(player.fig, wp, player.face); player.fig.pivot.rotation.y -= player.g.rotation.y;
+    const sp = Math.hypot(player.vel.x, player.vel.z); tintFigure(player.fig, cur === 'city' ? 'city' : cur, t, 0, player.grounded ? sp : 0, dtR);
+    if (player.poseT > 0) player.poseT -= dtR;
+    player.fig.refl.visible = cur === 'mall' || cur === 'lobby';
+  } else if (player && player.fig) player.fig.g.visible = false;
 }
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
   const c = (cr || crowd).add(variant, x, z); c.face = face; c.plain = true;
@@ -1698,7 +1745,7 @@ function scentForecast() {
 /* ---------------- AI translation for English visitors (on www.aromaker.com) ---------------- */
 // the world's AI runs on www.aromaker.com; on world.aromaker.com it is reached cross-origin without cookies
 async function aiCall(path, input) { const r = await fetch(`${onSite ? '' : 'https://www.aromaker.com'}/api/trpc/${path}`, { method: 'POST', credentials: onSite ? 'same-origin' : 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ json: input }) }); const j = await r.json(); if (j && j.error) throw new Error(j.error.json?.message || L('服務暫時無法使用', 'Service temporarily unavailable')); return j?.result?.data?.json; }
-const NATIVE_EN = {"品牌印記": "Brand marks", "奔跑": "Run", "互動": "Talk", "表情": "Emote", "跳躍": "Jump", "✦ 問 AI": "✦ Ask AI", "拍照": "Photo", "第一章": "Chapter I", "第二章": "Chapter II", "第三章": "Chapter III", "倫敦初見": "Arrival in London", "品牌之心": "Heart of the Maison", "會員之夜": "Members' Evening", "與禮賓 Eleanor 交談": "Talk to Eleanor, the concierge", "在水道玻璃橋上拍照留念": "Take a photo on the glass canal bridge", "在總部大廳登記訪客證": "Collect a visitor pass in the HQ lobby", "搭電梯參觀 8F AI 總部": "Ride up to the 8F AI headquarters", "走進 AROMAKER LONDON 購物中心": "Step into the AROMAKER LONDON mall", "到會員禮遇中心領取迎賓禮": "Collect your welcome gift at the Members' Lounge", "支線 · 到香料莊園收成第一畦黑醋栗": "Side quest · Harvest your first blackcurrant bed at the estate", "支線 · 在蒸餾穀倉做出第一份莊園香精": "Side quest · Distil your first estate essence", "支線 · 在倫敦花店挑一束花": "Side quest · Choose a bouquet at the London florist", "支線 · 在購物中心買下第一件單品": "Side quest · Buy your first piece at the mall", "與 AROMAKER 代言人打招呼": "Say hello to the AROMAKER ambassador", "與禮賓 Eleanor 交談 ": "Talk to Eleanor", "倫敦時尚世界 · 紫藤大道": "London fashion world · Wisteria Boulevard", "A 塔 · 1F 大廳": "Tower A · Ground-floor lobby", "泰晤士河畔 · 天空購物中心": "Thames-side Sky Mall", "歡迎來到 AROMAKER LONDON 時尚世界！沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭是旗艦店。會員禮遇中心就在旗艦店旁，記得去看看你的會員權益～": "Welcome to the AROMAKER LONDON fashion world! Stroll down Wisteria Boulevard: the mall is on your left, Tower A headquarters on your right, and the flagship store at the end. The Members' Lounge sits beside the flagship, so do pop in.", "歡迎來到 AROMAKER 總部！先到前面的接待處登記訪客證，刷證過閘門，再搭電梯上 8F，看看我們的 AI 團隊怎麼自己運作。": "Welcome to AROMAKER headquarters! Collect a visitor pass at reception, tap through the gates, then take the lift to 8F to see our AI team at work.", "歡迎光臨！四間旗艦沙龍：高級訂製、頂級珠寶、試衣魔鏡、調香吧，還有十間精品店都能直接走進去。中庭的金色天球儀是最美的拍照點～": "Welcome! Four flagship salons, Couture, Haute Joaillerie, the fitting mirror and the Parfumerie, plus ten boutiques you can walk straight into. The golden armillary in the atrium is the prettiest photo spot.", "歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。": "Welcome to the AROMAKER LONDON fashion world. I'm Eleanor, your concierge.", "街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。": "Twelve brand marks are scattered around the district; follow the golden beams of light to find them, and browse couture, jewellery and watches along the way.", "旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。": "To finish, collect your welcome gift at the Members' Lounge in the mall and see what AROMAKER membership offers.", "開始倫敦會員之旅": "Begin my London journey", "先看會員禮遇": "See member benefits first", "繼續": "Continue", "好的": "OK", "謝謝": "Thank you", "查看會員禮遇": "View member benefits", "禮賓": "Concierge", "進入世界": "Enter the world", "載入中…": "Loading…"};
+const NATIVE_EN = {"品牌印記": "Brand marks", "奔跑": "Run", "互動": "Talk", "表情": "Pose", "擺姿勢": "Pose", "跳躍": "Jump", "✦ 問 AI": "✦ Ask AI", "拍照": "Photo", "第一章": "Chapter I", "第二章": "Chapter II", "第三章": "Chapter III", "倫敦初見": "Arrival in London", "品牌之心": "Heart of the Maison", "會員之夜": "Members' Evening", "與禮賓 Eleanor 交談": "Talk to Eleanor, the concierge", "在水道玻璃橋上拍照留念": "Take a photo on the glass canal bridge", "在總部大廳登記訪客證": "Collect a visitor pass in the HQ lobby", "搭電梯參觀 8F AI 總部": "Ride up to the 8F AI headquarters", "走進 AROMAKER LONDON 購物中心": "Step into the AROMAKER LONDON mall", "到會員禮遇中心領取迎賓禮": "Collect your welcome gift at the Members' Lounge", "支線 · 到香料莊園收成第一畦黑醋栗": "Side quest · Harvest your first blackcurrant bed at the estate", "支線 · 在蒸餾穀倉做出第一份莊園香精": "Side quest · Distil your first estate essence", "支線 · 在倫敦花店挑一束花": "Side quest · Choose a bouquet at the London florist", "支線 · 在購物中心買下第一件單品": "Side quest · Buy your first piece at the mall", "與 AROMAKER 代言人打招呼": "Say hello to the AROMAKER ambassador", "與禮賓 Eleanor 交談 ": "Talk to Eleanor", "倫敦時尚世界 · 紫藤大道": "London fashion world · Wisteria Boulevard", "A 塔 · 1F 大廳": "Tower A · Ground-floor lobby", "泰晤士河畔 · 天空購物中心": "Thames-side Sky Mall", "歡迎來到 AROMAKER LONDON 時尚世界！沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭是旗艦店。會員禮遇中心就在旗艦店旁，記得去看看你的會員權益～": "Welcome to the AROMAKER LONDON fashion world! Stroll down Wisteria Boulevard: the mall is on your left, Tower A headquarters on your right, and the flagship store at the end. The Members' Lounge sits beside the flagship, so do pop in.", "歡迎來到 AROMAKER 總部！先到前面的接待處登記訪客證，刷證過閘門，再搭電梯上 8F，看看我們的 AI 團隊怎麼自己運作。": "Welcome to AROMAKER headquarters! Collect a visitor pass at reception, tap through the gates, then take the lift to 8F to see our AI team at work.", "歡迎光臨！四間旗艦沙龍：高級訂製、頂級珠寶、試衣魔鏡、調香吧，還有十間精品店都能直接走進去。中庭的金色天球儀是最美的拍照點～": "Welcome! Four flagship salons, Couture, Haute Joaillerie, the fitting mirror and the Parfumerie, plus ten boutiques you can walk straight into. The golden armillary in the atrium is the prettiest photo spot.", "歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。": "Welcome to the AROMAKER LONDON fashion world. I'm Eleanor, your concierge.", "街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。": "Twelve brand marks are scattered around the district; follow the golden beams of light to find them, and browse couture, jewellery and watches along the way.", "旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。": "To finish, collect your welcome gift at the Members' Lounge in the mall and see what AROMAKER membership offers.", "開始倫敦會員之旅": "Begin my London journey", "先看會員禮遇": "See member benefits first", "繼續": "Continue", "好的": "OK", "謝謝": "Thank you", "查看會員禮遇": "View member benefits", "禮賓": "Concierge", "進入世界": "Enter the world", "載入中…": "Loading…"};
 const TR = { cache: (() => { try { return JSON.parse(localStorage.getItem('am_tr') || '{}'); } catch (e) { return {}; } })(), q: new Map(), t: 0, busy: false, off: false };
 const CJK = /[㐀-鿿]/;
 const TR_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'SVG']);

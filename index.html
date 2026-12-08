@@ -433,6 +433,9 @@ html[lang=en-GB] #quest:not(.open)::after{content:'Tap to see all'}
 body.fp #tbtn #bEmo,body.fp #tbtn #bJump{display:none}
 body.fp #tbtn .fpo{display:block}
 #tbtn #bAsk2{background:linear-gradient(180deg,rgba(240,217,163,.9),rgba(201,162,94,.9));color:#1f1a10;font-weight:700}
+
+body:not(.fp) #tbtn #bJump{display:none}
+body:not(.fp) #tbtn #bAsk2{display:block}
 </style>
 </head>
 <body>
@@ -474,7 +477,7 @@ body.fp #tbtn .fpo{display:block}
     <div id="prompt" class="glass" style="opacity:0"><kbd>E</kbd><span id="promptT"></span></div>
   <div id="help" class="glass">WASD 移動 · Shift 奔跑 · 空白鍵 跳躍 · E 互動 · F 表情 · 拖曳 轉視角 · M 地圖</div>
   <div id="joy" class="hide"><i></i></div>
-  <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">表情</button><button id="bJump">跳躍</button><button id="bAsk2" class="fpo">✦ 問 AI</button><button id="bShot2" class="fpo">拍照</button></div>
+  <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">擺姿勢</button><button id="bJump">跳躍</button><button id="bAsk2" class="fpo">✦ 問 AI</button><button id="bShot2" class="fpo">拍照</button></div>
 </div>
 <div id="toast" class="glass"></div>
 
