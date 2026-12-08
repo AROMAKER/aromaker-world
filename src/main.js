@@ -499,7 +499,7 @@ function spawnAmbassadors() {
   const back = ['R_navy', 'R_gown', 'R_trench', 'R_grey', 'R_floral'];
 }
 function spawnLobby() {
-  { const [x, z, f] = LB.receptionist; const c = spawnSpecial('v6', x, z, f, 'Grace', '接待處', lcrowd, LB.scene); LB.circles.push({ x, z, r: .4 }); }
+  { const [x, z, f] = LB.receptionist; const c = spawnSpecial('O_smart', x, z, f, 'Grace', '接待處', lcrowd, LB.scene); LB.circles.push({ x, z, r: .4 }); }
   { const p = LB.spots.guard; const c = spawnSpecial('R_navy', p.x, p.z, 0, 'Henry', '大樓保全', lcrowd, LB.scene); LB.circles.push({ x: p.x, z: p.z, r: .45 }); LB.guard = c; }
   { const [x, z, f] = LB.barista; const c = lcrowd.add('v2', x, z); c.face = f; }
 }
@@ -564,15 +564,20 @@ const AMB_V = { front: .4053, sideL: .31, back: .3545, sideR: .3182 }; let AMB_T
 function ambTex() { if (AMB_T) return AMB_T; const tl = new THREE.TextureLoader(); AMB_T = {}; for (const k in AMB_V) { const t = tl.load(`sprites/amb_${k}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; AMB_T[k] = t; } return AMB_T; }
 function makeFigure(H = 1.76, withRefl = false) {
   const T0 = ambTex(), g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H } };
+  const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H }, uSide: { value: 0 } };
   // gait in a long gown: hips sway, shoulders counter-sway, the hem kicks forward with the stepping leg,
   // a soft rise on each step; the plane is gently rounded so the figure keeps volume as the camera moves
-  const sway = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uWalk, uPh, uH;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const sway = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uWalk, uPh, uH, uSide;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float hh = clamp(abs(position.y) / uH, 0., 1.), xx = position.x;
       float hem = smoothstep(.42, .0, hh), hip = exp(-pow((hh - .53) / .1, 2.)), sho = exp(-pow((hh - .8) / .07, 2.)), leg = smoothstep(.55, .1, hh);
       float st = sin(uPh), w = uWalk;
-      transformed.x += st * .022 * w * hip + st * .016 * w * leg - st * .008 * w * sho;
+      float arm = smoothstep(.27, .36, abs(xx)) * smoothstep(.36, .46, hh) * smoothstep(.84, .76, hh) * (1. - uSide);
+      float pend = smoothstep(.8, .42, hh);                      // 0 at the shoulder, 1 at the hand
+      transformed.x += (st * .022 * w * hip + st * .016 * w * leg) * (1. - arm) - st * .008 * w * sho;
       transformed.z += sign(xx) * st * .07 * w * hem * hem + (1. - 4. * xx * xx) * .05;
+      transformed.z += -sign(xx) * st * .085 * w * arm * pend;   // front/back: arms swing toward/away from the camera
+      float sarm = uSide * smoothstep(.4, .48, hh) * smoothstep(.72, .6, hh) * (1. - smoothstep(.0, .3, abs(xx)));
+      transformed.x += -st * .05 * w * sarm * pend;              // side view: the near arm swings forward and back
       transformed.y += (abs(st) - .5) * .014 * w * (.4 + .6 * smoothstep(.0, .5, hh));`); }; return m; };
   const mk = (op) => sway(new THREE.MeshBasicMaterial({ map: T0.front, transparent: true, alphaTest: .04, depthWrite: false, toneMapped: false, opacity: op }));
   const mat = mk(1), mat2 = mk(0);
@@ -584,7 +589,7 @@ function makeFigure(H = 1.76, withRefl = false) {
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: softShadow, transparent: true, depthWrite: false })); sh.position.y = .012; sh.renderOrder = 2; g.add(sh);
   const f = { g, pivot, m, m2, mat, mat2, rmat, refl, H, view: '', fade: 0, U };
   f.setView = (v) => { if (f.view === v) return; if (f.view) { mat2.map = mat.map; m2.scale.x = m.scale.x; f.fade = 1; mat2.needsUpdate = true; }
-    f.view = v; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * AMB_V[v]; m.scale.x = w; refl.scale.x = w; };
+    f.view = v; U.uSide.value = v === 'sideL' || v === 'sideR' ? 1 : 0; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * AMB_V[v]; m.scale.x = w; refl.scale.x = w; };
   f.tick = (dt) => { if (f.fade > 0) { f.fade = Math.max(0, f.fade - dt / .22); mat2.opacity = f.fade; mat.opacity = 1 - f.fade * .35; } else { mat2.opacity = 0; mat.opacity = 1; } };
   f.setView('front'); return f;
 }
@@ -622,7 +627,38 @@ function updateReals(t) {
     player.fig.refl.visible = cur === 'mall' || cur === 'lobby';
   } else if (player && player.fig) player.fig.g.visible = false;
 }
+const OUTFIT = { evening: .331, business: .342, casual: .366, travel: .398, resort: .377, sporty: .344, smart: .33 };
+const OUT_T = {};
+// idle body language per look: weight shift, a hand that drifts, a head tilt; all slow and small, as people stand
+const IDLE = { business: [.9, .012, .006, .02], resort: [.7, .018, .01, .03], smart: [.8, .01, .004, .015], casual: [1.1, .016, .012, .03], travel: [.6, .012, .008, .02], sporty: [1.3, .02, .014, .035], evening: [.75, .014, .006, .02] };
+function spawnOutfit(look, x, z, face, name, role, sc) {
+  if (!OUT_T[look]) { const t = new THREE.TextureLoader().load(`sprites/out_${look}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; OUT_T[look] = t; }
+  const H = 1.72, w = H * OUTFIT[look], idl = IDLE[look] || IDLE.business, g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
+  const U = { uT: { value: Math.random() * 20 }, uH: { value: H }, uA: { value: idl[1] }, uB: { value: idl[2] }, uC: { value: idl[3] } };
+  const mat = new THREE.MeshBasicMaterial({ map: OUT_T[look], transparent: true, alphaTest: .04, depthWrite: false, toneMapped: false });
+  mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uT, uH, uA, uB, uC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    float hh = clamp(position.y / uH, 0., 1.), xx = position.x;
+    float hip = exp(-pow((hh - .52) / .14, 2.)), head = smoothstep(.82, .95, hh), hand = smoothstep(.3, .38, abs(xx)) * exp(-pow((hh - .5) / .09, 2.));
+    float ws = sin(uT * .45) * .6 + sin(uT * .23) * .4;                       // slow weight shift from foot to foot
+    transformed.x += ws * uA * hip * (1. - hand) + ws * uA * .4 * (1. - hip) * smoothstep(.6, .3, hh) * 0.;
+    transformed.x += head * (sin(uT * .31) * uC * .5) * (hh - .82) * 4.;     // a gentle head tilt
+    transformed.z += hand * sign(xx) * sin(uT * .5 + xx * 3.) * uB * 3.;       // a hand that drifts
+    transformed.z += (1. - 4. * xx * xx) * .045;                              // a little volume
+    transformed.y += sin(uT * 1.6) * .003 * smoothstep(.3, .8, hh);           // breathing`); };
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, H, 10, 40).translate(0, H / 2, 0), mat); m.renderOrder = 22; pivot.add(m);
+  const sh = new THREE.Mesh(new THREE.PlaneGeometry(1, .62).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: softShadow, transparent: true, depthWrite: false })); sh.position.y = .012; sh.renderOrder = 2; g.add(sh);
+  g.position.set(x, 0, z); const scn = sc || scene; scn.add(g);
+  const l = labelSprite(name, role, .62); l.position.set(x, 2.08, z); scn.add(l); LABELS.push(l);
+  const kind = scn === scene ? 'city' : scn === (ML && ML.scene) ? 'mall' : scn === (LB && LB.scene) ? 'lobby' : scn === (OF && OF.scene) ? 'office' : 'estate';
+  const o = { pos: g.position, face, frame: -1, label: l, plain: true, real: true, outfit: look, g, pivot, m, mat, U, kind }; OUTFITS.push(o); return o;
+}
+const OUTFITS = [];
+function updateOutfits(dt) {
+  for (const o of OUTFITS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue; const c = camera.position; o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z); o.U.uT.value += dt;
+    const tint = SCENE_TINT[o.kind] || SCENE_TINT.city, k = o.kind === 'city' || o.kind === 'estate' ? (1 - nightF * .42) * (S.wx === 'rain' ? .9 : 1) : .97; o.mat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k); }
+}
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
+  if (/^O_/.test(variant)) return spawnOutfit(variant.slice(2), x, z, face, name, role, sc);
   const c = (cr || crowd).add(variant, x, z); c.face = face; c.plain = true;
   const l = labelSprite(name, role, .62); l.position.set(x, 2.05, z); (sc || scene).add(l); c.label = l; LABELS.push(l); return c;
 }
@@ -1288,7 +1324,7 @@ function setupEstate() {
   addInter({ scene: 'estate', pos: V(ES.spots.lavender), r: 2.6, label: () => '薰衣草田', act: () => { burst(player.g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 0xa88ae0, 40); toast('風吹過薰衣草田，空氣裡是乾淨的草本香'); } });
   // villagers
   const cr = crowds.estate, sp = (v, x, z, f, nm, role) => { const c = spawnSpecial(v, x, z, f, nm, role, cr, ES.scene); ES.circles.push({ x, z, r: .4 }); return c; };
-  sp('R_grey', -4.2, 16.6, PI / 2, 'Thomas', '莊園園丁'); sp('R_floral', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 18.4, -6.2, -PI / 2, 'Arthur', '蒸餾師'); sp('R_beige', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
+  sp('R_grey', -4.2, 16.6, PI / 2, 'Thomas', '莊園園丁'); sp('O_sporty', -8, 20.6, 0, 'Beatrice', '種子舖'); sp('R_trench', 18.4, -6.2, -PI / 2, 'Arthur', '蒸餾師'); sp('O_travel', 9.5, 22.6, PI, 'Margaret', '莊園茶屋');
   setInterval(() => { if (cur === 'estate') syncPlots(); }, 30000);
   ES.getPlayer = () => player && player.g.position; ES.getCam = () => camera.position;
   ES.onThunder = () => { if (!AC || S.snd !== 'on' || cur !== 'estate') return; const t = AC.currentTime, b = AC.createBuffer(1, AC.sampleRate * 3, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = AC.createBufferSource(); s.buffer = b; const lp = AC.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160; const g = AC.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.5, t + .1); g.gain.exponentialRampToValueAtTime(.0001, t + 2.9); s.connect(lp).connect(g).connect(master); s.start(t); s.stop(t + 3); };
@@ -2378,7 +2414,7 @@ function frame() {
     if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
     updateOrbs(t, dt); updateVault(t); updateMarker(t);
-    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); } catch (e) { } updateDlg(dt); updateAudio(dt);
+    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); } catch (e) { } updateDlg(dt); updateAudio(dt);
     if (frameNo % 2 === 0 && inGame) drawMini();
     // shadow camera follows
     const fp = inGame && player ? player.g.position : new THREE.Vector3(0, 0, -20);
@@ -2411,11 +2447,11 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   LOBBY_DOOR = V2(3, -41.2);
   VIEWS = [[V2(-6, -39), PI], [V2(6, 70), PI], [V2(chanX(33) - 3, 33), PI], [V2(-3, 20), PI], [V2(16, -38), PI * .95], [V2(-14, -38), PI * 1.05]];
   spawnNPCs();
-  eleanor = spawnSpecial('v3', -3.5, -40.6, 0, 'Eleanor', '禮賓');
-  florist = spawnSpecial('v4', -17.9, 58, PI / 2, 'Olivia', '花藝師');
+  eleanor = spawnSpecial('O_business', -3.5, -40.6, 0, 'Eleanor', '禮賓');
+  florist = spawnSpecial('O_resort', -17.9, 58, PI / 2, 'Olivia', '花藝師');
   W.circles.push({ x: -3.5, z: -40.6, r: .5 });
   for (const d of DEPTS) { const [x, z, f] = d.staffAt; const c = spawnSpecial(d.staff[2], x, z, f, d.staff[0], d.staff[1], ocrowd, OF.scene); OF.circles.push({ x, z, r: .45 }); c.info = d.staff; c.dept = d; OF.staff.push(c); }
-  { const c = spawnSpecial('v4', 16, 12.2, 0, 'Grace Holloway', 'Orchestrator Agent · 總機', ocrowd, OF.scene); c.info = ['Grace Holloway', 'Orchestrator Agent']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是 Grace Holloway，總機型 Agent：你交代的事先到我這裡，我判斷該派給哪一位同事。', '這一層的每一位同事都是一個 AI Agent：靠窗的是策略層——研究 Ada、規劃 Owen、數據 Vera；這一側是執行層——品牌內容 Iris、影音 Leo、會員服務 Thea、財務 Felix，還有設計工作室的 Rosa。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
+  { const c = spawnSpecial('O_casual', 16, 12.2, 0, 'Grace Holloway', 'Orchestrator Agent · 總機', ocrowd, OF.scene); c.info = ['Grace Holloway', 'Orchestrator Agent']; c.dept = { lines: ['歡迎來到 AROMAKER AI 總部，我是 Grace Holloway，總機型 Agent：你交代的事先到我這裡，我判斷該派給哪一位同事。', '這一層的每一位同事都是一個 AI Agent：靠窗的是策略層——研究 Ada、規劃 Owen、數據 Vera；這一側是執行層——品牌內容 Iris、影音 Leo、會員服務 Thea、財務 Felix，還有設計工作室的 Rosa。中間發光的是 AI 中樞，所有任務都在那裡派工，並通過四道安全閘門。', '董事長室在右後方的玻璃房，會議室正在開週會，歡迎四處參觀。'] }; OF.staff.push(c); OF.circles.push({ x: 16, z: 12.2, r: .45 }); }
   try { setupEstate(); } catch (e) { console.error('estate', e); window.__estErr = String(e && e.stack || e); }
   for (const f of [spawnOfficeStaff, updateOfficeStaff, spawnMall, spawnLobby, spawnAmbassadors, setupInteractions, buildVault, renderQuests]) { try { f(); } catch (e) { console.error(e); } }
   updateLoad();
