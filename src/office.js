@@ -25,7 +25,7 @@ export const DEPTS = [
     staff: ['Felix Moreau', 'Finance Agent · 財務', 'R_beige'], kpi: ['任務：對帳、請款、月結報表', '權限：小額自主、中額主管、大額董事長', '輸出：結帳清單與差異分析'],
     lines: ['我是 Felix Moreau，財務型 Agent，前會計師事務所審計員。', '對帳、請款和月結報表我自動完成，但每一筆支出都走權限分級：小額我能核准，中額要部門主管，大額一定要董事長簽核。'] },
   { id: 'lab', name: '設計工作室', en: 'DESIGN AGENT', layer: '研發', col: '#8a5a7a', x0: -14, x1: -6.5, z0: -5, z1: 4,
-    staff: ['Rosa Bellini', 'Design Agent · 服裝珠寶腕錶', 'O_evening'], kpi: ['任務：服裝、珠寶、腕錶設計簡報', '方法：依會員風格檔案提方向', '輸出：設計簡報與修改紀錄'],
+    staff: ['Rosa Bellini', 'Design Agent · 服裝珠寶腕錶', 'O_casual'], kpi: ['任務：服裝、珠寶、腕錶設計簡報', '方法：依會員風格檔案提方向', '輸出：設計簡報與修改紀錄'],
     lines: ['我是 Rosa Bellini，設計型 Agent，在米蘭的高級訂製工坊長大。', '會員送來的靈感，我會整理成服裝、珠寶或腕錶的設計簡報；Premier 會員每年有兩份，各含一次修改。最後的版型與工藝，由真人工坊師傅定案。'] },
   // south row — 執行層
   { id: 'mar', name: '品牌內容部', en: 'BRAND VOICE AGENT', layer: '執行層', col: '#8a2f3f', x0: -23.4, x1: -15.2, z0: 7.6, z1: 16.4,
@@ -35,7 +35,7 @@ export const DEPTS = [
     staff: ['Leo Ashford', 'Video Agent · 短影音', 'R_trench'], kpi: ['任務：Reels、Shorts、品牌短片', '方法：挑素材、寫分鏡、上字幕', '輸出：1080p 成片'],
     lines: ['我是 Leo Ashford，影音型 Agent，以前是紀錄片剪接師。', '我從素材庫挑畫面、寫 25 秒分鏡、上繁體中文字幕，輸出 Reels 和 Shorts。這座倫敦世界本身就是我們的攝影棚。'] },
   { id: 'cs', name: '會員服務中心', en: 'MEMBER CARE AGENT', layer: '執行層', col: '#1f5a5a', x0: -3.4, x1: 5.6, z0: 7.6, z1: 16.4,
-    staff: ['Thea Laurent', 'Member Care Agent · 會員服務', 'O_business'], kpi: ['任務：會員問答、訂單查詢', '方法：先查資料，不確定就轉真人', '輸出：回覆與轉介紀錄'],
+    staff: ['Thea Laurent', 'Member Care Agent · 會員服務', 'O_smart'], kpi: ['任務：會員問答、訂單查詢', '方法：先查資料，不確定就轉真人', '輸出：回覆與轉介紀錄'],
     lines: ['我是 Thea Laurent，會員服務型 Agent，巴黎人，講話比較慢但很仔細。', '官網和 LINE 的會員問題都會先到我這裡：查訂單、說明會員權益、整理設計需求。遇到退款或客訴，我會立刻轉給真人同事。'] },
 ];
 export const HUB = { x: 0, z: -.5, r: 3.4 };

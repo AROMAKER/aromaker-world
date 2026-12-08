@@ -29,7 +29,7 @@ if (TOUCH) document.body.classList.add('touch');
 /* ---------------- settings & save ---------------- */
 const SKEY = 'aromaker-london-v2';
 const LOWEND = TOUCH && ((navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4));
-const DEF = { viewV: 2, view: 'tp', tsrc: 'local', wxMode: 'live', lang: 'auto', char: 'black', acc: 'gold', wx: 'clear', q: LOWEND ? 'low' : TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
+const DEF = { look: 'auto', viewV: 2, view: 'tp', tsrc: 'local', wxMode: 'live', lang: 'auto', char: 'black', acc: 'gold', wx: 'clear', q: LOWEND ? 'low' : TOUCH ? 'mid' : 'high', snd: 'on', tmode: 19.95, t: 19.95 };
 let S = { ...DEF }, ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0 }, savedPos = null;
 try { const d = JSON.parse(localStorage.getItem(SKEY) || 'null'); if (d) { Object.assign(S, d.S || {}); if (S.viewV !== 2) { S.viewV = 2; S.view = 'tp'; } Object.assign(ST, d.ST || {}); savedPos = d.pos || null; } } catch (e) { }
 function save() { ST.savedAt = Date.now(); try { if (typeof cloudQueue === 'function') cloudQueue(); } catch (e) { } try { localStorage.setItem(SKEY, JSON.stringify({ S, ST, pos: (player && cur === 'city' && !player.onRing && !ride) ? [player.g.position.x, player.g.position.z, player.face] : savedPos })); } catch (e) { } }
@@ -561,17 +561,31 @@ const SCENE_TINT = { city: [1, .965, .975], mall: [1.02, .965, .9], lobby: [1, .
 /* The AROMAKER ambassador, built from her official model sheet: front, left, back and right views,
    chosen by where the camera stands, so she reads as a real person from every side. */
 const AMB_V = { front: .4053, sideL: .31, back: .3545, sideR: .3182 }; let AMB_T = null;
+// her wardrobe: what she wears follows the place and the hour, the way a person dresses
+const WARD = { business: { front: .342, back: .344, sideL: .257, sideR: .257, arm: .35, zh: '商務套裝', en: 'business suit' }, smart: { front: .33, back: .335, sideL: .25, sideR: .25, arm: .55, zh: '黑色長大衣', en: 'long black coat' } };
+const WARD_T = {};
+function wardTex(look) { if (look === 'evening') return ambTex(); if (WARD_T[look]) return WARD_T[look]; const tl = new THREE.TextureLoader(), T = {}; for (const v of ['front', 'back', 'sideL', 'sideR']) { const t = tl.load(v === 'front' ? `sprites/out_${look}.webp` : `sprites/out_${look}_${v}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; T[v] = t; } return WARD_T[look] = T; }
+let lookT = 0;
+function pickLook() {
+  if (S.look && S.look !== 'auto') return S.look;
+  const out = cur === 'city' || cur === 'estate';
+  if (cur === 'office') return 'business';                                // at work: the suit
+  if (nightF > .5 && cur !== 'mall') return 'evening';                    // after dark: the gown
+  if (out && S.wx === 'rain') return 'smart';                             // rain: the long coat
+  if (cur === 'estate' || cur === 'mall') return 'smart';                 // country visit, shopping: the coat
+  return 'business';                                                      // daytime in town
+}
 function ambTex() { if (AMB_T) return AMB_T; const tl = new THREE.TextureLoader(); AMB_T = {}; for (const k in AMB_V) { const t = tl.load(`sprites/amb_${k}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; AMB_T[k] = t; } return AMB_T; }
 function makeFigure(H = 1.76, withRefl = false) {
-  const T0 = ambTex(), g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
-  const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H }, uSide: { value: 0 } };
+  let T0 = ambTex(), ASP = AMB_V; const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
+  const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H }, uSide: { value: 0 }, uArm: { value: 1 } };
   // gait in a long gown: hips sway, shoulders counter-sway, the hem kicks forward with the stepping leg,
   // a soft rise on each step; the plane is gently rounded so the figure keeps volume as the camera moves
-  const sway = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uWalk, uPh, uH, uSide;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  const sway = (m) => { m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.vertexShader = 'uniform float uWalk, uPh, uH, uSide, uArm;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       float hh = clamp(abs(position.y) / uH, 0., 1.), xx = position.x;
       float hem = smoothstep(.42, .0, hh), hip = exp(-pow((hh - .53) / .1, 2.)), sho = exp(-pow((hh - .8) / .07, 2.)), leg = smoothstep(.55, .1, hh);
       float st = sin(uPh), w = uWalk;
-      float arm = smoothstep(.27, .36, abs(xx)) * smoothstep(.36, .46, hh) * smoothstep(.84, .76, hh) * (1. - uSide);
+      float arm = smoothstep(.27, .36, abs(xx)) * smoothstep(.36, .46, hh) * smoothstep(.84, .76, hh) * (1. - uSide) * uArm;
       float pend = smoothstep(.8, .42, hh);                      // 0 at the shoulder, 1 at the hand
       transformed.x += (st * .022 * w * hip + st * .016 * w * leg) * (1. - arm) - st * .008 * w * sho;
       transformed.z += sign(xx) * st * .07 * w * hem * hem + (1. - 4. * xx * xx) * .05;
@@ -587,10 +601,11 @@ function makeFigure(H = 1.76, withRefl = false) {
   const rmat = sway(new THREE.MeshBasicMaterial({ map: T0.front, alphaMap: reflFade, transparent: true, opacity: .2, depthWrite: false, toneMapped: false }));
   const refl = new THREE.Mesh(new THREE.PlaneGeometry(1, H, 10, 40).translate(0, -H / 2, 0), rmat); refl.geometry.scale(1, -1, 1); refl.renderOrder = 3; refl.visible = withRefl; pivot.add(refl);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, .7).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: softShadow, transparent: true, depthWrite: false })); sh.position.y = .012; sh.renderOrder = 2; g.add(sh);
-  const f = { g, pivot, m, m2, mat, mat2, rmat, refl, H, view: '', fade: 0, U };
+  const f = { g, pivot, m, m2, mat, mat2, rmat, refl, H, view: '', fade: 0, U, look: 'evening' };
   f.setView = (v) => { if (f.view === v) return; if (f.view) { mat2.map = mat.map; m2.scale.x = m.scale.x; f.fade = 1; mat2.needsUpdate = true; }
-    f.view = v; U.uSide.value = v === 'sideL' || v === 'sideR' ? 1 : 0; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * AMB_V[v]; m.scale.x = w; refl.scale.x = w; };
+    f.view = v; U.uSide.value = v === 'sideL' || v === 'sideR' ? 1 : 0; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * ASP[v]; m.scale.x = w; refl.scale.x = w; };
   f.tick = (dt) => { if (f.fade > 0) { f.fade = Math.max(0, f.fade - dt / .22); mat2.opacity = f.fade; mat.opacity = 1 - f.fade * .35; } else { mat2.opacity = 0; mat.opacity = 1; } };
+  f.setLook = (look) => { if (f.look === look) return; f.look = look; T0 = wardTex(look); ASP = look === 'evening' ? AMB_V : WARD[look]; U.uArm.value = look === 'evening' ? 1 : WARD[look].arm; const v = f.view; f.view = ''; mat2.map = mat.map; m2.scale.x = m.scale.x; mat2.needsUpdate = true; f.setView(v || 'front'); f.fade = 1; };
   f.setView('front'); return f;
 }
 function aimFigure(f, pos, face) {
@@ -624,6 +639,7 @@ function updateReals(t) {
     aimFigure(player.fig, wp, player.face); player.fig.pivot.rotation.y -= player.g.rotation.y;
     const sp = Math.hypot(player.vel.x, player.vel.z); tintFigure(player.fig, cur === 'city' ? 'city' : cur, t, 0, player.grounded ? sp : 0, dtR);
     if (player.poseT > 0) player.poseT -= dtR;
+    if ((lookT -= dtR) <= 0) { lookT = 1.5; const lk = pickLook(); if (lk !== player.fig.look) { const first = !player.fig.lookSet; player.fig.setLook(lk); player.fig.lookSet = true; if (!first) toast(L('代言人換上了' + (lk === 'evening' ? '晚禮服' : WARD[lk].zh), 'She changes into her ' + (lk === 'evening' ? 'evening gown' : WARD[lk].en))); } }
     player.fig.refl.visible = cur === 'mall' || cur === 'lobby';
   } else if (player && player.fig) player.fig.g.visible = false;
 }
@@ -1488,9 +1504,9 @@ document.querySelectorAll('[data-close]').forEach(b => b.onclick = closePanels);
 $('bMap').onclick = () => togglePanel('pMap'); $('bSet').onclick = () => togglePanel('pSet');
 
 function seg(id, key, fn) { $(id).querySelectorAll('button').forEach(b => b.onclick = () => { S[key] = b.dataset.v; syncSet(); fn && fn(); save(); }); }
-function syncSet() { for (const [id, k] of [['sView', 'view'], ['sLang', 'lang'], ['sTime', 'tsrc'], ['sChar', 'char'], ['sAcc', 'acc'], ['sWx', 'wxMode'], ['sQ', 'q'], ['sSnd', 'snd']]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[k])); }
+function syncSet() { for (const [id, k] of [['sView', 'view'], ['sLook', 'look'], ['sLang', 'lang'], ['sTime', 'tsrc'], ['sChar', 'char'], ['sAcc', 'acc'], ['sWx', 'wxMode'], ['sQ', 'q'], ['sSnd', 'snd']]) $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[k])); }
 seg('sChar', 'char', () => { if (player) spawnPlayer(); });
-seg('sView', 'view', () => { snapCam = true; }); seg('sLang', 'lang', () => { applyLang(); trScan(); }); seg('sTime', 'tsrc', () => { S.t = realHour(); applyTime(S.t); fetchWeather(true); }); seg('sAcc', 'acc', applyAccent); seg('sWx', 'wxMode', () => { if (S.wxMode === 'live') fetchWeather(true); else S.wx = S.wxMode; applyTime(S.t); if (cur === 'estate' && ES.setWeather) { ES.setWeather(S.wx === 'rain' ? 'rain' : S.wx === 'cloud' ? 'overcast' : 'clear'); $('wx').textContent = ES.wxName(); } }); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
+seg('sView', 'view', () => { snapCam = true; }); seg('sLook', 'look', () => { lookT = 0; }); seg('sLang', 'lang', () => { applyLang(); trScan(); }); seg('sTime', 'tsrc', () => { S.t = realHour(); applyTime(S.t); fetchWeather(true); }); seg('sAcc', 'acc', applyAccent); seg('sWx', 'wxMode', () => { if (S.wxMode === 'live') fetchWeather(true); else S.wx = S.wxMode; applyTime(S.t); if (cur === 'estate' && ES.setWeather) { ES.setWeather(S.wx === 'rain' ? 'rain' : S.wx === 'cloud' ? 'overcast' : 'clear'); $('wx').textContent = ES.wxName(); } }); seg('sQ', 'q', applyQuality); seg('sSnd', 'snd', () => { if (AC) master.gain.value = S.snd === 'on' ? .9 : 0; });
 $('bReset').onclick = () => { ST = { talked: false, orbs: Array(12).fill(0), bouquet: false, sky: false, office: false, badge: false, wish: [], cart: [], bags: 0, ch: 0, rank: 0, vault: Array(9).fill(0), photos: 0, intro: true }; orbs.forEach(o => o.g.visible = true); VAULT.forEach(v => v.g.visible = true); lastXp = null; S.char = 'black'; if (player) spawnPlayer(); renderQuests(); save(); toast('遊戲進度已重設'); };
 $('bTitle').onclick = () => { closePanels(); toTitle(); };
 function applyAccent() { const a = goldTint[S.acc]; for (const m of W.gold) m.color.setHex(a[0]); document.documentElement.style.setProperty('--gold', a[1]); document.documentElement.style.setProperty('--gold2', a[2]); }
@@ -2447,7 +2463,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   LOBBY_DOOR = V2(3, -41.2);
   VIEWS = [[V2(-6, -39), PI], [V2(6, 70), PI], [V2(chanX(33) - 3, 33), PI], [V2(-3, 20), PI], [V2(16, -38), PI * .95], [V2(-14, -38), PI * 1.05]];
   spawnNPCs();
-  eleanor = spawnSpecial('O_business', -3.5, -40.6, 0, 'Eleanor', '禮賓');
+  eleanor = spawnSpecial('O_travel', -3.5, -40.6, 0, 'Eleanor', '禮賓');
   florist = spawnSpecial('O_resort', -17.9, 58, PI / 2, 'Olivia', '花藝師');
   W.circles.push({ x: -3.5, z: -40.6, r: .5 });
   for (const d of DEPTS) { const [x, z, f] = d.staffAt; const c = spawnSpecial(d.staff[2], x, z, f, d.staff[0], d.staff[1], ocrowd, OF.scene); OF.circles.push({ x, z, r: .45 }); c.info = d.staff; c.dept = d; OF.staff.push(c); }
