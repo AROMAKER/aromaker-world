@@ -726,7 +726,7 @@ function updateOrbs(t, dt) {
 }
 function noteCard(nt) { const el = $('noteCard'); el.querySelector('i').style.background = nt[3]; el.querySelector('i').style.boxShadow = `0 0 18px ${nt[3]}`; el.querySelector('small').textContent = nt[2] === 3 ? '珍藏收藏 · COLLECTION' : `${TIER[nt[2]]} · ${TIER_EN[nt[2]]} NOTE`; el.querySelector('b').textContent = nt[0]; el.querySelector('em').textContent = nt[1]; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); clearTimeout(noteCard.t); noteCard.t = setTimeout(() => el.classList.remove('on'), 2600); }
 function collectOrb(o) {
-  o.g.visible = false; ST.orbs[o.i] = 1; const nt = NOTES[ORB_NOTE[o.i]]; burst(o.g.position, new THREE.Color(nt[3]).getHex(), 50); snd('chime'); noteCard(nt);
+  o.g.visible = false; ST.orbs[o.i] = 1; (ST.orbOrder = ST.orbOrder || []).includes(o.i) || ST.orbOrder.push(o.i); const nt = NOTES[ORB_NOTE[o.i]]; burst(o.g.position, new THREE.Color(nt[3]).getHex(), 50); snd('chime'); noteCard(nt); dropToBottle(o.g.position, nt[3]);
   const n = ST.orbs.reduce((a, b) => a + b, 0); $('orbN').textContent = n;
   $('orbs').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], { duration: 400 });
   renderQuests(); save(); dayEv('orb');
@@ -938,7 +938,46 @@ function renderQuests() {
   if (inGame && ST.ch === undefined) { ST.ch = ci; save(); chQ.push(['start', Math.min(ci, CH.length - 1)]); setTimeout(pumpChapter, 3000); }
   if (inGame && ci > (ST.ch || 0)) { const prev = ST.ch || 0; ST.ch = ci; save(); queueChapter(prev, ci); }
 }
-function renderNotes() { const el = $('orbDots'); if (!el) return; el.innerHTML = ''; NOTES.forEach((n, i) => { const d = document.createElement('i'); if (hasNote(i)) d.style.background = n[3]; el.append(d); }); }
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// the bottle fills in the order you found each note, so every visitor's bottle looks different
+function renderBottle(extra = 0) {
+  const g = $('bLiq'); if (!g) return; const order = (ST.orbOrder || []).filter((i) => ST.orbs[i]);
+  ST.orbs.forEach((v, i) => { if (v && !order.includes(i)) order.push(i); });
+  const top = 11.5, bot = 28.3, step = (bot - top) / 12; let y = bot, html = '';
+  order.forEach((oi, k) => { const c = NOTES[ORB_NOTE[oi]][3]; y -= step; html += `<rect x="0" y="${y.toFixed(2)}" width="22" height="${(step + .4).toFixed(2)}" fill="${c}" opacity=".92"/>`; });
+  if (order.length) html += `<rect x="0" y="${(y - .5).toFixed(2)}" width="22" height=".9" fill="rgba(255,255,255,.55)"/>`;
+  g.innerHTML = html;
+}
+// a drop of the note's colour flies from where you found it into your bottle
+function dropToBottle(worldPos, color) {
+  const b = $('bottle'); if (!b || RM) { renderBottle(); return; }
+  const v = worldPos.clone().project(camera), sx = (v.x * .5 + .5) * innerWidth, sy = (-v.y * .5 + .5) * innerHeight, r = b.getBoundingClientRect(), tx = r.left + r.width / 2, ty = r.top + r.height * .6;
+  const d = document.createElement('div'); d.className = 'drop'; d.style.background = color; document.body.append(d);
+  const mx = (sx + tx) / 2 + (sx > tx ? 60 : -60), my = Math.min(sy, ty) - 90;
+  const k = [0, .25, .5, .75, 1].map((f) => { const u = 1 - f, x = u * u * sx + 2 * u * f * mx + f * f * tx, y = u * u * sy + 2 * u * f * my + f * f * ty; return { transform: `translate(${x}px,${y}px) rotate(-45deg) scale(${1.4 - f * .8})`, opacity: f > .92 ? 0 : 1 }; });
+  d.animate(k, { duration: 820, easing: 'cubic-bezier(.45,0,.2,1)' }).onfinish = () => { d.remove(); renderBottle(); b.classList.remove('wob'); void b.getBoundingClientRect(); b.classList.add('wob'); snd('drip'); try { navigator.vibrate && navigator.vibrate([12, 40, 18]); } catch (e) { } };
+}
+// a scent nearby: the closest brand mark you have not found, within 45 m, pointed at from the screen edge
+const SEEK_V = new THREE.Vector3(); let seekF = 0;
+function updateSeek() {
+  const el = $('seek'); if (!el) return; if ((seekF++ & 3) !== 0) return;
+  if (!(inGame && cur === 'city' && player && !ride && !cutscene && S.view !== 'fp')) { el.classList.remove('on'); return; }
+  const pp = player.g.position; let best = null, bd = 45;
+  // prefer one you can already see, so the pointer agrees with what is on screen
+  let bs = 1e9; for (const o of orbs) { if (!o.g.visible || ST.orbs[o.i]) continue; const d = Math.hypot(pp.x - o.g.position.x, pp.z - o.g.position.z); if (d > 45) continue; SEEK_V.copy(o.g.position).project(camera); const vis = SEEK_V.z < 1 && Math.abs(SEEK_V.x) < .9 && Math.abs(SEEK_V.y) < .8; const sc = d * (vis ? .55 : 1); if (sc < bs) { bs = sc; bd = d; best = o; } }
+  if (!best || bd < 3.2) { el.classList.remove('on'); return; }
+  SEEK_V.copy(best.g.position); SEEK_V.y += .6; SEEK_V.project(camera);
+  const W = innerWidth, H = innerHeight, mT = TOUCH ? 150 : 110, mB = TOUCH ? 210 : 90, mX = 34;
+  let x = (SEEK_V.x * .5 + .5) * W, y = (-SEEK_V.y * .5 + .5) * H; const behind = SEEK_V.z > 1;
+  const inside = !behind && x > mX && x < W - mX && y > mT && y < H - mB;
+  const cx = W / 2, cy = (mT + H - mB) / 2; let dx = x - cx, dy = y - cy; if (behind) { dx = -dx; dy = -dy; if (Math.abs(dy) < 1) dy = 1; }
+  if (!inside) { const sx = (W / 2 - mX) / Math.max(1e-3, Math.abs(dx)), sy = ((H - mT - mB) / 2) / Math.max(1e-3, Math.abs(dy)), k = Math.min(sx, sy); x = cx + dx * k; y = cy + dy * k; }
+  const ang = inside ? 180 : Math.atan2(dy, dx) * 180 / PI + 90;
+  el.style.left = x + 'px'; el.style.top = (inside ? y - 34 : y) + 'px'; el.querySelector('svg').style.transform = `rotate(${ang}deg)`;
+  el.style.setProperty('--sk', NOTES[ORB_NOTE[best.i]][3]); el.querySelector('b').textContent = `${Math.round(bd)} m`;
+  el.classList.add('on'); el.classList.toggle('near', bd < 12);
+}
+function renderNotes() { renderBottle(); const el = $('orbDots'); if (!el) return; el.innerHTML = ''; NOTES.forEach((n, i) => { const d = document.createElement('i'); if (hasNote(i)) d.style.background = n[3]; el.append(d); }); }
 let chQ = [];
 function queueChapter(prev, next) { if (prev < next) chQ.push(['done', prev]); if (next < CH.length) chQ.push(['start', next]); else chQ.push(['end']); pumpChapter(); }
 function pumpChapter() {
@@ -2337,6 +2376,7 @@ function snd(k, v = 1) {
   if (k === 'step') { const s = AC.createBufferSource(); s.buffer = AC._white; const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900 + Math.random() * 500; f.Q.value = 1.2; const g = AC.createGain(); g.gain.setValueAtTime(.12 * v, t); g.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + .1); }
   if (k === 'chime') [1318, 1760, 2093, 2637].forEach((f, i) => tone(f, t + i * .07, .9, 'sine', .12));
   if (k === 'click') tone(880, t, .08, 'triangle', .06);
+  if (k === 'drip') { tone(1568, t, .18, 'sine', .07); tone(2349, t + .05, .3, 'sine', .04); }
   if (k === 'jump') tone(320, t, .12, 'triangle', .05);
   if (k === 'land') tone(120, t, .12, 'sine', .12);
   if (k === 'flap') { for (let i = 0; i < 6; i++) { const s = AC.createBufferSource(); s.buffer = AC._white; const g = AC.createGain(); g.gain.setValueAtTime(.05, t + i * .06); g.gain.exponentialRampToValueAtTime(.001, t + i * .06 + .05); s.connect(g).connect(master); s.start(t + i * .06); s.stop(t + i * .06 + .06); } }
@@ -2436,7 +2476,7 @@ function frame() {
     updateEmote(dt); crowds[cur].update(camera, dt);
     if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
-    updateOrbs(t, dt); updateVault(t); updateMarker(t);
+    updateOrbs(t, dt); updateVault(t); updateMarker(t); try { updateSeek(); } catch (e) { }
     try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); } catch (e) { } updateDlg(dt); updateAudio(dt);
     if (frameNo % 2 === 0 && inGame) drawMini();
     // shadow camera follows
@@ -2486,7 +2526,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

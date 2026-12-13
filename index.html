@@ -436,6 +436,28 @@ body.fp #tbtn .fpo{display:block}
 
 body:not(.fp) #tbtn #bJump{display:none}
 body:not(.fp) #tbtn #bAsk2{display:block}
+/* phone HUD: one compact column, the street stays visible */
+body.touch #rank{display:none!important}
+body.touch #quest{width:min(210px,54vw)!important;padding:8px 11px!important}
+body.touch #quest:not(.open)::after{display:none}
+body.touch #quest:not(.open) li.cur{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+body.touch #quest:not(.open) li.cur i{display:inline-grid;vertical-align:-2px;margin-right:7px}
+body.touch #quest .qh b{font-size:15px!important}
+/* the bottle you are filling: each brand mark adds its note's colour as a layer */
+#bottle{width:24px;height:33px;margin:-12px 0 -6px -6px;overflow:visible;transform-origin:50% 90%}
+#bottle.wob{animation:wob .9s cubic-bezier(.2,.9,.3,1)}
+#bottle.wob{animation-duration:1.4s}
+@keyframes wob{0%{transform:rotate(0) scale(1)}18%{transform:rotate(-11deg) scale(2.1)}42%{transform:rotate(7deg) scale(1.9)}66%{transform:rotate(-3deg)}100%{transform:rotate(0) scale(1)}}
+#bLiq rect{transition:y .7s cubic-bezier(.16,1,.3,1),height .7s cubic-bezier(.16,1,.3,1)}
+.drop{position:fixed;left:0;top:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);z-index:60;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.drop::after{content:"";position:absolute;inset:3px 6px 6px 3px;border-radius:50%;background:rgba(255,255,255,.65)}
+/* a scent nearby: points to the closest uncollected brand mark */
+#seek{white-space:nowrap;position:fixed;left:0;top:0;z-index:30;display:none;align-items:center;gap:6px;padding:5px 10px 5px 6px;border-radius:999px;background:rgba(12,22,20,.62);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);color:#f6ead0;font:600 12px/1 inherit;font-variant-numeric:tabular-nums;box-shadow:0 4px 14px rgba(0,0,0,.28);pointer-events:none;transform:translate(-50%,-50%);transition:opacity .3s}
+#seek.on{display:flex}
+#seek svg{width:18px;height:18px;fill:var(--sk,#f0cf86);filter:drop-shadow(0 0 5px var(--sk,#f0cf86))}
+#seek.near svg{animation:sk 1.1s ease-in-out infinite}
+@keyframes sk{50%{transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){#bottle.wob,#seek.near svg{animation:none}}
 </style>
 </head>
 <body>
@@ -455,7 +477,7 @@ body:not(.fp) #tbtn #bAsk2{display:block}
 </nav>
 
 <section id="title" class="glass">
-  <div class="row"><h1>探索倫敦</h1><button id="trips">其他旅程 <span aria-hidden="true" style="font-size:18px;line-height:1">＋</span></button></div>
+  <div class="row"><h1>AROMAKER</h1><button id="trips">其他旅程 <span aria-hidden="true" style="font-size:18px;line-height:1">＋</span></button></div>
   <div id="tripMenu" class="hide">
     <button data-trip="night">夜遊倫敦<small>從 21:30 開始，街燈與窗光全開</small></button>
     <button data-trip="rain">雨中倫敦<small>細雨中的濕地反光與霧氣</small></button>
@@ -468,7 +490,7 @@ body:not(.fp) #tbtn #bAsk2{display:block}
 </section>
 
 <div id="hud" class="hide">
-  <div id="orbs" class="glass"><span class="o"></span>品牌印記 <b id="orbN">0</b>/12<span id="orbDots"></span></div>
+  <div id="orbs" class="glass"><svg id="bottle" viewBox="0 0 22 30" aria-hidden="true"><defs><clipPath id="bIn"><path d="M5.2 11.5h11.6c1 0 1.7.8 1.7 1.7v13.6c0 .9-.7 1.5-1.5 1.5H5c-.8 0-1.5-.6-1.5-1.5V13.2c0-.9.7-1.7 1.7-1.7z"/></clipPath></defs><rect x="7.6" y="1.2" width="6.8" height="4.4" rx="1.2" fill="#d9b77a"/><rect x="9" y="5.6" width="4" height="3.6" fill="rgba(255,255,255,.28)"/><g clip-path="url(#bIn)"><g id="bLiq"></g><rect x="5" y="12.5" width="2" height="14" rx="1" fill="rgba(255,255,255,.35)"/></g><path d="M5.2 11.5h11.6c1 0 1.7.8 1.7 1.7v13.6c0 .9-.7 1.5-1.5 1.5H5c-.8 0-1.5-.6-1.5-1.5V13.2c0-.9.7-1.7 1.7-1.7z" fill="none" stroke="#f3dca6" stroke-width="1.1"/><path d="M8.2 9.2h5.6v2.3H8.2z" fill="none" stroke="#f3dca6" stroke-width="1"/></svg>品牌印記 <b id="orbN">0</b>/12<span id="orbDots"></span></div>
   <div id="noteCard" class="glass"><i></i><div><small></small><b></b><em></em></div></div>
   <div id="rank" class="glass"><b>Lv.1</b><span>時尚新客</span><em><i></i></em><small>✦ <u id="vaultN">0</u>/9</small></div>
     <div id="clock" class="glass"><span id="clockT">--:--</span><span id="wx">晴</span></div>
@@ -480,6 +502,7 @@ body:not(.fp) #tbtn #bAsk2{display:block}
   <div id="tbtn" class="hide"><button id="bRun">奔跑</button><button id="bAct">互動</button><button id="bEmo">擺姿勢</button><button id="bJump">跳躍</button><button id="bAsk2" class="fpo">✦ 問 AI</button><button id="bShot2" class="fpo">拍照</button></div>
 </div>
 <div id="toast" class="glass"></div>
+<div id="seek" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l6.5 15.5L12 15l-6.5 3.5z"/></svg><b></b></div>
 
 <div id="scrim" class="hide"></div>
 <nav id="dock" class="glass" aria-label="主選單">
@@ -506,6 +529,7 @@ body:not(.fp) #tbtn #bAsk2{display:block}
   <div class="lab">角色造型</div><div class="seg" id="sChar"><button data-v="black">經典黑皮革</button><button data-v="wine">酒紅</button><button data-v="ivory">象牙白</button></div>
   <div class="lab">品牌主色</div><div class="seg" id="sAcc"><button data-v="gold">香檳金</button><button data-v="rose">玫瑰金</button><button data-v="emerald">翡翠綠</button></div>
   <div class="lab">視角</div><div class="seg" id="sView"><button data-v="fp">第一人稱（寫實）</button><button data-v="tp">第三人稱（看見角色）</button></div>
+  <div class="lab">代言人穿搭</div><div class="seg" id="sLook"><button data-v="auto">依場合自動</button><button data-v="business">商務</button><button data-v="smart">大衣</button><button data-v="evening">晚禮服</button></div>
   <div class="lab">語言 Language</div><div class="seg" id="sLang"><button data-v="auto">自動</button><button data-v="zh" data-notr>中文</button><button data-v="en" data-notr>English</button></div>
   <div class="lab">時間</div><div class="seg" id="sTime"><button data-v="local">我的當地</button><button data-v="london">倫敦即時</button><button data-v="concept">品牌暮光</button></div>
   <div class="lab">天氣</div><div class="seg" id="sWx"><button data-v="live">即時</button><button data-v="clear">晴</button><button data-v="cloud">陰</button><button data-v="rain">雨</button></div>
@@ -547,7 +571,7 @@ body:not(.fp) #tbtn #bAsk2{display:block}
 </div></section>
 <section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>AROMAKER 倫敦會員</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 營運模擬（示意情境）</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
-<div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>AROMAKER 代言人</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
+<div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>Clara · 品牌接待大使</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
 <div id="coach" role="status"></div>
 <section id="pAsk" class="panel glass hide" role="dialog" aria-label="Eleanor"><button class="x" data-close aria-label="關閉">×</button><h2 id="askT">私人禮賓 · Eleanor</h2><div class="sub" id="askS"></div><div id="askWho"></div><div id="askLog"></div><div id="askChips"></div><form id="askF" onsubmit="return false"><button type="button" id="askMic" aria-label="語音輸入"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><input id="askIn" maxlength="500" autocomplete="off"><button class="cta gold" id="askGo">送出</button></form><div class="bnote" id="askNote">AI 回覆僅供參考；價格與訂單以官網為準。</div></section>
