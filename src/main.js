@@ -1049,7 +1049,7 @@ const RANKS = [[0, '時尚新客', 'Newcomer'], [120, '風格玩家', 'Style Ins
 const UNLOCK = { 1: ['wine', '酒紅造型'], 2: ['ivory', '象牙白造型'] };
 const charNeed = { black: 0, wine: 1, ivory: 2 };
 function xpNow() { const o = ST.orbs.reduce((a, b) => a + b, 0), st = CH.flatMap(c => c.steps).filter(x => x.done()).length, v = (ST.vault || []).filter(Boolean).length;
-  return o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.gift ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
+  return (ST.reelXp || 0) + o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.gift ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
 const rankOf = (x) => { let r = 0; RANKS.forEach((k, i) => { if (x >= k[0]) r = i; }); return r; };
 let lastXp = null;
 function renderRank() {
@@ -1141,7 +1141,7 @@ async function syncMembership() {
   } catch (e) { /* offline or not signed in: play as guest */ }
   MEM.checked = true;
   if (MEM.user && !ST.nick) ST.nick = (MEM.user.name || '').slice(0, 12);
-  if (MEM.user) { await cloudPull(); await refreshPoints(); await claimEstateGoods(); }
+  if (MEM.user) { await cloudPull(); await refreshPoints(); await claimEstateGoods(); await claimReelXp(); }
   try { renderRank(); if (!$('pMember').classList.contains('hide')) renderMember(); } catch (e) { }
 }
 // cloud save: signed-in members on www.aromaker.com keep game progress in their account (game-only state)
@@ -1171,6 +1171,44 @@ function tierIdx() { return memberActive() ? PLAN_RANK[MEM.plan] : 0; }
 const PTS = { available: 0, pending: 0, rate: 3, ok: false };
 async function refreshPoints() { if (!onSite || !MEM.user) return; try { const r = await trpcGet('points.summary'); if (r) { PTS.available = r.available | 0; PTS.pending = r.pending | 0; PTS.expiringSoon = r.expiringSoon | 0; PTS.nextExpiry = r.nextExpiry; PTS.rate = r.earnRatePercent || 3; PTS.ok = true; } } catch (e) { } }
 async function claimEstateGoods() { if (!onSite || !MEM.user) return; try { const r = await trpcCall('game.claimEntitlements', null); const g = (r && r.grants) || []; if (!g.length) return; const F = farm(); F.rare = F.rare || {}; for (const x of g) F.rare[x.plant] = (F.rare[x.plant] || 0) + x.quantity; save(); toast(`已收到購買的種子：${g.map(x => `${(PLANTS[x.plant] || {}).n || x.plant} ×${x.quantity}`).join('、')}`); snd('fanfare'); } catch (e) { } }
+// XP earned by playing member reels on aromaker.com/reels arrives here
+async function claimReelXp() { if (!onSite || !MEM.user) return; try { const r = await trpcCall('reels.claimXp', null); const x = (r && r.xp) || 0; if (x > 0) { ST.reelXp = (ST.reelXp || 0) + x; save(); renderRank(); toast(L(`會員短影音互動 +${x} 調香經驗`, `Member reels +${x} XP`)); } } catch (e) { } }
+/* ---------- member reels: a screen in London and in the mall ---------- */
+const REELS = { items: [], i: 0, at: 0 };
+const RSITE = onSite ? '' : 'https://www.aromaker.com';
+async function loadReels() { if (Date.now() - REELS.at < 120000 && REELS.items.length) return; try { const r = await fetch(`${RSITE}/api/trpc/reels.feed?input=${encodeURIComponent(JSON.stringify({ json: { limit: 8 } }))}`, { credentials: onSite ? 'same-origin' : 'omit' }); const j = await r.json(); REELS.items = (j && j.result && j.result.data && j.result.data.json && j.result.data.json.items) || []; REELS.at = Date.now(); } catch (e) { REELS.items = []; } }
+function showReel(k) {
+  const n = REELS.items.length; $('reelEmpty').classList.toggle('hide', !!n); $('reelBox').classList.toggle('hide', !n); $('reelPrev').disabled = $('reelNext').disabled = n < 2;
+  $('reelPost').href = `https://www.aromaker.com/reels/new`;
+  if (!n) { $('reelGo').href = 'https://www.aromaker.com/reels'; $('reelGo').textContent = L('前往會員短影音', 'Open member reels'); return; }
+  REELS.i = ((k % n) + n) % n; const it = REELS.items[REELS.i], v = $('reelVid');
+  v.src = RSITE + it.videoUrl; if (it.posterUrl) v.poster = RSITE + it.posterUrl; v.muted = true; v.play().catch(() => { });
+  $('reelWho').textContent = it.author; $('reelCap').textContent = it.caption || '';
+  $('reelDots').innerHTML = REELS.items.map((_, i) => `<i class="${i === REELS.i ? 'on' : ''}"></i>`).join('');
+  const kinds = new Set((it.interactions || []).map((x) => x.kind)); const play = [kinds.has('shop') && L('點單品', 'shop the look'), kinds.has('quiz') && L('猜香調', 'scent quiz'), kinds.has('mark') && L('抓印記', 'catch the mark'), kinds.has('poll') && L('投票', 'poll')].filter(Boolean);
+  $('reelGo').href = `https://www.aromaker.com/reels/${it.id}`; $('reelGo').textContent = play.length ? L(`開啟並遊玩：${play.join('、')}`, `Open and play: ${play.join(', ')}`) : L('開啟短影音', 'Open the reel');
+}
+async function openReels() { trk('reels_open'); closePanels(); closeDlg(); $('pReel').classList.remove('hide'); $('scrim').classList.remove('hide'); await loadReels(); showReel(REELS.i); }
+$('reelPrev').onclick = () => showReel(REELS.i - 1); $('reelNext').onclick = () => showReel(REELS.i + 1);
+$('reelVid').onclick = () => { const v = $('reelVid'); v.muted = !v.muted; };
+// the screen itself: a slim gold-framed totem with a lit 9:16 panel
+function buildReelTotem() {
+  const g = new THREE.Group(), gold = new THREE.MeshStandardMaterial({ color: 0xd7b56f, metalness: .9, roughness: .25 });
+  const c = document.createElement('canvas'); c.width = 360; c.height = 640; const x = c.getContext('2d');
+  const gr = x.createLinearGradient(0, 0, 0, 640); gr.addColorStop(0, '#1d2a25'); gr.addColorStop(1, '#0b1210'); x.fillStyle = gr; x.fillRect(0, 0, 360, 640);
+  x.strokeStyle = 'rgba(243,214,140,.55)'; x.lineWidth = 3; x.strokeRect(18, 18, 324, 604);
+  x.fillStyle = '#f3d68c'; x.beginPath(); x.arc(180, 270, 58, 0, PI * 2); x.fill(); x.fillStyle = '#1b1407'; x.beginPath(); x.moveTo(162, 238); x.lineTo(162, 302); x.lineTo(214, 270); x.closePath(); x.fill();
+  x.fillStyle = '#f6ead0'; x.textAlign = 'center'; x.font = '600 40px Georgia, serif'; x.fillText('MEMBER REELS', 180, 400); x.font = '500 30px sans-serif'; x.fillStyle = 'rgba(246,234,208,.8)'; x.fillText('會員短影音', 180, 446);
+  x.font = '600 22px sans-serif'; x.fillStyle = '#f3d68c'; x.fillText('SHOP · QUIZ · CATCH · RACE', 180, 520);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 2.4), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); scr.position.y = 2.05; g.add(scr);
+  const back = scr.clone(); back.rotation.y = PI; g.add(back);
+  const fr = new THREE.Mesh(new THREE.BoxGeometry(1.47, 2.52, .08), gold); fr.position.set(0, 2.05, 0); fr.scale.z = .9; g.add(fr); scr.position.z = .046; back.position.z = -.046;
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(.06, .09, .85, 12), gold); post.position.y = .42; g.add(post);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(.42, .48, .06, 28), gold); base.position.y = .03; g.add(base);
+  g.userData.update = (t) => { scr.material.color.setScalar(.88 + Math.sin(t * 2.2) * .12); };
+  return g;
+}
 const rareLeft = (k) => { const F = farm(); return ((F.rare || {})[k] || 0) + (F.seeds || 0); };
 function ptsBalanceLocal() { const now = Date.now(); return (ST.ledger || []).reduce((a, l) => a + ((l.v < 0 || ((l.avail || 0) <= now && (l.exp || 1e15) > now)) ? l.v : 0), 0); }
 const ptsBalance = () => PTS.available;
@@ -1364,6 +1402,11 @@ function setupEstate() {
     const sc = { city: { scene, circles: W.circles, anim: W.anim }, mall: ML, lobby: LB, estate: ES };
     for (const k in spots) if (spots[k] && sc[k] && sc[k].scene) try { const kk = buildPerkKiosk(); kk.scale.setScalar(1.45); kk.position.copy(spots[k]); kk.rotation.y = k === 'estate' ? PI : 0; sc[k].scene.add(kk); KIOSK[k] = spots[k].clone().add(new THREE.Vector3(0, 0, 1.4)); (sc[k].circles || (sc[k].circles = [])).push({ x: spots[k].x, z: spots[k].z, r: 1.45 }); sc[k].anim.push((t) => kk.userData.kiosk.update(t));
       addInter({ scene: k, pos: V(spots[k]), r: 2.3, label: () => !ST.gift ? '會員禮遇中心 · 領取迎賓禮' : '會員禮遇中心 · 查看會員權益', act: () => openLounge() }); } catch (e) { console.error('kiosk', k, e); } }
+  // member reels screens beside the lounge kiosks
+  { const off = (v, x, z) => v ? v.clone().add(new THREE.Vector3(x, 0, z)) : null; const spots = { city: off(W.spots.flagship, 2.8, 3.2), mall: off(ML.spots.fountain || (ML.spawn && ML.spawn.clone().add(new THREE.Vector3(0, 0, -6))), 3.8, 0) };
+    const sc = { city: { scene, circles: W.circles, anim: W.anim }, mall: ML };
+    for (const k in spots) if (spots[k] && sc[k] && sc[k].scene) try { const tt = buildReelTotem(); tt.position.copy(spots[k]); sc[k].scene.add(tt); (sc[k].circles || (sc[k].circles = [])).push({ x: spots[k].x, z: spots[k].z, r: .6 }); sc[k].anim.push((t) => tt.userData.update(t));
+      addInter({ scene: k, pos: V(spots[k]), r: 2.2, label: () => L('會員短影音 · 看短片、玩互動、比速度', 'Member reels · watch, play and race'), act: () => openReels() }); } catch (e) { console.error('reels', k, e); } }
   // AROMAKER SKYWAY vertiport on the boulevard
   { const port = buildVertiport(); port.position.copy(CITY_PAD); port.scale.setScalar(.8); port.rotation.y = PI / 2; scene.add(port); SKY.cityPort = port;
     const taxi = buildAirTaxi(); taxi.position.set(CITY_PAD.x, .18, CITY_PAD.z); taxi.rotation.y = PI; taxi.scale.setScalar(.95); scene.add(taxi); SKY.cityTaxi = taxi; SKY.cityHome = taxi.position.clone(); SKY.cityRot = PI;
@@ -1535,10 +1578,10 @@ function updateMarker(t) {
 }
 
 /* ---------------- panels ---------------- */
-const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit', 'pQuick', 'pAsk'];
+const PANELS = ['pMap', 'pSet', 'pShop', 'pMember', 'pBes', 'pFit', 'pQuick', 'pAsk', 'pReel'];
 function panelOpen() { return PANELS.some(p => !$(p).classList.contains('hide')); }
 function togglePanel(id) { const open = $(id).classList.contains('hide'); closePanels(); if (open) { $(id).classList.remove('hide'); $('scrim').classList.remove('hide'); if (id === 'pMap') { mapTab = cur === 'estate' ? 'estate' : 'world'; drawMap(); } if (id === 'pSet') syncSet(); snd('click'); } }
-function closePanels() { PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
+function closePanels() { try { $('reelVid').pause(); } catch (e) { } PANELS.forEach(p => $(p).classList.add('hide')); $('scrim').classList.add('hide'); }
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = closePanels); $('scrim').onclick = closePanels;
 $('bMap').onclick = () => togglePanel('pMap'); $('bSet').onclick = () => togglePanel('pSet');
 
@@ -1836,7 +1879,7 @@ function scentForecast() {
 /* ---------------- AI translation for English visitors (on www.aromaker.com) ---------------- */
 // the world's AI runs on www.aromaker.com; on world.aromaker.com it is reached cross-origin without cookies
 async function aiCall(path, input) { const r = await fetch(`${onSite ? '' : 'https://www.aromaker.com'}/api/trpc/${path}`, { method: 'POST', credentials: onSite ? 'same-origin' : 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ json: input }) }); const j = await r.json(); if (j && j.error) throw new Error(j.error.json?.message || L('服務暫時無法使用', 'Service temporarily unavailable')); return j?.result?.data?.json; }
-const NATIVE_EN = {"品牌印記": "Brand marks", "Clara · 品牌接待大使": "Clara · Brand host", "點擊略過": "Tap to skip", "奔跑": "Run", "互動": "Talk", "表情": "Pose", "擺姿勢": "Pose", "跳躍": "Jump", "✦ 問 AI": "✦ Ask AI", "拍照": "Photo", "第一章": "Chapter I", "第二章": "Chapter II", "第三章": "Chapter III", "倫敦初見": "Arrival in London", "品牌之心": "Heart of the Maison", "會員之夜": "Members' Evening", "與禮賓 Eleanor 交談": "Talk to Eleanor, the concierge", "在水道玻璃橋上拍照留念": "Take a photo on the glass canal bridge", "在總部大廳登記訪客證": "Collect a visitor pass in the HQ lobby", "搭電梯參觀 8F AI 總部": "Ride up to the 8F AI headquarters", "走進 AROMAKER LONDON 購物中心": "Step into the AROMAKER LONDON mall", "到會員禮遇中心領取迎賓禮": "Collect your welcome gift at the Members' Lounge", "支線 · 到香料莊園收成第一畦黑醋栗": "Side quest · Harvest your first blackcurrant bed at the estate", "支線 · 在蒸餾穀倉做出第一份莊園香精": "Side quest · Distil your first estate essence", "支線 · 在倫敦花店挑一束花": "Side quest · Choose a bouquet at the London florist", "支線 · 在購物中心買下第一件單品": "Side quest · Buy your first piece at the mall", "與 AROMAKER 代言人打招呼": "Say hello to the AROMAKER ambassador", "與禮賓 Eleanor 交談 ": "Talk to Eleanor", "倫敦時尚世界 · 紫藤大道": "London fashion world · Wisteria Boulevard", "A 塔 · 1F 大廳": "Tower A · Ground-floor lobby", "泰晤士河畔 · 天空購物中心": "Thames-side Sky Mall", "歡迎來到 AROMAKER LONDON 時尚世界！沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭是旗艦店。會員禮遇中心就在旗艦店旁，記得去看看你的會員權益～": "Welcome to the AROMAKER LONDON fashion world! Stroll down Wisteria Boulevard: the mall is on your left, Tower A headquarters on your right, and the flagship store at the end. The Members' Lounge sits beside the flagship, so do pop in.", "歡迎來到 AROMAKER 總部！先到前面的接待處登記訪客證，刷證過閘門，再搭電梯上 8F，看看我們的 AI 團隊怎麼自己運作。": "Welcome to AROMAKER headquarters! Collect a visitor pass at reception, tap through the gates, then take the lift to 8F to see our AI team at work.", "歡迎光臨！四間旗艦沙龍：高級訂製、頂級珠寶、試衣魔鏡、調香吧，還有十間精品店都能直接走進去。中庭的金色天球儀是最美的拍照點～": "Welcome! Four flagship salons, Couture, Haute Joaillerie, the fitting mirror and the Parfumerie, plus ten boutiques you can walk straight into. The golden armillary in the atrium is the prettiest photo spot.", "歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。": "Welcome to the AROMAKER LONDON fashion world. I'm Eleanor, your concierge.", "街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。": "Twelve brand marks are scattered around the district; follow the golden beams of light to find them, and browse couture, jewellery and watches along the way.", "旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。": "To finish, collect your welcome gift at the Members' Lounge in the mall and see what AROMAKER membership offers.", "開始倫敦會員之旅": "Begin my London journey", "先看會員禮遇": "See member benefits first", "繼續": "Continue", "好的": "OK", "謝謝": "Thank you", "查看會員禮遇": "View member benefits", "禮賓": "Concierge", "進入世界": "Enter the world", "載入中…": "Loading…"};
+const NATIVE_EN = {"品牌印記": "Brand marks", "會員短影音": "Member reels", "點片中單品、猜香調、抓品牌印記、比速度": "Shop the look, guess the note, catch the brand mark, race the clock", "第一批會員短影音即將登場。Stylish 以上會員可以發佈短影音，每支都經過審核才公開。": "The first member reels are on their way. Stylish members and above can post, and every reel is reviewed before it goes live.", "發佈我的短影音": "Post my reel", "Clara · 品牌接待大使": "Clara · Brand host", "點擊略過": "Tap to skip", "奔跑": "Run", "互動": "Talk", "表情": "Pose", "擺姿勢": "Pose", "跳躍": "Jump", "✦ 問 AI": "✦ Ask AI", "拍照": "Photo", "第一章": "Chapter I", "第二章": "Chapter II", "第三章": "Chapter III", "倫敦初見": "Arrival in London", "品牌之心": "Heart of the Maison", "會員之夜": "Members' Evening", "與禮賓 Eleanor 交談": "Talk to Eleanor, the concierge", "在水道玻璃橋上拍照留念": "Take a photo on the glass canal bridge", "在總部大廳登記訪客證": "Collect a visitor pass in the HQ lobby", "搭電梯參觀 8F AI 總部": "Ride up to the 8F AI headquarters", "走進 AROMAKER LONDON 購物中心": "Step into the AROMAKER LONDON mall", "到會員禮遇中心領取迎賓禮": "Collect your welcome gift at the Members' Lounge", "支線 · 到香料莊園收成第一畦黑醋栗": "Side quest · Harvest your first blackcurrant bed at the estate", "支線 · 在蒸餾穀倉做出第一份莊園香精": "Side quest · Distil your first estate essence", "支線 · 在倫敦花店挑一束花": "Side quest · Choose a bouquet at the London florist", "支線 · 在購物中心買下第一件單品": "Side quest · Buy your first piece at the mall", "與 AROMAKER 代言人打招呼": "Say hello to the AROMAKER ambassador", "與禮賓 Eleanor 交談 ": "Talk to Eleanor", "倫敦時尚世界 · 紫藤大道": "London fashion world · Wisteria Boulevard", "A 塔 · 1F 大廳": "Tower A · Ground-floor lobby", "泰晤士河畔 · 天空購物中心": "Thames-side Sky Mall", "歡迎來到 AROMAKER LONDON 時尚世界！沿著紫藤大道走，左邊是購物中心，右邊是總部大樓 A 塔，盡頭是旗艦店。會員禮遇中心就在旗艦店旁，記得去看看你的會員權益～": "Welcome to the AROMAKER LONDON fashion world! Stroll down Wisteria Boulevard: the mall is on your left, Tower A headquarters on your right, and the flagship store at the end. The Members' Lounge sits beside the flagship, so do pop in.", "歡迎來到 AROMAKER 總部！先到前面的接待處登記訪客證，刷證過閘門，再搭電梯上 8F，看看我們的 AI 團隊怎麼自己運作。": "Welcome to AROMAKER headquarters! Collect a visitor pass at reception, tap through the gates, then take the lift to 8F to see our AI team at work.", "歡迎光臨！四間旗艦沙龍：高級訂製、頂級珠寶、試衣魔鏡、調香吧，還有十間精品店都能直接走進去。中庭的金色天球儀是最美的拍照點～": "Welcome! Four flagship salons, Couture, Haute Joaillerie, the fitting mirror and the Parfumerie, plus ten boutiques you can walk straight into. The golden armillary in the atrium is the prettiest photo spot.", "歡迎來到 AROMAKER LONDON 時尚世界，我是禮賓 Eleanor。": "Welcome to the AROMAKER LONDON fashion world. I'm Eleanor, your concierge.", "街區裡散落 12 枚品牌印記，跟著金色光柱就能找到。集印記的同時，順路逛逛高級訂製、珠寶與腕錶精品。": "Twelve brand marks are scattered around the district; follow the golden beams of light to find them, and browse couture, jewellery and watches along the way.", "旅程最後，到購物中心的會員禮遇中心領取迎賓禮，看看 AROMAKER 會員能享有哪些禮遇。": "To finish, collect your welcome gift at the Members' Lounge in the mall and see what AROMAKER membership offers.", "開始倫敦會員之旅": "Begin my London journey", "先看會員禮遇": "See member benefits first", "繼續": "Continue", "好的": "OK", "謝謝": "Thank you", "查看會員禮遇": "View member benefits", "禮賓": "Concierge", "進入世界": "Enter the world", "載入中…": "Loading…"};
 const TR = { cache: (() => { try { return JSON.parse(localStorage.getItem('am_tr') || '{}'); } catch (e) { return {}; } })(), q: new Map(), t: 0, busy: false, off: false };
 const CJK = /[㐀-鿿]/;
 const TR_SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'INPUT', 'CANVAS', 'SVG']);
@@ -2526,7 +2569,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { W, openReels, orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

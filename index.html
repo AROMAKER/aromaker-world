@@ -458,6 +458,18 @@ body.touch #quest .qh b{font-size:15px!important}
 #seek.near svg{animation:sk 1.1s ease-in-out infinite}
 @keyframes sk{50%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){#bottle.wob,#seek.near svg{animation:none}}
+/* member reels in the world: a screen you walk up to */
+#pReel{width:min(380px,94vw);max-height:92vh;display:flex;flex-direction:column}
+#reelBox{position:relative;margin-top:10px;border-radius:18px;overflow:hidden;background:#000;aspect-ratio:9/14}
+#reelVid{width:100%;height:100%;object-fit:cover;display:block}
+#reelMeta{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;font-size:13px;line-height:1.35}
+#reelMeta b{display:block;font-size:14px;margin-bottom:2px}
+#reelDots{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:4px}#reelDots i{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}#reelDots i.on{background:#f3d68c}
+#reelEmpty{padding:26px 6px;color:var(--ink2,#d9d2c3);font-size:14px;line-height:1.6}
+.reelAct{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;margin-top:12px}
+.reelAct .ghost{border-radius:999px;border:1px solid rgba(216,187,130,.45);background:transparent;color:#f3dca6;font-size:22px;height:44px}
+.reelAct .gold{display:flex;align-items:center;justify-content:center;border-radius:999px;background:linear-gradient(#e8cf94,#c9a45c);color:#1b1407;font-weight:700;text-decoration:none;height:44px}
+.reelPost{margin-top:10px;text-align:center;color:#d8bb82;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -574,6 +586,7 @@ body.touch #quest .qh b{font-size:15px!important}
 <div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>Clara · 品牌接待大使</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
 <div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
 <div id="coach" role="status"></div>
+<section id="pReel" class="panel glass hide" role="dialog" aria-label="會員短影音"><button class="x" data-close aria-label="關閉">×</button><h2>會員短影音</h2><div class="sub">點片中單品、猜香調、抓品牌印記、比速度</div><div id="reelBox"><video id="reelVid" playsinline muted loop preload="metadata"></video><div id="reelMeta"><b id="reelWho"></b><span id="reelCap"></span></div><div id="reelDots"></div></div><div id="reelEmpty" class="hide"><p>第一批會員短影音即將登場。Stylish 以上會員可以發佈短影音，每支都經過審核才公開。</p></div><div class="reelAct"><button id="reelPrev" class="ghost" aria-label="上一支">‹</button><a id="reelGo" class="gold" target="_blank" rel="noopener">開啟並遊玩互動</a><button id="reelNext" class="ghost" aria-label="下一支">›</button></div><a id="reelPost" class="reelPost" target="_blank" rel="noopener">發佈我的短影音</a></section>
 <section id="pAsk" class="panel glass hide" role="dialog" aria-label="Eleanor"><button class="x" data-close aria-label="關閉">×</button><h2 id="askT">私人禮賓 · Eleanor</h2><div class="sub" id="askS"></div><div id="askWho"></div><div id="askLog"></div><div id="askChips"></div><form id="askF" onsubmit="return false"><button type="button" id="askMic" aria-label="語音輸入"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button><input id="askIn" maxlength="500" autocomplete="off"><button class="cta gold" id="askGo">送出</button></form><div class="bnote" id="askNote">AI 回覆僅供參考；價格與訂單以官網為準。</div></section>
 <section id="greet" class="hide" role="dialog" aria-label="Welcome"></section>
 <div id="offer" class="hide" role="dialog" aria-live="polite"></div>
