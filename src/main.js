@@ -1495,8 +1495,8 @@ function renderMember() {
     const ti2 = tierIdx(); h('div', 'bk', "AROMAKER 會員禮遇 · Members' Privileges");
     h('div', 'bnote', memberActive() ? `你目前是 ${TIERS[ti2][0]}。以下權益以 AROMAKER 官方會員方案為準。` : '你目前以訪客身分遊玩。以下是 AROMAKER 官方會員方案的權益，加入後在倫敦世界也會同步升級。');
     const PLANS = [
-      { k: 1, n: 'Stylish', p: '£120／年 · 或 £12／月', c: 'pk1', f: ['AI 私人造型秘書（服務啟用時）', '私人收藏、線上會員沙龍與經審核的引介', '服裝、珠寶、腕錶設計簡報享會員價（自啟用起）', '創作者申請資格（不含個人 Passport）'], w: ['莊園花圃 8 畦', '每月 1 顆稀有種子', '調香師之牆展出 1 件', '配方證書不限份數'] },
-      { k: 2, n: 'Premier', p: '£390／年 · 或 £39／月', c: 'pk2', f: ['包含 Stylish 全部數位權益', '編號個人會員 Passport（符合資格期間）', '每會員年 2 份訂製設計簡報，各含 1 次修改', '每會員年 2 次 20 分鐘線上設計審閱', '線上個人服務請求優先處理'], w: ['莊園花圃 12 畦', '每月 3 顆稀有種子', '解鎖莊園玻璃溫室', '調香師之牆展出 3 件'] },
+      { k: 1, n: 'Stylish', p: '£290／年 · 或 £29／月', c: 'pk1', f: ['AI 私人造型秘書（服務啟用時）', '私人收藏、線上會員沙龍與經審核的引介', '服裝、珠寶、腕錶設計簡報享會員價（自啟用起）', '創作者申請資格（不含個人 Passport）'], w: ['莊園花圃 8 畦', '每月 1 顆稀有種子', '調香師之牆展出 1 件', '配方證書不限份數'] },
+      { k: 2, n: 'Premier', p: '£990／年 · 或 £99／月', c: 'pk2', f: ['包含 Stylish 全部數位權益', '編號個人會員 Passport（符合資格期間）', '每會員年 2 份訂製設計簡報，各含 1 次修改', '每會員年 2 次 20 分鐘線上設計審閱', '線上個人服務請求優先處理'], w: ['莊園花圃 12 畦', '每月 3 顆稀有種子', '解鎖莊園玻璃溫室', '調香師之牆展出 3 件'] },
       { k: 3, n: 'Private Circle', p: '£3,600 起／年 · 邀請制', c: 'pk3', f: ['包含 Premier 全部數位權益', '入會前議定年度專屬服務計畫：專屬時數、工坊協調與交付內容', '實體製作另行報價', '策展與引介偏好於年度簡報中議定，引介需雙方同意'], w: ['莊園花圃 24 畦', '每月 6 顆稀有種子', '解鎖莊園玻璃溫室', '調香師之牆展出 6 件'] },
     ];
     for (const P of PLANS) { const c = h('div', `pkcard ${P.c}${ti2 === P.k ? ' on' : ''}`);
@@ -2070,8 +2070,8 @@ function offer(kind, o, tries = 0) {
 function offerSociety() {
   if (memberActive()) return;
   offer('society', { k: 'AROMAKER SOCIETY', t: L('成為會員，倫敦為你多開一扇門', 'Membership opens one more door in London'), d: L('會員權益在官網與這個世界同步生效。', 'Benefits apply on the website and in this world alike.'),
-    lines: [['Stylish', L('線上會員沙龍 · 會員設計費 · 莊園 8 畦花圃', 'Online salons · member design fees · 8 estate beds'), L('£12／月', '£12 / month')], ['Premier', L('編號 Passport · 每年 2 份設計簡報 · 莊園 12 畦', 'Numbered Passport · 2 design briefs a year · 12 beds'), L('£39／月', '£39 / month')], ['Private Circle', L('邀請制 · 年度專屬訂製計畫', 'By invitation · annual bespoke programme'), L('£3,600 起', 'from £3,600')]],
-    cta: L('查看會員方案', 'See memberships'), fn: () => openExternal(siteUrl(memberActive() ? '/membership' : '/membership-guide')), note: L('年繳 Stylish £120、Premier £390 · 以 Stripe 英鎊付款', 'Annual: Stylish £120, Premier £390 · paid in GBP via Stripe') });
+    lines: [['Stylish', L('線上會員沙龍 · 會員設計費 · 莊園 8 畦花圃', 'Online salons · member design fees · 8 estate beds'), L('£29／月', '£29 / month')], ['Premier', L('編號 Passport · 每年 2 份設計簡報 · 莊園 12 畦', 'Numbered Passport · 2 design briefs a year · 12 beds'), L('£99／月', '£99 / month')], ['Private Circle', L('邀請制 · 年度專屬訂製計畫', 'By invitation · annual bespoke programme'), L('£3,600 起', 'from £3,600')]],
+    cta: L('查看會員方案', 'See memberships'), fn: () => openExternal(siteUrl(memberActive() ? '/membership' : '/membership-guide')), note: L('年繳 Stylish £290、Premier £990 · 以 Stripe 英鎊付款', 'Annual: Stylish £290, Premier £990 · paid in GBP via Stripe') });
 }
 function offerCommission(kinds) {
   const t = tierIdx(), tn = [L('訪客價', 'Visitor rate'), L('Stylish 會員價', 'Stylish rate'), L('Premier 會員價', 'Premier rate'), L('Private Circle 價', 'Private Circle rate')][t];
