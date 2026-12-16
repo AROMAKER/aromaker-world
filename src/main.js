@@ -851,7 +851,7 @@ function applyTime(h) {
   cloudM.uniforms.uLit.value.setRGB(1, lerp(.72, 1, day), lerp(.8, 1, day)).multiplyScalar(.2 + .8 * day + .55 * tw + .3 * dusk);
   cloudM.uniforms.uShade.value.copy(skyMat.uniforms.uMid.value).multiplyScalar(.85 + .2 * day);
   grade.uniforms.uWarm.value = .025 * dusk - .006 * night; grade.uniforms.uSat.value = 1.06 - wx * .12;
-  scene.fog.color.copy(fc); overcast.material.color.copy(fc); overcast.material.opacity = wx * .86; overcast.visible = wx > 0; scene.fog.near = S.wx === 'rain' ? 25 : 180; scene.fog.far = S.wx === 'rain' ? 320 : S.wx === 'cloud' ? 800 : 1500;
+  scene.fog.color.copy(fc); overcast.material.color.copy(fc); overcast.material.opacity = wx * .86; overcast.visible = wx > 0; scene.fog.near = S.wx === 'rain' ? 40 : S.wx === 'cloud' ? 160 : 350; scene.fog.far = S.wx === 'rain' ? 1100 : S.wx === 'cloud' ? 2600 : 5200; // London visibility: kilometres on a clear day, a grey veil in rain
   renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : cur === 'estate' ? .78 : .74 + night * .35 + wx * .12;
   if (crowd) { crowd.level = .98 * (1 - wx * .12); ocrowd.level = 1; }
   starM.opacity = 0; moon.visible = false;
@@ -2574,7 +2574,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   OF.scene = null; Object.assign(OF, buildOffice(renderer, MAT.gold)); mark('office'); Object.assign(ML, buildMall(renderer, MAT.gold)); try { fx.addShafts(ML.scene); } catch (e) { } try { fx.addLampHalos(scene, W.lampPos); } catch (e) { } Object.assign(LB, buildLobby(renderer, MAT.gold)); Object.assign(CB, buildCabin(renderer, MAT.gold)); Object.assign(ES, buildEstate(renderer, MAT.gold)); mark('mall');
   W.gold.push(MAT.gold);
   buildNav(); buildOrbs(); buildPigeons(); buildMapBase(); buildPoiList();
-  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/backdrop.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4), estate: new Crowd(ES.scene, tex, 24) }); spawnPlayer(); player.h.visible = false;
+  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/tower_cut.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4), estate: new Crowd(ES.scene, tex, 24) }); spawnPlayer(); player.h.visible = false;
   applyAccent(); applyQuality(); tmodeLabel(); syncSet(); applyTime(S.t);
   renderer.compile(scene, camera); mark('compile');
   EXITS = [V2(-14, 99), V2(14, 99), V2(0, 99), V2(-21, -3), V2(21, -7), V2(-21, 47), V2(21, 43), V2(-6, -41.2), V2(8, -41.2)];

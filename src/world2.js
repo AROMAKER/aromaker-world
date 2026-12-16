@@ -3,6 +3,7 @@ import { addLondon, mallPortal, hqPortal } from './london.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from './tex.js';
 import { unionFlag } from './landmarks.js';
+import { buildSkyline as buildRealSkyline } from './skyline.js';
 const { rnd, rr } = T;
 const PI = Math.PI;
 
@@ -122,7 +123,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1.25, .9, mac) * (1. - dmp * .7), .04, 1.);');
   };
   W.wet.push(floorM); MAT.floor = floorM;
-  const fl = add(suv(new THREE.PlaneGeometry(240, 260), 240 / 7, 260 / 7).rotateX(-PI / 2), floorM, 0, 0, 0, 0, { cast: false }); fl.position.set(0, 0, -10);
+  const fl = add(suv(new THREE.PlaneGeometry(240, 186), 240 / 7, 186 / 7).rotateX(-PI / 2), floorM, 0, 0, 0, 0, { cast: false }); fl.position.set(0, 0, 27); // ends at the river wall (z -66)
 
   /* ---------- glowing water channel ---------- */
   const pts = []; for (let z = 100; z >= -63; z -= 1) pts.push(new THREE.Vector3(chanX(z), 0, z));
@@ -335,16 +336,18 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   /* ---------- the concept painting as the matte backdrop (tower, rings, hall, sign, Thames skyline, sky) ---------- */
   W.backdrop = (tex) => {
     const pw = 100, ph = pw * 4096 / 3411;
-    const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, fog: false, toneMapped: false, depthWrite: true, alphaTest: .02 });
-    // the painting is a dusk scene; regrade it live so it matches real daylight, night and rain
-    const U = { uDay: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 } }; W.backdropU = U;
-    m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U); sh.fragmentShader = 'uniform float uDay, uNight, uWet;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { vec3 c = diffuseColor.rgb; float l = dot(c, vec3(.299,.587,.114));
-        vec3 dayc = vec3(c.r * .78 + c.b * .05, c.g * 1.06 + c.r * .14, c.b * 1.04 + c.g * .04) * 1.22 + .035;
-        vec3 nightc = vec3(c.r * .42, c.g * .46, c.b * .7) + max(c - .72, 0.) * 1.6;
-        vec3 wetc = mix(vec3(l) * vec3(.86,.9,.96), c, .35) * .92;
-        c = mix(c, dayc, uDay); c = mix(c, nightc, uNight); c = mix(c, wetc, uWet * (1. - uNight * .5)); diffuseColor.rgb = c; }`); };
-    const bd = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).translate(0, ph / 2 - 1.6, 0), m); bd.position.set(0, 0, -64); bd.renderOrder = -1; root.add(bd); W.backdropMesh = bd;
+    // the painting is a dusk scene; regrade it live so it matches real daylight, night and rain. A plain shader with a hard cut-out:
+    // everything outside the tower is discarded, so the real sky and the 3D London skyline show through
+    const U = { uDay: { value: 0 }, uNight: { value: 0 }, uWet: { value: 0 }, map: { value: tex } }; W.backdropU = U;
+    const m = new THREE.ShaderMaterial({ uniforms: U, transparent: false, depthWrite: true, fog: false, toneMapped: false,
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `uniform sampler2D map; uniform float uDay, uNight, uWet; varying vec2 vUv;
+        void main(){ vec4 t = texture2D(map, vUv); if (t.a < .5) discard; vec3 c = t.rgb; float l = dot(c, vec3(.299,.587,.114));
+          vec3 dayc = vec3(c.r * .78 + c.b * .05, c.g * 1.06 + c.r * .14, c.b * 1.04 + c.g * .04) * 1.22 + .035;
+          vec3 nightc = vec3(c.r * .42, c.g * .46, c.b * .7) + max(c - .72, 0.) * 1.6;
+          vec3 wetc = mix(vec3(l) * vec3(.86,.9,.96), c, .35) * .92;
+          c = mix(c, dayc, uDay); c = mix(c, nightc, uNight); c = mix(c, wetc, uWet * (1. - uNight * .5)); gl_FragColor = vec4(c, 1.); }` });
+    const bd = new THREE.Mesh(new THREE.PlaneGeometry(pw, ph).translate(0, ph / 2 - 1.6, 0), m); bd.position.set(0, 0, -64); bd.renderOrder = -1; bd.userData.noAO = true; (root.parent || root).add(bd); /* kept out of the AO depth pass */ W.backdropMesh = bd;
   };
   W.spots.flagship = new THREE.Vector3(2, 0, -40.5);
   W.spots.officeDoor = new THREE.Vector3(19.6, 0, -34);
@@ -357,6 +360,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   W.legs = [];
   W.clockTex = null;
   addLondon(root, W, { chanX, BLVD, SEASON });
+  W.season = SEASON; buildRealSkyline(scene, W);
   return root;
 }
 
