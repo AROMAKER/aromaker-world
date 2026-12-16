@@ -290,3 +290,56 @@ export function leafAtlas(pal, blossom) {
   });
 }
 export function bark() { return canvas(128, 256, (g, w, h) => { g.fillStyle = '#4a3a2e'; g.fillRect(0, 0, w, h); for (let i = 0; i < 140; i++) { g.fillStyle = hsl(25, rr(10, 25), rr(15, 38)); g.fillRect(rr(0, w), rr(0, h), rr(2, 6), rr(10, 40)); } }); }
+
+/* ---------- London realism textures ---------- */
+// York stone flags: random-length courses, grey-buff tones, dark joints, gum spots, tea-stain patches, one or two newer replacement slabs
+export function yorkStone() {
+  const W = 1024; const slabs = [];
+  let y = 0;
+  while (y < W) { const h = Math.min(W - y, Math.round(rr(52, 92))); let x = rr(-60, 0); while (x < W) { const w = Math.round(rr(70, 150)); slabs.push([x, y, w, h]); x += w; } y += h; }
+  const col = canvas(W, W, (g) => {
+    g.fillStyle = '#4c4943'; g.fillRect(0, 0, W, W);
+    for (const [x, y, w, h] of slabs) {
+      const fresh = rnd() < .05, l = fresh ? rr(66, 72) : rr(46, 60);
+      const base = hsl(fresh ? 40 : rr(30, 48), fresh ? 10 : rr(5, 13), l);
+      for (const ox of [0, -W, W]) {
+        g.fillStyle = base; g.fillRect(x + ox + 2, y + 2, w - 4, h - 4);
+        // subtle bedding lines in the sandstone
+        g.globalAlpha = .07; for (let k = 0; k < 4; k++) { g.fillStyle = rnd() < .5 ? '#2b2620' : '#fff6e6'; g.fillRect(x + ox + 2, y + 2 + rr(0, h - 6), w - 4, rr(1, 3)); } g.globalAlpha = 1;
+        // edges worn darker
+        g.strokeStyle = 'rgba(30,26,22,.22)'; g.lineWidth = 3; g.strokeRect(x + ox + 3, y + 3, w - 6, h - 6);
+      }
+    }
+    noise(g, W, W, 26);
+    // grime and rain-tea stains
+    g.globalAlpha = .1; for (let i = 0; i < 46; i++) { g.fillStyle = rnd() < .7 ? '#2a241c' : '#5a4a32'; g.beginPath(); g.ellipse(rr(0, W), rr(0, W), rr(25, 110), rr(15, 60), rr(0, 3), 0, 7); g.fill(); }
+    // chewing gum spots
+    g.globalAlpha = .55; for (let i = 0; i < 140; i++) { g.fillStyle = rnd() < .6 ? '#3a3732' : '#8c877c'; g.beginPath(); g.arc(rr(0, W), rr(0, W), rr(1.5, 4.5), 0, 7); g.fill(); }
+    g.globalAlpha = 1;
+  });
+  const nrm = heightToNormal(canvas(W, W, (g) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, W, W);
+    for (const [x, y, w, h] of slabs) { const tilt = rr(170, 215) | 0; for (const ox of [0, -W, W]) { const gr = g.createLinearGradient(x + ox, y, x + ox + w, y + h); gr.addColorStop(0, `rgb(${tilt},${tilt},${tilt})`); gr.addColorStop(1, `rgb(${tilt - 25},${tilt - 25},${tilt - 25})`); g.fillStyle = gr; g.fillRect(x + ox + 3, y + 3, w - 6, h - 6); } }
+    noise(g, W, W, 34);
+  }), 2.2);
+  return { col, nrm };
+}
+// London plane bark: camouflage patches of olive, cream and grey
+export function planeBark() {
+  return canvas(256, 512, (g, w, h) => {
+    g.fillStyle = '#8d8a6c'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { g.fillStyle = [hsl(52, 18, rr(55, 70)), hsl(70, 14, rr(38, 50)), hsl(40, 8, rr(62, 78)), hsl(30, 12, rr(30, 40))][Math.floor(rnd() * 4)]; g.beginPath(); const x = rr(0, w), y = rr(0, h), rx = rr(8, 30), ry = rr(10, 44); g.ellipse(x, y, rx, ry, rr(-.4, .4), 0, 7); g.fill(); g.beginPath(); g.ellipse(x - w, y, rx, ry, 0, 0, 7); g.ellipse(x + w, y, rx, ry, 0, 0, 7); g.fill(); }
+    noise(g, w, h, 18);
+  });
+}
+// bare winter crown: fine branching twigs with a few hanging seed balls and last leaves (drawn on the leaf cards)
+export function twigAtlas(lastLeaves = 0) {
+  return canvas(512, 512, (g, w) => {
+    g.clearRect(0, 0, w, w); g.lineCap = 'round';
+    const br = (x, y, a, L, wd, d) => { if (d > 5 || L < 8) { if (rnd() < .08) { g.strokeStyle = 'rgba(70,58,44,.9)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 14); g.stroke(); g.fillStyle = '#6b5a3c'; g.beginPath(); g.arc(x, y + 17, 4.5, 0, 7); g.fill(); } return; }
+      const x2 = x + Math.cos(a) * L, y2 = y + Math.sin(a) * L; g.strokeStyle = hsl(30, 14, rr(24, 34)); g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke();
+      if (lastLeaves && rnd() < lastLeaves) { g.fillStyle = [hsl(34, 55, 38), hsl(28, 45, 30), hsl(42, 50, 45)][Math.floor(rnd() * 3)]; g.beginPath(); g.ellipse(x2, y2, 6, 4, rr(0, 3), 0, 7); g.fill(); }
+      const n = rnd() < .7 ? 2 : 3; for (let i = 0; i < n; i++) br(x2, y2, a + rr(-.75, .75), L * rr(.62, .8), Math.max(.8, wd * .66), d + 1); };
+    for (let i = 0; i < 7; i++) br(w / 2 + rr(-30, 30), w / 2 + rr(-30, 30), rr(0, 6.28), rr(60, 90), 4, 0);
+  });
+}

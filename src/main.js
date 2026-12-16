@@ -100,12 +100,13 @@ addEventListener('resize', resize);
 
 /* ---------------- sky, lights ---------------- */
 const skyMat = new THREE.ShaderMaterial({
-  uniforms: { uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
+  uniforms: { uZen: { value: new THREE.Color() }, uMid: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uBrand: { value: 0 },
     uLZ: { value: new THREE.Color().setRGB(113 / 255, 117 / 255, 188 / 255, THREE.SRGBColorSpace) }, uLM: { value: new THREE.Color().setRGB(141 / 255, 137 / 255, 211 / 255, THREE.SRGBColorSpace) }, uLH: { value: new THREE.Color().setRGB(181 / 255, 153 / 255, 209 / 255, THREE.SRGBColorSpace) },
     uRZ: { value: new THREE.Color().setRGB(51 / 255, 75 / 255, 141 / 255, THREE.SRGBColorSpace) }, uRM: { value: new THREE.Color().setRGB(71 / 255, 94 / 255, 167 / 255, THREE.SRGBColorSpace) }, uRH: { value: new THREE.Color().setRGB(124 / 255, 123 / 255, 192 / 255, THREE.SRGBColorSpace) } },
   vertexShader: 'varying vec3 vD;void main(){vD=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w;}',
   fragmentShader: `uniform vec3 uZen,uMid,uHor,uSun,uSunCol,uLZ,uLM,uLH,uRZ,uRM,uRH;varying vec3 vD;
-  void main(){float t=max(vD.y,0.);float sx=clamp(vD.x*.9+.5,0.,1.);vec3 hz=mix(uLH,uRH,sx),md=mix(uLM,uRM,sx),zn=mix(uLZ,uRZ,sx);
+  uniform float uBrand;
+  void main(){float t=max(vD.y,0.);float sx=clamp(vD.x*.9+.5,0.,1.);vec3 hz=mix(mix(uHor,uHor*vec3(1.02,.99,.97),sx),mix(uLH,uRH,sx),uBrand),md=mix(uMid,mix(uLM,uRM,sx),uBrand),zn=mix(uZen,mix(uLZ,uRZ,sx),uBrand);
   vec3 c=mix(hz,md,smoothstep(0.,.3,t));c=mix(c,zn,smoothstep(.25,.85,t));
   if(vD.y<0.)c=uHor*mix(1.,.55,smoothstep(0.,-.2,vD.y));
   float sd=max(dot(normalize(vD),normalize(uSun)),0.);c+=uSunCol*(pow(sd,6.)*.35+pow(sd,600.)*4.);gl_FragColor=vec4(c,1.);}`,
@@ -735,28 +736,46 @@ function collectOrb(o) {
 /* ---------------- pigeons ---------------- */
 const pigeons = [];
 function buildPigeons() {
-  const bodyM = new THREE.MeshStandardMaterial({ color: 0x8a8f98, roughness: .8 }), headM = new THREE.MeshStandardMaterial({ color: 0x5d6f78, roughness: .6 });
-  const bodyG = new THREE.SphereGeometry(.14, 10, 8).scale(1, .9, 1.5), headG = new THREE.SphereGeometry(.08, 8, 6), wingG = new THREE.BoxGeometry(.32, .02, .16).translate(.16, 0, 0);
-  const flocks = [[-10, 40], [9, 8], [-6, 74]];
+  // feral rock dove: blue-grey body, darker head, iridescent green-violet neck, two black wing bars, dark tail band, coral feet
+  const bodyM = new THREE.MeshStandardMaterial({ color: 0x8e96a2, roughness: .85 }), headM = new THREE.MeshStandardMaterial({ color: 0x66707c, roughness: .7 });
+  const neckM = new THREE.MeshStandardMaterial({ color: 0x4f7a68, roughness: .3, metalness: .45, emissive: 0x2a1a3a, emissiveIntensity: .25 });
+  const darkM = new THREE.MeshStandardMaterial({ color: 0x2c3036, roughness: .7 }), footM = new THREE.MeshStandardMaterial({ color: 0xc8706a, roughness: .6 });
+  const wingT = new THREE.CanvasTexture(T.canvas(128, 64, (g) => { g.fillStyle = '#9aa2ae'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#7a828e'; g.fillRect(84, 0, 44, 64); g.fillStyle = '#26292e'; for (const x of [40, 58]) g.fillRect(x, 6, 7, 56); g.fillStyle = '#3a3e45'; g.fillRect(110, 0, 18, 64); })); wingT.colorSpace = THREE.SRGBColorSpace;
+  const wingM = new THREE.MeshStandardMaterial({ map: wingT, roughness: .85, side: THREE.DoubleSide });
+  const bodyG = new THREE.LatheGeometry([[0, -.15], [.045, -.13], [.085, -.07], [.1, 0], [.092, .06], [.07, .1], [.035, .13], [0, .14]].map(([r, y]) => new THREE.Vector2(r, y)), 12).rotateX(PI / 2).scale(1, .92, 1);
+  const neckG = new THREE.SphereGeometry(.055, 10, 8).scale(1, 1.15, 1), headG = new THREE.SphereGeometry(.043, 10, 8);
+  const beakG = new THREE.ConeGeometry(.011, .035, 6).rotateX(PI / 2);
+  const tailG = new THREE.BoxGeometry(.085, .012, .11).translate(0, 0, -.055), bandG = new THREE.BoxGeometry(.088, .014, .025).translate(0, 0, -.1);
+  const legG = new THREE.CylinderGeometry(.007, .007, .06, 5);
+  const ws = new THREE.Shape(); ws.moveTo(0, -.05); ws.lineTo(.12, -.06); ws.quadraticCurveTo(.27, -.05, .3, .01); ws.lineTo(.2, .045); ws.lineTo(0, .055); ws.lineTo(0, -.05);
+  const wingG = new THREE.ShapeGeometry(ws, 6).rotateX(-PI / 2);
+  { const uv = wingG.attributes.uv, pa = wingG.attributes.position; for (let i = 0; i < uv.count; i++) uv.setXY(i, pa.getX(i) / .3, pa.getZ(i) / .11 + .5); }
+  const flocks = [[-10, 40], [9, 8], [-6, 74], [-8, -24]];
   for (const [fx, fz] of flocks) for (let i = 0; i < 8; i++) {
-    const g = new THREE.Group(); const b = new THREE.Mesh(bodyG, bodyM); b.castShadow = true; g.add(b);
-    const h = new THREE.Mesh(headG, headM); h.position.set(0, .12, .18); g.add(h);
-    const wl = new THREE.Mesh(wingG, bodyM), wr = new THREE.Mesh(wingG, bodyM); wl.position.set(.06, .04, 0); wr.position.set(-.06, .04, 0); wr.rotation.y = PI; g.add(wl, wr);
-    g.position.set(fx + (Math.random() - .5) * 5, .14, fz + (Math.random() - .5) * 5); g.rotation.y = Math.random() * 6;
-    scene.add(g); pigeons.push({ g, h, wl, wr, st: 'ground', t: Math.random() * 5, v: new THREE.Vector3(), home: [fx, fz] });
+    const g = new THREE.Group(); const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    add(bodyG, bodyM, 0, .05, 0); add(neckG, neckM, 0, .1, .1);
+    const h = new THREE.Group(); h.position.set(0, .15, .13); g.add(h);
+    const hd = new THREE.Mesh(headG, headM); hd.castShadow = true; h.add(hd); const bk = new THREE.Mesh(beakG, darkM); bk.position.set(0, -.008, .048); h.add(bk);
+    const tl = new THREE.Group(); tl.position.set(0, .06, -.13); tl.rotation.x = -.15; g.add(tl); tl.add(new THREE.Mesh(tailG, bodyM), new THREE.Mesh(bandG, darkM));
+    for (const x of [-.03, .03]) add(legG, footM, x, -.01, .01);
+    const wl = new THREE.Group(), wr = new THREE.Group(); wl.position.set(.05, .09, .04); wr.position.set(-.05, .09, .04); wl.add(new THREE.Mesh(wingG, wingM)); const wrm = new THREE.Mesh(wingG, wingM); wrm.scale.x = -1; wr.add(wrm); g.add(wl, wr);
+    g.position.set(fx + (Math.random() - .5) * 5, .04, fz + (Math.random() - .5) * 5); g.rotation.y = Math.random() * 6; g.scale.setScalar(.95 + Math.random() * .15);
+    scene.add(g); pigeons.push({ g, h, wl, wr, st: 'ground', t: Math.random() * 5, v: new THREE.Vector3(), home: [fx, fz], fold: 1 });
   }
 }
+// wings: fold = 1 tucked along the back, 0 spread; flap around the body axis
+function pigeonWings(b, flap) { b.wl.rotation.set(0, 1.5 * b.fold, flap * (1 - b.fold) + .08 * b.fold); b.wr.rotation.set(0, -1.5 * b.fold, -flap * (1 - b.fold) - .08 * b.fold); }
 function updatePigeons(t, dt) {
   const pp = player && cur === 'city' ? player.g.position : null;
   for (const b of pigeons) {
     const g = b.g; b.t += dt;
     if (b.st === 'ground') {
-      b.h.position.y = .12 - Math.max(0, Math.sin(b.t * 5 + g.id)) * .07; b.wl.rotation.z = .1; b.wr.rotation.z = -.1;
+      b.fold = Math.min(1, b.fold + dt * 4); const pk = Math.max(0, Math.sin(b.t * 5 + g.id)); b.h.position.y = .15 - pk * .09; b.h.position.z = .13 + pk * .03; b.h.rotation.x = pk * .9; pigeonWings(b, 0);
       if (Math.sin(b.t * .7 + g.id) > .97) { g.rotation.y += dt * 2; g.translateZ(dt * .4); }
       if (pp && pp.distanceTo(g.position) < (Math.hypot(player.vel.x, player.vel.z) > 3 ? 5 : 3)) { b.st = 'fly'; b.t = 0; const a = Math.atan2(g.position.x - pp.x, g.position.z - pp.z) + (Math.random() - .5); b.v.set(Math.sin(a) * 6, 4 + Math.random() * 2, Math.cos(a) * 6); if (Math.random() < .3) snd('flap'); }
     } else {
-      const flap = Math.sin(b.t * 30) * .9; b.wl.rotation.z = flap; b.wr.rotation.z = -flap;
-      if (b.st === 'fly') { b.v.y -= dt * .6; g.position.addScaledVector(b.v, dt); g.rotation.y = Math.atan2(b.v.x, b.v.z); if (b.t > 2.6 + Math.random()) { b.st = 'land'; const [hx, hz] = b.home; b.land = new THREE.Vector3(hx + (Math.random() - .5) * 8, .14, hz + (Math.random() - .5) * 8); } }
+      b.fold = Math.max(0, b.fold - dt * 6); const flap = Math.sin(b.t * (b.st === 'land' && b.t > 1.6 ? 14 : 26)) * .95; pigeonWings(b, flap); b.h.rotation.x = 0; b.h.position.y = .15;
+      if (b.st === 'fly') { b.v.y -= dt * .6; g.position.addScaledVector(b.v, dt); g.rotation.y = Math.atan2(b.v.x, b.v.z); if (b.t > 2.6 + Math.random()) { b.st = 'land'; const [hx, hz] = b.home; b.land = new THREE.Vector3(hx + (Math.random() - .5) * 8, .04, hz + (Math.random() - .5) * 8); } }
       else { const d = b.land.clone().sub(g.position); const L = d.length(); if (L < .3) { b.st = 'ground'; g.position.copy(b.land); } else { d.normalize().multiplyScalar(Math.min(7, L * 1.4 + 1)); b.v.lerp(d, 1 - Math.exp(-3 * dt)); g.position.addScaledVector(b.v, dt); g.rotation.y = Math.atan2(b.v.x, b.v.z); } }
     }
   }
@@ -806,16 +825,22 @@ const sunDir = new THREE.Vector3(), lightDir = new THREE.Vector3(0, 1, 0); let n
 const C = (h) => new THREE.Color(h);
 const FOG = { day: C(0xa9bccb), dusk: C(0xdcae86), night: C(0x101c26), rain: C(0x8a969c) };
 function applyTime(h) {
-  const el = Math.sin((h - 7.6) / 12 * PI) * 58, az = 200 + (h - 12) * 11;
+  // real sun over London for today's date (low and golden in December, dark by half past four; long June evenings); the signature twilight keeps its painted arc
+  let el, az;
+  if (S.tsrc === 'concept') { el = Math.sin((h - 7.6) / 12 * PI) * 58; az = 200 + (h - 12) * 11; }
+  else { const now = new Date(), doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 864e5), dec = -23.44 * Math.cos(2 * PI / 365 * (doy + 10)) * PI / 180, lat = 51.5 * PI / 180;
+    const bst = (() => { try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', timeZoneName: 'short' }).format(now).includes('BST'); } catch (e) { return false; } })();
+    const H = (h - (bst ? 1 : 0) - 12) * 15 * PI / 180, se = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
+    el = Math.asin(se) * 180 / PI; az = 180 + Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) * 180 / PI; }
   sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az));
-  const day = smooth(-2, 14, el), dusk = clamp(1 - Math.abs(el - 5) / 14, 0, 1), tw = clamp(1 - Math.abs(el + 4.5) / 8, 0, 1), night = 1 - smooth(-3, 6, el);
+  const day = S.tsrc === 'concept' ? smooth(-2, 14, el) : smooth(-3, 9, el), dusk = clamp(1 - Math.abs(el - 5) / 14, 0, 1), tw = clamp(1 - Math.abs(el + 4.5) / 8, 0, 1), night = 1 - smooth(-3, 6, el);
   nightF = night;
   const wx = S.wx === 'rain' ? 1 : S.wx === 'cloud' ? .6 : 0;
   { // sky palette: day -> golden -> lavender twilight -> night
     const P = (z, m, hz) => [C(z), C(m), C(hz)];
-    const D = P(0x2f62b0, 0x5b8fd0, 0xb8d2ea), G = P(0x4a5ea6, 0x9a8fc8, 0xf2c39a), TW = P(0x495da4, 0x8985cc, 0xb39dd6), N = P(0x050818, 0x0e1534, 0x1a2046), R = P(0x5a6470, 0x7a8490, 0x9aa2aa);
+    const BR = S.tsrc === 'concept'; const D = P(0x3a6aa8, 0x6f98c8, 0xc2d4e2), G = BR ? P(0x4a5ea6, 0x9a8fc8, 0xf2c39a) : P(0x46689e, 0x93a8c0, 0xf1c897), TW = BR ? P(0x495da4, 0x8985cc, 0xb39dd6) : P(0x26365e, 0x5a6690, 0xd9a183), N = P(0x050818, 0x0e1534, 0x1a2046), R = P(0x5a6470, 0x7a8490, 0x9aa2aa);
     const u = skyMat.uniforms; const mix = (k) => { const c = D[k].clone().lerp(G[k], smooth(14, 4, el)).lerp(TW[k], smooth(2, -3, el)).lerp(N[k], smooth(-9, -15, el)); return c.lerp(R[k], wx * (1 - night * .6)); };
-    u.uZen.value.copy(mix(0)); u.uMid.value.copy(mix(1)); u.uHor.value.copy(mix(2)); u.uSun.value.copy(sunDir); u.uSunCol.value.setRGB(0, 0, 0);
+    u.uZen.value.copy(mix(0)); u.uMid.value.copy(mix(1)); u.uHor.value.copy(mix(2)); u.uSun.value.copy(sunDir); u.uSunCol.value.setRGB(1, .93, .8).multiplyScalar(day * (1 - wx) * .6); u.uBrand.value = S.tsrc === 'concept' ? 1 : 0;
   }
   // sun / moon light
   if (el > -3) { sun.color.setRGB(1, lerp(.92, .62, dusk), lerp(.85, .42, dusk)); sun.intensity = (2.3 * day + .5 * dusk) * (1 - wx * .62); lightDir.copy(sunDir); }
@@ -834,7 +859,7 @@ function applyTime(h) {
   for (const n of W.night) n.mat.emissiveIntensity = (n.mat.userData.d0 ??= n.mat.emissiveIntensity) * (1 - night) + n.k * night;
   for (const l of nightLights) l.intensity = night * 30;
   if (W.poolMat) W.poolMat.opacity = .12 + .5 * night * (1 - wx * .3);
-  const wet = S.wx === 'rain'; for (const m of W.wet) { m.roughness = wet ? .08 : .22; m.envMapIntensity = wet ? 1.4 : .75; }
+  const wet = S.wx === 'rain'; for (const m of W.wet) { m.roughness = wet ? .08 : (m.userData.dry ?? .22); m.envMapIntensity = wet ? 1.4 : (m.userData.dry ? .45 : .75); }
   rain.visible = wet; $('wx').textContent = LIVE.label && S.wxMode === 'live' ? `${LIVE.label}${LIVE.temp != null ? ` ${Math.round(LIVE.temp)}°` : ''}` : { clear: L('晴', 'Clear'), cloud: L('陰', 'Cloudy'), rain: L('雨', 'Rain') }[S.wx];
   const key = Math.round(h * 6) + S.wx;
   if (key !== lastEnvKey) { lastEnvKey = key; const old = envRT; envRT = pmrem.fromScene(envScene, 0, 1, 8000); scene.environment = envRT.texture; scene.environmentIntensity = .35 + .4 * day + .3 * tw; if (old) old.dispose(); }
@@ -1854,7 +1879,7 @@ const TZ_CITY = { 'Asia/Taipei': ['台北', 'Taipei', 25.04, 121.56], 'Europe/Lo
 const myTZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/London'; } catch (e) { return 'Europe/London'; } })();
 const zoneNow = () => S.tsrc === 'london' ? 'Europe/London' : myTZ;
 function cityOf(tz) { const c = TZ_CITY[tz]; if (c) return { name: L(c[0], c[1]), lat: c[2], lon: c[3] }; const n = (tz.split('/').pop() || 'London').replace(/_/g, ' '); return { name: n, lat: null, lon: null }; }
-function realHour() { if (S.tsrc === 'concept') return 19.95; try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: zoneNow(), hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => +(p.find(x => x.type === t) || {}).value || 0; return (g('hour') % 24) + g('minute') / 60; } catch (e) { return 19.95; } }
+function realHour() { if (window.__tFix != null) return window.__tFix; if (S.tsrc === 'concept') return 19.95; try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: zoneNow(), hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()); const g = (t) => +(p.find(x => x.type === t) || {}).value || 0; return (g('hour') % 24) + g('minute') / 60; } catch (e) { return 19.95; } }
 function dateLabel() { try { return new Intl.DateTimeFormat(isEN() ? 'en-GB' : 'zh-TW', { timeZone: zoneNow(), month: 'long', day: 'numeric', weekday: 'short' }).format(new Date()); } catch (e) { return ''; } }
 function clockChip() { const h = realHour(), hh = Math.floor(h), mm = Math.floor((h - hh) * 60), t = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`; return S.tsrc === 'concept' ? `${L('倫敦', 'London')} 19:57` : `${cityOf(zoneNow()).name} ${t}`; }
 const LIVE = { label: '', temp: null, code: -1, at: 0, city: '' };

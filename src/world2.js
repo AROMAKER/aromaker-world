@@ -13,6 +13,38 @@ const PI = Math.PI;
 export const W = { colliders: [], circles: [], night: [], gold: [], wet: [], anim: [], spots: {}, shops: [], cafeSeats: [], lampPos: [], treePos: [], waterMats: [], flagMats: [], timeU: { value: 0 } };
 export const MAT = {};
 export const BLVD = { x: 23.6, z0: -62, z1: 100 };
+// real London season from today's date in London (?season=winter|spring|bloom|summer|autumn&festive=0|1 to preview)
+export const SEASON = (() => {
+  let m = 6, d = 15; try { const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', month: 'numeric', day: 'numeric' }).formatToParts(new Date()); m = +p.find(x => x.type === 'month').value; d = +p.find(x => x.type === 'day').value; } catch (e) { }
+  let key = (m === 12 || m <= 2) ? 'winter' : m === 3 ? 'spring' : m <= 5 ? 'bloom' : m <= 8 ? 'summer' : 'autumn';
+  let festive = (m === 11 && d >= 14) || m === 12 || (m === 1 && d <= 6);
+  try { const q = new URLSearchParams(location.search); const k = q.get('season'); if (['winter', 'spring', 'bloom', 'summer', 'autumn'].includes(k)) key = k; if (q.has('festive')) festive = q.get('festive') === '1'; } catch (e) { }
+  return { key, festive, m, d };
+})();
+// planting colours that match the season: evergreen and berries in winter, tulips in spring, lavender in summer, heather in autumn
+export function plantColor() {
+  const k = SEASON.key, c = new THREE.Color(), r = rnd();
+  if (k === 'winter') return r < .62 ? c.setHSL(rr(.27, .36), rr(.28, .45), rr(.2, .34)) : r < .84 ? c.setHSL(rr(.98, 1), rr(.6, .75), rr(.32, .42)) : c.setHSL(0, 0, rr(.86, .95));
+  if (k === 'spring') return r < .3 ? c.setHSL(rr(.27, .33), rr(.35, .5), rr(.3, .42)) : c.setHSL([.0, .13, .95, .9][Math.floor(rnd() * 4)], rr(.55, .8), rr(.5, .7));
+  if (k === 'autumn') return r < .5 ? c.setHSL(rr(.8, .9), rr(.25, .45), rr(.35, .55)) : r < .8 ? c.setHSL(rr(.05, .1), rr(.55, .75), rr(.4, .55)) : c.setHSL(rr(.27, .33), rr(.3, .45), rr(.25, .35));
+  return c.setHSL(rr(.72, .86), rr(.35, .6), rr(.52, .76));
+}
+// age the stucco: rising damp and soot near the pavement, faint rain streaks running down from ledges
+function weathered(m) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPw;').replace('#include <project_vertex>', '#include <project_vertex>\nvWPw = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vWPw;
+float wh1(float x){return fract(sin(x*91.7)*43758.5453);}
+float wn1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(wh1(i),wh1(i+1.),f);}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{ float along = vWPw.x * 1.7 + vWPw.z * 1.3;
+  float damp = 1. - smoothstep(.0, 1.1, vWPw.y + wn1(along * .8) * .35);
+  float streak = smoothstep(.62, .95, wn1(along * 3.1)) * smoothstep(9., 2.5, mod(vWPw.y, 4.)) * .5;
+  diffuseColor.rgb *= 1. - damp * .2 - streak * .07; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.95,.94,.9), .5); }`); };
+  return m;
+}
 // channel course traced from the concept art: centre-left in the foreground, sweeping right into the painted hall
 const CH = [[104, 1], [70, -1.6], [40, -2.2], [12, 2.2], [-16, 7.4], [-40, 10.8], [-66, 12.6]];
 export const chanX = (z) => { if (z >= CH[0][0]) return CH[0][1]; for (let i = 0; i < CH.length - 1; i++) { const [z0, x0] = CH[i], [z1, x1] = CH[i + 1]; if (z <= z0 && z >= z1) { const t = (z0 - z) / (z0 - z1), s = t * t * (3 - 2 * t); return x0 + (x1 - x0) * s; } } return CH[CH.length - 1][1]; };
@@ -69,15 +101,15 @@ export function buildWorld(scene) {
   const silverM = M({ color: 0xe9edf2, metalness: 1, roughness: .16, envMapIntensity: 1.5 }); MAT.silver = silverM;
   const shellM = M({ color: 0xf7f8fb, metalness: .78, roughness: .16, envMapIntensity: 1.2, emissive: 0x5a5c66, emissiveIntensity: .45, side: THREE.DoubleSide });
   const creamP = T.facadePlain('stucco');
-  const cream = M({ map: T.tex(creamP.col, { rep: [1, 1] }), normalMap: T.tex(creamP.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.5, .5), color: 0xfbe9c8, roughness: .78 });
-  const creamPlain = M({ color: 0xf8e8c8, roughness: .7 }); MAT.cream = creamPlain;
+  const cream = M({ map: T.tex(creamP.col, { rep: [1, 1] }), normalMap: T.tex(creamP.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.5, .5), color: 0xf4e6cc, roughness: .8 });
+  weathered(cream); const creamPlain = weathered(M({ color: 0xf2e6cf, roughness: .78 })); MAT.cream = creamPlain;
   const ironM = M({ color: 0x1b2420, roughness: .45, metalness: .6 }); MAT.iron = ironM;
   const slateM = M({ color: 0x4a5462, roughness: .42, metalness: .35, envMapIntensity: .9 });
   const glassDark = M({ color: 0x182028, metalness: .85, roughness: .06, envMapIntensity: 1.6 });
 
   /* ---------- polished boulevard floor ---------- */
-  const pv = T.pavingPair();
-  const floorM = M({ map: T.tex(pv.col, { rep: [1, 1] }), normalMap: T.tex(pv.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.35, .35), color: 0xfff0dc, roughness: .22, metalness: .05, envMapIntensity: .65, emissive: 0x9a6a3a, emissiveIntensity: .3 });
+  const pv = T.yorkStone();
+  const floorM = M({ map: T.tex(pv.col, { rep: [1, 1] }), normalMap: T.tex(pv.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.6, .6), color: 0xe4dfd6, roughness: .62, metalness: 0, envMapIntensity: .45 }); floorM.userData.dry = .62;
   // break the tile repetition: large-scale tone variation + damp, glossier patches that catch the lamp light
   floorM.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP;').replace('#include <project_vertex>', '#include <project_vertex>\nvWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
@@ -86,20 +118,20 @@ varying vec3 vWP;
 float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1,0)),f.x),mix(vh(i+vec2(0,1)),vh(i+vec2(1,1)),f.x),f.y);}
 float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat mac = fb(vWP.xz * .045); float dmp = smoothstep(.56, .74, fb(vWP.xz * .11 + 31.));\ndiffuseColor.rgb *= mix(.88, 1.07, mac) * (1. - dmp * .16);')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat mac = fb(vWP.xz * .045); float dmp = smoothstep(.56, .74, fb(vWP.xz * .11 + 31.));\ndiffuseColor.rgb *= mix(.9, 1.06, mac) * (1. - dmp * .2);')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * mix(1.25, .9, mac) * (1. - dmp * .7), .04, 1.);');
   };
   W.wet.push(floorM); MAT.floor = floorM;
-  const fl = add(suv(new THREE.PlaneGeometry(240, 260), 240 / 9, 260 / 9).rotateX(-PI / 2), floorM, 0, 0, 0, 0, { cast: false }); fl.position.set(0, 0, -10);
+  const fl = add(suv(new THREE.PlaneGeometry(240, 260), 240 / 7, 260 / 7).rotateX(-PI / 2), floorM, 0, 0, 0, 0, { cast: false }); fl.position.set(0, 0, -10);
 
   /* ---------- glowing water channel ---------- */
   const pts = []; for (let z = 100; z >= -63; z -= 1) pts.push(new THREE.Vector3(chanX(z), 0, z));
   W.channel = pts;
   const strip = (off, w, y, mat) => { const pos = [], idx = []; for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[Math.min(i + 1, pts.length - 1)], r = pts[Math.max(i - 1, 0)]; const tx = q.x - r.x, tz = q.z - r.z, l = Math.hypot(tx, tz), nx = -tz / l, nz = tx / l; pos.push(p.x + nx * (off - w), y, p.z + nz * (off - w), p.x + nx * (off + w), y, p.z + nz * (off + w)); if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const nm = g.attributes.normal; for (let i = 0; i < nm.count; i++) nm.setXYZ(i, 0, 1, 0); const uv = []; for (let i = 0; i < pts.length; i++) uv.push(0, i / 3, 1, i / 3); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); return add(g, mat, 0, 0, 0, 0, { cast: false }); };
-  const chanWater = new THREE.MeshPhysicalMaterial({ color: 0x24405a, roughness: .02, metalness: .3, normalMap: T.tex(T.water(), { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.08, .08), envMapIntensity: 2.2, emissive: 0x0a2a4a, emissiveIntensity: .4 });
+  const chanWater = new THREE.MeshPhysicalMaterial({ color: 0x26363a, roughness: .04, metalness: .2, normalMap: T.tex(T.water(), { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.08, .08), envMapIntensity: 1.8, emissive: 0x071a1e, emissiveIntensity: .25 });
   W.waterMats.push(chanWater); strip(0, 1.35, .03, chanWater);
-  const edgeM = nightMat(M({ color: 0xe8f6ff, emissive: 0x9fdcff, emissiveIntensity: .6, roughness: .3 }), 1.5);
-  const edgeG = nightMat(M({ color: 0xfff4dc, emissive: 0xffd9a0, emissiveIntensity: .5, roughness: .3 }), 1.3);
+  const edgeM = nightMat(M({ color: 0xd8d3c7, emissive: 0x9fdcff, emissiveIntensity: .02, roughness: .7 }), 1.2);
+  const edgeG = nightMat(M({ color: 0xcfc8ba, emissive: 0xffd9a0, emissiveIntensity: .02, roughness: .75 }), 1.1);
   strip(1.48, .13, .09, edgeM); strip(-1.48, .13, .09, edgeM); strip(1.8, .1, .05, edgeG); strip(-1.8, .1, .05, edgeG);
   for (const sgn of [-1, 1]) strip(sgn * 1.62, .16, .06, creamPlain);
   for (const p of pts) { if (BRIDGES.some(b => Math.abs(p.z - b) < 2.2)) continue; W.circles.push({ x: p.x, z: p.z, r: 1.15 }); }
@@ -150,9 +182,9 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
       // upper arched windows (2 floors)
       FD.upil.push(mtx(fx - side * .08, H1 + .6, z0 + k * bw));
       for (let f = 0; f < 2; f++) { const y = H1 + 2.5 + f * 4.0; (f === 0 ? FD.ped : FD.key).push(mtx(fx - side * .1, y + 1.78, z, side > 0 ? -PI / 2 : PI / 2)); FD.win.push(mtx(fx, y, z, side > 0 ? -PI / 2 : PI / 2)); (rnd() < .6 ? FD.wglassL : FD.wglass).push(mtx(fx - side * .04, y, z, side > 0 ? -PI / 2 : PI / 2));
-        if (f === 0) { FD.balc.push(mtx(fx - side * .02, y - 1.7, z, side > 0 ? -PI / 2 : PI / 2)); FD.box.push(mtx(fx - side * .4, y - 1.55, z, side > 0 ? -PI / 2 : PI / 2)); for (let w = 0; w < 7; w++) { FD.flower.push(mtx(fx - side * .45, y - 1.32 + rr(0, .15), z + rr(-1.2, 1.2), 0, rr(.8, 1.3), rr(.8, 1.2), rr(.8, 1.3))); FD.flowerC.push(new THREE.Color().setHSL(rr(.74, .83), rr(.35, .6), rr(.55, .75))); } } }
+        if (f === 0) { FD.balc.push(mtx(fx - side * .02, y - 1.7, z, side > 0 ? -PI / 2 : PI / 2)); FD.box.push(mtx(fx - side * .4, y - 1.55, z, side > 0 ? -PI / 2 : PI / 2)); for (let w = 0; w < 7; w++) { FD.flower.push(mtx(fx - side * .45, y - 1.32 + rr(0, .15), z + rr(-1.2, 1.2), 0, rr(.8, 1.3), rr(.8, 1.2), rr(.8, 1.3))); FD.flowerC.push(plantColor()); } } }
       // wisteria cascades under the entablature
-      if (rnd() < .55) for (let w = 0; w < 9; w++) { FD.wis.push(mtx(fx - side * rr(.6, 1.1), H1 - rr(0, .4), z + rr(-2.4, 2.4), rr(0, 6), rr(.7, 1.1), rr(.7, 1.6), rr(.7, 1.1))); FD.wisC.push(new THREE.Color().setHSL(rr(.73, .8), rr(.3, .55), rr(.55, .76))); }
+      if (rnd() < .55 && SEASON.key === 'bloom') for (let w = 0; w < 9; w++) { FD.wis.push(mtx(fx - side * rr(.6, 1.1), H1 - rr(0, .4), z + rr(-2.4, 2.4), rr(0, 6), rr(.7, 1.1), rr(.7, 1.6), rr(.7, 1.1))); FD.wisC.push(new THREE.Color().setHSL(rr(.73, .8), rr(.3, .55), rr(.55, .76))); }
       // shop registry: one shop per 2 bays
       if (k % 2 === 0) {
         const name = shopNames[shopIdx++ % shopNames.length];
@@ -181,7 +213,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   inst(root, archFrame(1.6, 3.2, .16).translate(0, -1.6, 0), creamPlain, FD.win);
   const wg = new THREE.ShapeGeometry(archShape(1.6, 3.2), 16).translate(0, -1.6, 0);
   inst(root, wg, glassDark, FD.wglass, { cast: false });
-  inst(root, wg, nightMat(M({ color: 0x302820, emissive: 0xffc988, emissiveIntensity: .35, roughness: .2, metalness: .3 }), 1.6), FD.wglassL, { cast: false });
+  inst(root, wg, nightMat(M({ color: 0x302820, emissive: 0xffc988, emissiveIntensity: .05, roughness: .2, metalness: .3 }), 1.6), FD.wglassL, { cast: false });
   const balG = mergeGeometries([new THREE.CylinderGeometry(.09, .12, .75, 8).translate(0, .38, 0).toNonIndexed()]);
   inst(root, balG, creamPlain, FD.bal);
   const balcG = mergeGeometries([new THREE.BoxGeometry(2.2, .08, .5).translate(0, 0, .25), new THREE.BoxGeometry(2.2, .05, .05).translate(0, .85, .48), ...Array.from({ length: 13 }, (_, i) => new THREE.BoxGeometry(.025, .85, .025).translate(-1.1 + i * 2.2 / 12, .43, .48))].map(g => g.toNonIndexed()));
@@ -194,7 +226,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   // dormers (slate cheeks, cream arched face, pediment)
   const dormG = mergeGeometries([new THREE.BoxGeometry(1.5, 1.9, 1.2).translate(0, .95, -.4), new THREE.CylinderGeometry(.75, .75, 1.2, 12, 1, false, 0, PI).rotateZ(PI / 2).rotateY(PI / 2).translate(0, 1.9, -.4)].map(g => g.toNonIndexed()));
   inst(root, dormG, creamPlain, FD.dorm);
-  inst(root, new THREE.ShapeGeometry(archShape(.9, 1.7), 12).translate(0, .25, .205), nightMat(M({ color: 0x2a2420, emissive: 0xffc27a, emissiveIntensity: .5, roughness: .2 }), 1.4), FD.dorm, { cast: false });
+  inst(root, new THREE.ShapeGeometry(archShape(.9, 1.7), 12).translate(0, .25, .205), nightMat(M({ color: 0x2a2420, emissive: 0xffc27a, emissiveIntensity: .06, roughness: .2 }), 1.4), FD.dorm, { cast: false });
   const chimG = mergeGeometries([new THREE.BoxGeometry(1.3, 2.2, .8).translate(0, 1.1, 0), new THREE.BoxGeometry(1.5, .18, 1).translate(0, 2.25, 0), ...[-.4, 0, .4].map(x => new THREE.CylinderGeometry(.1, .13, .55, 8).translate(x, 2.6, 0))].map(g => g.toNonIndexed()));
   inst(root, chimG, M({ color: 0xb58a6a, roughness: .85 }), FD.chim);
   // triangular pediments over first-floor windows, keystones over second
@@ -238,13 +270,13 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   lamps.forEach(([x, z]) => W.circles.push({ x, z, r: .35 }));
   // gold bollards along the channel
   { const bl = []; for (let z = -38; z <= 98; z += 4.8) { if (BRIDGES.some(b => Math.abs(z - b) < 3)) continue; for (const s of [-2.2, 2.2]) { const x = chanX(z) + s; bl.push(mtx(x, 0, z)); W.circles.push({ x, z, r: .18 }); } }
-    inst(root, new THREE.LatheGeometry([[0, 0], [.13, 0], [.13, .06], [.08, .1], [.07, .62], [.1, .66], [.1, .72], [.05, .8], [0, .84]].map(([a, b]) => new THREE.Vector2(a, b)), 12), goldM, bl); }
+    inst(root, new THREE.LatheGeometry([[0, 0], [.14, 0], [.14, .05], [.11, .09], [.1, .6], [.125, .64], [.125, .7], [.09, .74], [.1, .8], [.06, .88], [0, .9]].map(([a, b]) => new THREE.Vector2(a, b)), 14), M({ color: 0x15171a, roughness: .38, metalness: .55 }), bl); }
   // topiary pairs at shop doors
   { const pot = [], ball = []; for (const sp of W.shops) for (const dz of [-1.55, 1.55]) { const x = sp.side * (BLVD.x - .75), z = sp.door.z + dz; if (Math.abs(x) < 20) continue; pot.push(mtx(x, 0, z)); ball.push(mtx(x, 1.05, z, rr(0, 6), 1, rr(.95, 1.15), 1)); W.circles.push({ x, z, r: .35 }); }
     inst(root, new THREE.CylinderGeometry(.3, .24, .62, 14).translate(0, .31, 0), M({ color: 0x1a1d22, roughness: .3, metalness: .4 }), pot);
     inst(root, mergeGeometries([new THREE.IcosahedronGeometry(.36, 2).translate(0, 0, 0).toNonIndexed(), new THREE.CylinderGeometry(.03, .03, .5, 5).translate(0, -.4, 0).toNonIndexed()]), M({ color: 0x3e6a32, roughness: .9 }), ball); }
   // hanging flower baskets on the street lamps
-  { const bk = [], fl = [], fc = []; for (const [x, z] of lamps) { if (Math.abs(x) < 20) continue; for (const s of [-1, 1]) { const bz = z + s * .55; bk.push(mtx(x, 3.95, bz)); for (let k = 0; k < 7; k++) { fl.push(mtx(x + rr(-.32, .32), 3.95 + rr(-.35, .12), bz + rr(-.32, .32), 0, 1, rr(1, 1.8), 1)); fc.push(new THREE.Color().setHSL(rr(.74, .86), rr(.4, .65), rr(.55, .78))); } } }
+  { const bk = [], fl = [], fc = []; for (const [x, z] of lamps) { if (Math.abs(x) < 20) continue; for (const s of [-1, 1]) { const bz = z + s * .55; bk.push(mtx(x, 3.95, bz)); for (let k = 0; k < 7; k++) { fl.push(mtx(x + rr(-.32, .32), 3.95 + rr(-.35, .12), bz + rr(-.32, .32), 0, 1, rr(1, 1.8), 1)); fc.push(plantColor()); } } }
     inst(root, new THREE.SphereGeometry(.34, 12, 8, 0, PI * 2, PI / 2, PI / 2), ironM, bk);
     inst(root, new THREE.IcosahedronGeometry(.16, 1), M({ roughness: .9 }), fl, { colors: fc, cast: false }); }
   // view-dependent wet-floor light streaks (lamps + shop windows)
@@ -267,19 +299,22 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   for (let z = -30; z <= 96; z += 16) { if (Math.abs(z + 4 - 22) > 4) trees.push([-17.6, z + 4, 1]); trees.push([17.6, z - 2, (z / 16 | 0) % 2]); }
   [[-30, -44, 1], [30, -44, 1], [-10, -42, 0], [10, -42, 0]].forEach(t => trees.push(t));
   W.treePos = trees;
-  const barkM = M({ map: T.tex(T.bark(), { rep: [2, 2] }), roughness: 1 });
-  const leafBloom = T.tex(T.leafAtlas(['#b98fd8', '#a77fc4', '#d7c0ec', '#9a72bf', '#e6d4f4', '#c4a3e0'], true));
-  const leafGreen = T.tex(T.leafAtlas(['#4f7a36', '#3f6a2c', '#5e8a3e', '#6f9a48'], false));
+  // London planes through the real seasons: bare twigs and seed balls in winter, fresh green in spring, wisteria lilac only in bloom season, gold in autumn
+  const barkM = M({ map: T.tex(T.planeBark(), { rep: [1, 1] }), roughness: .95 });
+  const SK = SEASON.key;
+  const greenPal = SK === 'spring' ? ['#86b551', '#9cc65e', '#74a346', '#a9cf6c'] : SK === 'autumn' ? ['#c8902e', '#b5651d', '#d9a441', '#8a6a2a', '#9c9a3e', '#c47a2a'] : ['#4f7a36', '#3f6a2c', '#5e8a3e', '#6f9a48'];
+  const leafGreen = T.tex(SK === 'winter' ? T.twigAtlas(.03) : T.leafAtlas(greenPal, false));
+  const leafBloom = SK === 'bloom' ? T.tex(T.leafAtlas(['#b98fd8', '#a77fc4', '#d7c0ec', '#9a72bf', '#e6d4f4', '#c4a3e0'], true)) : leafGreen;
   for (const kind of [0, 1]) {
     const list = trees.filter(t => t[2] === kind); if (!list.length) continue;
     const tpl = treeTemplate(kind);
     const ms = list.map(([x, z]) => { const s = rr(.9, 1.15); tmp.position.set(x, 0, z); tmp.rotation.set(0, rr(0, 6), 0); tmp.scale.set(s, s, s); tmp.updateMatrix(); return tmp.matrix.clone(); });
-    inst(root, tpl.bark, barkM, ms); inst(root, tpl.leaf, M({ map: kind ? leafBloom : leafGreen, alphaTest: .45, side: THREE.DoubleSide, roughness: .85 }), ms);
+    inst(root, tpl.bark, barkM, ms); inst(root, tpl.leaf, M({ map: kind ? leafBloom : leafGreen, alphaTest: SK === 'winter' ? .3 : .45, side: THREE.DoubleSide, roughness: .85 }), ms, { cast: SK !== 'winter' });
     list.forEach(([x, z]) => W.circles.push({ x, z, r: .5 }));
   }
   // lavender planters
   const pots = [], potF = [], potC = [];
-  for (let z = -38; z <= 96; z += 8) for (const x of [-22, 22]) { if (lamps.some(l => Math.abs(l[0] - x) < 2 && Math.abs(l[1] - z) < 1.5)) continue; pots.push(mtx(x, 0, z)); for (let k = 0; k < 6; k++) { potF.push(mtx(x + rr(-.45, .45), .95 + rr(0, .3), z + rr(-.45, .45), 0, 1, rr(1.4, 2.2), 1)); potC.push(new THREE.Color().setHSL(rr(.72, .8), rr(.35, .55), rr(.5, .7))); } W.circles.push({ x, z, r: .7 }); }
+  for (let z = -38; z <= 96; z += 8) for (const x of [-22, 22]) { if (lamps.some(l => Math.abs(l[0] - x) < 2 && Math.abs(l[1] - z) < 1.5)) continue; pots.push(mtx(x, 0, z)); for (let k = 0; k < 6; k++) { potF.push(mtx(x + rr(-.45, .45), .95 + rr(0, .3), z + rr(-.45, .45), 0, 1, rr(1.4, 2.2), 1)); potC.push(plantColor()); } W.circles.push({ x, z, r: .7 }); }
   inst(root, new THREE.CylinderGeometry(.62, .5, .8, 16).translate(0, .4, 0), creamPlain, pots);
   inst(root, new THREE.IcosahedronGeometry(.28, 1), M({ roughness: .9 }), potF, { colors: potC });
   // benches
@@ -321,7 +356,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   W.spots.elevator = W.spots.bridgePhoto; W.spots.elevTop = W.spots.bridgePhoto;
   W.legs = [];
   W.clockTex = null;
-  addLondon(root, W, { chanX, BLVD });
+  addLondon(root, W, { chanX, BLVD, SEASON });
   return root;
 }
 

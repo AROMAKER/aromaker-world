@@ -68,7 +68,7 @@ function guard() {
   return [[legs, blk], [torso, tunic], [head, skin], [bear, blk], [trim, white], [rifle, blk], [merge([box(.04, .04, .02, -.06, 1.45, .2), box(.04, .04, .02, .06, 1.45, .2)]), gold, false], [sentry, M({ color: 0x1d2b4a, roughness: .5 })]];
 }
 
-export function addLondon(scene, W, { chanX, BLVD }) {
+export function addLondon(scene, W, { chanX, BLVD, SEASON = { key: 'summer', festive: false } }) {
   const night = [];
   const free = (x, z, r) => !W.circles.some(c => Math.hypot(c.x - x, c.z - z) < c.r + r) && !W.colliders.some(b => x > b.x0 - r && x < b.x1 + r && z > b.z0 - r && z < b.z1 + r) && Math.abs(x - chanX(z)) > 3.2;
   const place = (parts, x, z, ry, r) => { if (!free(x, z, r)) return false; scene.add(group(parts, x, z, ry)); W.circles.push({ x, z, r }); return true; };
@@ -98,6 +98,42 @@ export function addLondon(scene, W, { chanX, BLVD }) {
   const fm = M({ side: THREE.DoubleSide, roughness: .8 });
   const fi = new THREE.InstancedMesh(tri, fm, flags.length); flags.forEach((m, i) => { fi.setMatrixAt(i, m); fi.setColorAt(i, cols[i]); }); scene.add(fi);
   scene.add(new THREE.Mesh(mergeGeometries(ropes), M({ color: 0x3a3a3a })));
+  // Christmas in London (mid-November to Twelfth Night): warm-white lights strung across the street, wreaths on the shop doors, a lit tree on the plaza
+  if (SEASON.festive) {
+    const bulbs = [], o2 = new THREE.Object3D();
+    for (const z of [-26, -14, -2, 10, 22, 34, 46, 58, 70, 82, 92]) {
+      const x0 = -BLVD.x + .6, x1 = BLVD.x - .6, n = 70, sag = 2.1 + (Math.abs(z) % 3) * .2;
+      const pts = []; for (let i = 0; i <= n; i++) { const t = i / n; pts.push(new THREE.Vector3(x0 + (x1 - x0) * t, 9.3 - Math.sin(t * PI) * sag, z + 3.2)); }
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, .012, 3), M({ color: 0x222222 })));
+      for (let i = 1; i < n; i++) { o2.position.copy(pts[i]); o2.updateMatrix(); bulbs.push(o2.matrix.clone()); }
+      // short drops hanging from the line like a curtain of lights
+      for (let i = 3; i < n; i += 4) for (let k = 1; k <= 3; k++) { o2.position.copy(pts[i]).add(new THREE.Vector3(0, -k * .34, 0)); o2.updateMatrix(); bulbs.push(o2.matrix.clone()); }
+    }
+    const bm = M({ color: 0xfff1d0, emissive: 0xffd89a, emissiveIntensity: .35, roughness: .3 }); night.push([bm, 3.2]);
+    const bi = new THREE.InstancedMesh(new THREE.SphereGeometry(.05, 6, 4), bm, bulbs.length); bulbs.forEach((m, i) => bi.setMatrixAt(i, m)); bi.castShadow = false; scene.add(bi);
+    // wreaths
+    const wr = [], bow = [], o3 = new THREE.Object3D();
+    for (const sp of W.shops) { const x = sp.side * (BLVD.x - .32); o3.position.set(x, 4.55, sp.door.z); o3.rotation.set(0, sp.side > 0 ? -PI / 2 : PI / 2, 0); o3.updateMatrix(); wr.push(o3.matrix.clone()); o3.position.y -= .3; o3.updateMatrix(); bow.push(o3.matrix.clone()); }
+    if (wr.length) {
+      const wi = new THREE.InstancedMesh(new THREE.TorusGeometry(.34, .11, 6, 18), M({ color: 0x1f4a2a, roughness: .9 }), wr.length); wr.forEach((m, i) => wi.setMatrixAt(i, m)); scene.add(wi);
+      const bwi = new THREE.InstancedMesh(merge([box(.26, .14, .06), box(.07, .26, .05, -.05, -.14, 0).rotateZ(.3), box(.07, .26, .05, .05, -.14, 0).rotateZ(-.3)]), M({ color: 0xa3121c, roughness: .55 }), bow.length); bow.forEach((m, i) => bwi.setMatrixAt(i, m)); scene.add(bwi);
+    }
+    // the tree: a tall Norway spruce, simply lit with vertical strings of white lights (the London way)
+    for (const [x, z] of [[-11, -26], [-12, -18], [12, -18], [-8, -14]]) {
+      if (!free(x, z, 2.4)) continue;
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g); W.circles.push({ x, z, r: 2.4 });
+      const needles = M({ color: 0x1c3a26, roughness: .95 });
+      const tiers = []; for (let i = 0; i < 9; i++) { const y = 1.2 + i * 1.05, r = 2.5 * (1 - i / 9.6); tiers.push(new THREE.ConeGeometry(r, 2.1, 14, 1, true).translate(0, y + 1, 0)); }
+      const tm = new THREE.Mesh(merge(tiers), needles); tm.castShadow = true; g.add(tm);
+      g.add(new THREE.Mesh(cyl(.22, .3, 1.4, 8, 0, .7, 0), M({ color: 0x4a3626, roughness: 1 })));
+      g.add(new THREE.Mesh(cyl(1.3, 1.5, .5, 16, 0, .25, 0), M({ color: 0x6b5a44, roughness: .8 })));
+      const lb = []; for (let s = 0; s < 16; s++) { const a = s / 16 * PI * 2; for (let k = 0; k < 18; k++) { const y = 1.6 + k * .52, r = 2.55 * (1 - (y - .4) / 10.4) + .05; if (r < .15) continue; o3.position.set(Math.cos(a + k * .02) * r, y, Math.sin(a + k * .02) * r); o3.rotation.set(0, 0, 0); o3.updateMatrix(); lb.push(o3.matrix.clone()); } }
+      const li = new THREE.InstancedMesh(new THREE.SphereGeometry(.06, 6, 4), bm, lb.length); lb.forEach((m, i) => li.setMatrixAt(i, m)); g.add(li);
+      const star = M({ color: 0xffe7a8, emissive: 0xffd27a, emissiveIntensity: .6, metalness: .6, roughness: .3 }); night.push([star, 2.5]);
+      g.add(new THREE.Mesh(new THREE.OctahedronGeometry(.32, 0).scale(1, 1.4, .4).translate(0, 11.1, 0), star));
+      W.xmasTree = g; break;
+    }
+  }
   // street name plates on block corners
   const plate = T.tex(T.canvas(512, 160, (g, w, h) => { g.fillStyle = '#fbfaf6'; g.fillRect(0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20); g.fillStyle = '#111'; g.font = '700 58px "Gill Sans","Helvetica Neue",Arial,sans-serif'; g.textAlign = 'center'; g.fillText('AROMAKER AVENUE', w / 2, 86); g.fillStyle = '#c8102e'; g.font = '700 32px Arial'; g.fillText('W1', w / 2 + 210, 86); g.fillStyle = '#111'; g.font = '600 24px Arial'; g.fillText('CITY OF WESTMINSTER', w / 2, 128); }));
   const pm = M({ map: plate, roughness: .4 });
