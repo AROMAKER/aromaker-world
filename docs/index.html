@@ -487,6 +487,40 @@ body.sheet #dock{pointer-events:none}
 body:has(#coach.on) #quest{opacity:0!important;pointer-events:none!important}
 body.touch #toast{top:calc(112px + var(--sat));z-index:50}
 @media (max-height:720px){#offer{padding:12px 14px!important;bottom:calc(84px + var(--sab))!important}#offer h4{font-size:19px}#offer p{display:none}#offer .ol div{padding:6px 10px}#offer .ob button{padding:9px 8px}#welcome .wl{max-height:56vh}#welcome h2{font-size:28px}}
+
+/* ---------- title screen: a game opening, not a form ---------- */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#title{position:fixed!important;inset:0!important;left:0!important;right:0!important;bottom:0!important;width:auto!important;z-index:22;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:calc(64px + var(--sat)) 22px calc(22px + var(--sab));border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none;overflow:hidden}
+#title.hide{display:none}
+#title>*{pointer-events:auto}
+#title .tl-bg{position:absolute;inset:0;z-index:-2;background:#070d0b url(sprites/title_bg.webp) center 18%/cover;transform:scale(1.06);animation:tlDrift 24s ease-in-out infinite alternate;transition:opacity 1.6s ease}
+#title.ready .tl-bg{opacity:0}
+#title .tl-shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(5,10,9,.62) 0%,rgba(5,10,9,.08) 26%,rgba(5,10,9,0) 46%,rgba(5,10,9,.72) 74%,rgba(5,10,9,.94) 100%);pointer-events:none}
+@keyframes tlDrift{from{transform:scale(1.06) translateY(0)}to{transform:scale(1.12) translateY(-1.5%)}}
+#title .tl-lock{text-align:center;animation:tlIn 1.2s .15s both cubic-bezier(.2,.8,.2,1)}
+#title .tl-k{display:block;font:600 10.5px/1 "Noto Sans TC",sans-serif;letter-spacing:.46em;padding-left:.46em;color:#e6cc92;text-shadow:0 1px 10px rgba(0,0,0,.6)}
+#title h1{margin:16px 0 10px!important;font:500 clamp(40px,12.5vw,64px)/1 "Cormorant Garamond","Noto Serif TC",serif!important;letter-spacing:.16em!important;padding-left:.16em;color:#fbf3e0;white-space:nowrap;text-shadow:0 2px 26px rgba(0,0,0,.55),0 0 1px rgba(0,0,0,.4)}
+#title .tl-sub{display:flex;align-items:center;justify-content:center;gap:14px;color:#ecd59f;font:500 13px "Cormorant Garamond",serif;letter-spacing:.85em;padding-left:.85em}
+#title .tl-sub i{display:block;width:34px;height:1px;background:linear-gradient(90deg,transparent,#d8b97a)}#title .tl-sub i:last-child{transform:scaleX(-1)}
+#title .tl-foot{width:min(380px,100%);display:flex;flex-direction:column;align-items:stretch;gap:12px;animation:tlIn 1s .35s both cubic-bezier(.2,.8,.2,1)}
+@keyframes tlIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+#title .tl-go{position:relative;overflow:hidden;height:58px;border-radius:999px;border:0;cursor:pointer;font:700 16px "Noto Sans TC",sans-serif;letter-spacing:.32em;padding-left:.32em;color:#20190d;background:linear-gradient(180deg,#f7e5b5 0%,#e2c27f 48%,#c49b55 100%);box-shadow:0 10px 30px rgba(196,155,85,.38),inset 0 1px 0 rgba(255,255,255,.65),inset 0 -2px 0 rgba(120,84,30,.35)}
+#title .tl-go::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:30%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-18deg);animation:tlShine 3.6s 1.4s ease-in-out infinite}
+@keyframes tlShine{0%{left:-40%}55%,100%{left:130%}}
+#title .tl-go:active{transform:translateY(1px) scale(.99)}
+#title .tl-row{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+#title .tl-chip{flex:0 1 auto;min-height:38px;padding:8px 14px;border-radius:999px;cursor:pointer;font:500 12.5px "Noto Sans TC",sans-serif;letter-spacing:.06em;color:#f1e3c0;background:rgba(10,20,17,.5);border:1px solid rgba(233,207,150,.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);white-space:nowrap;text-decoration:none!important;margin:0!important}
+#title .tl-chip span{font-size:14px;margin-left:2px}
+#title .tl-load{display:flex;flex-direction:column;align-items:center;gap:7px;margin-top:2px}
+#title #prog{width:56%;height:2px;margin:0;background:rgba(255,255,255,.14)}#title #prog i{background:linear-gradient(90deg,#b8955a,#f1dfb4);box-shadow:0 0 8px #f1dfb4}
+#title.ready #prog{opacity:0;height:0}
+#title #loadTxt{margin:0;font-size:11.5px;letter-spacing:.08em;color:#cfc4ad;text-align:center;line-height:1.5;max-width:320px}
+#title #tripMenu{order:-1;display:grid;gap:6px;padding:10px;border-radius:16px;background:rgba(10,20,17,.82);border:1px solid rgba(233,207,150,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#title #tripMenu.hide{display:none}
+body:has(#title:not(.hide)) #brand{opacity:0;pointer-events:none}
+@media (max-height:640px){#title{padding-top:calc(40px + var(--sat))}#title h1{font-size:44px!important}#title .tl-go{height:52px}}
+#title .tl-row{flex-wrap:nowrap;gap:6px}#title .tl-chip{padding:8px 11px;font-size:12px;letter-spacing:.03em}
+@media (max-width:350px){#title .tl-row{flex-wrap:wrap}}
 </style>
 </head>
 <body>
@@ -505,17 +539,23 @@ body.touch #toast{top:calc(112px + var(--sat));z-index:50}
   <button id="bSet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg><span>品牌設定</span></button>
 </nav>
 
-<section id="title" class="glass">
-  <div class="row"><h1>AROMAKER</h1><button id="trips">其他旅程 <span aria-hidden="true" style="font-size:18px;line-height:1">＋</span></button></div>
-  <div id="tripMenu" class="hide">
-    <button data-trip="night">夜遊倫敦<small>從 21:30 開始，街燈與窗光全開</small></button>
-    <button data-trip="rain">雨中倫敦<small>細雨中的濕地反光與霧氣</small></button>
-    <button data-trip="hunt">香氣尋寶<small>直接開始收集 12 個香氣精華</small></button>
+<section id="title">
+  <div class="tl-bg" aria-hidden="true"></div><div class="tl-shade" aria-hidden="true"></div>
+  <div class="tl-lock">
+    <small class="tl-k">THE LONDON FASHION WORLD</small>
+    <h1>AROMAKER</h1>
+    <div class="tl-sub"><i></i><span>LONDON</span><i></i></div>
   </div>
-  <div class="acts"><button class="cta gold" id="bEnter">進入世界</button><button class="cta dark" id="bOffice">參觀辦公室</button></div>
-  <button class="film" id="bFilm">▶ 觀看世界觀影片 · 90 秒</button>
-  <p id="loadTxt">正在建造倫敦…</p>
-  <div id="prog"><i></i></div>
+  <div class="tl-foot">
+    <div id="tripMenu" class="hide">
+      <button data-trip="night">夜遊倫敦<small>從 21:30 開始，街燈與窗光全開</small></button>
+      <button data-trip="rain">雨中倫敦<small>細雨中的濕地反光與霧氣</small></button>
+      <button data-trip="hunt">香氣尋寶<small>直接開始收集 12 個香氣精華</small></button>
+    </div>
+    <button class="tl-go" id="bEnter">進入世界</button>
+    <div class="tl-row"><button class="tl-chip" id="bOffice">參觀辦公室</button><button class="tl-chip" id="bFilm">▶ 品牌影片 90 秒</button><button class="tl-chip" id="trips">其他旅程 <span aria-hidden="true">＋</span></button></div>
+    <div class="tl-load"><div id="prog"><i></i></div><p id="loadTxt">正在建造倫敦…</p></div>
+  </div>
 </section>
 
 <div id="hud" class="hide">
@@ -608,6 +648,6 @@ body.touch #toast{top:calc(112px + var(--sat));z-index:50}
 <section id="greet" class="hide" role="dialog" aria-label="Welcome"></section>
 <div id="offer" class="hide" role="dialog" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute"><defs><g id="em" fill="#3a2a0c"><path d="M27.5 3.2c1.6-.8 3.1.4 2.6 2l-1.1 2.6-.3 9.6-2.4 6.7L8.6 55.2c-.8 1.4-2.8 1.6-4 .6l.7-1.8 16.9-31.2.9-7.3 2.7-10.4z"/><path d="M23.8 25.6l2 .3 13.7 27.6-1.7 1.4-15.6-24.4z"/><path d="M28.6 22.6l1.6-.5 12 26.4-1.7 1-12.4-24.2z"/><path d="M15 13.3c1.2-.6 2.2-.3 3.2.6l5.1 6.8-1.1 3.4-6.3-7.6c-1-1-1.6-2.4-.9-3.2z"/></g></defs></svg>
-<script src="app.js?v=1797596050"></script>
+<script src="app.js?v=1797596956"></script>
 </body>
 </html>

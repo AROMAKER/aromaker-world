@@ -2026,10 +2026,10 @@ const clockIn = (tz) => { try { return new Intl.DateTimeFormat('en-GB', { timeZo
 function greetPart() { const hh = Math.floor(realHour()); return hh < 5 ? L('夜深了', 'Good evening') : hh < 12 ? L('早安', 'Good morning') : hh < 18 ? L('午安', 'Good afternoon') : L('晚安', 'Good evening'); }
 function langLanding() {
   const set = (id, zh, en) => { const e = $(id); if (e) e.textContent = L(zh, en); };
-  const h = document.querySelector('#land h1, .row h1'); if (h) h.textContent = 'AROMAKER';
+  const h = document.querySelector('#title h1'); if (h) h.textContent = 'AROMAKER'; const k = document.querySelector('#title .tl-k'); if (k) k.textContent = L('倫敦時尚世界', 'THE LONDON FASHION WORLD');
   const tr = $('trips'); if (tr && tr.firstChild) tr.firstChild.textContent = L('其他旅程 ', 'More journeys ');
   if (!pendingStart) set('bEnter', '進入世界', 'Enter the world');
-  set('bOffice', '參觀辦公室', 'Visit the office'); set('bFilm', '▶ 觀看世界觀影片 · 90 秒', '▶ Watch the film · 90 sec');
+  set('bOffice', '參觀辦公室', 'Visit the office'); set('bFilm', '▶ 品牌影片 90 秒', '▶ Film · 90 s');
 }
 function applyLang() { try { for (const l of LABELS) if (l.userData && l.userData.role) { const tx = new THREE.CanvasTexture(T.label('Clara', L(l.userData.role[0], l.userData.role[1]))); tx.colorSpace = THREE.SRGBColorSpace; l.material.map = tx; l.material.needsUpdate = true; } } catch (e) { } try { if (typeof updateLoad === 'function' && !inGame) setTimeout(updateLoad, 0); } catch (e) { } try { langLanding(); } catch (e) { }
   const dock = { go: ['傳送', 'Travel'], mall: ['商場', 'Mall'], fit: ['試衣鏡', 'Mirror'], bag: ['購物袋', 'Bag'], me: ['設定', 'Settings'] };
@@ -2475,7 +2475,7 @@ function updateAudio(dt) {
 
 /* ---------------- title / game flow ---------------- */
 let titleT = 0;
-function updateLoad() { $('loadTxt').textContent = worldReady ? (TOUCH ? L('點地面或推搖桿就能走 · 進度自動保存在這台裝置', 'Tap the ground or use the joystick to walk · progress saves on this device') : L('WASD 步行 · F 擺姿勢 · 進度自動保存在這台裝置', 'WASD to walk · F to pose · progress saves on this device')) : L('正在建造倫敦…', 'Building London…'); $('prog').firstElementChild.style.width = worldReady ? '100%' : '40%'; if (worldReady) $('prog').style.opacity = 0; }
+function updateLoad() { try { $('title').classList.toggle('ready', !!worldReady); } catch (e) { } $('loadTxt').textContent = worldReady ? (TOUCH ? L('點地面或推搖桿就能走 · 進度自動保存在這台裝置', 'Tap the ground or use the joystick to walk · progress saves on this device') : L('WASD 步行 · F 擺姿勢 · 進度自動保存在這台裝置', 'WASD to walk · F to pose · progress saves on this device')) : L('正在建造倫敦…', 'Building London…'); $('prog').firstElementChild.style.width = worldReady ? '100%' : '40%'; if (worldReady) $('prog').style.opacity = 0; }
 let pendingStart = null; try { langLanding(); } catch (e) { }
 function startGame(fromTravel, opts = {}) {
   if (!worldReady) { pendingStart = () => startGame(fromTravel, opts); $('bEnter').textContent = '載入中…'; return; }
