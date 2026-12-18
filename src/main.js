@@ -577,6 +577,7 @@ function pickLook() {
   return 'business';                                                      // daytime in town
 }
 function ambTex() { if (AMB_T) return AMB_T; const tl = new THREE.TextureLoader(); AMB_T = {}; for (const k in AMB_V) { const t = tl.load(`sprites/amb_${k}.webp`); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; AMB_T[k] = t; } return AMB_T; }
+const FIG_TINT = new THREE.Color(1, 1, 1), WHITE_TINT = new THREE.Color(1, 1, 1);
 function makeFigure(H = 1.76, withRefl = false) {
   let T0 = ambTex(), ASP = AMB_V; const g = new THREE.Group(), pivot = new THREE.Group(); g.add(pivot);
   const U = { uWalk: { value: 0 }, uPh: { value: 0 }, uH: { value: H }, uSide: { value: 0 }, uArm: { value: 1 } };
@@ -605,7 +606,7 @@ function makeFigure(H = 1.76, withRefl = false) {
   const f = { g, pivot, m, m2, mat, mat2, rmat, refl, H, view: '', fade: 0, U, look: 'evening' };
   f.setView = (v) => { if (f.view === v) return; if (f.view) { mat2.map = mat.map; m2.scale.x = m.scale.x; f.fade = 1; mat2.needsUpdate = true; }
     f.view = v; U.uSide.value = v === 'sideL' || v === 'sideR' ? 1 : 0; mat.map = T0[v]; rmat.map = T0[v]; mat.needsUpdate = rmat.needsUpdate = true; const w = H * ASP[v]; m.scale.x = w; refl.scale.x = w; };
-  f.tick = (dt) => { if (f.fade > 0) { f.fade = Math.max(0, f.fade - dt / .22); mat2.opacity = f.fade; mat.opacity = 1 - f.fade * .35; } else { mat2.opacity = 0; mat.opacity = 1; } };
+  f.tick = (dt) => { const tn = cur === 'city' || cur === 'estate' ? FIG_TINT : WHITE_TINT; mat.color.copy(tn); mat2.color.copy(tn); if (f.fade > 0) { f.fade = Math.max(0, f.fade - dt / .14); mat2.opacity = f.fade * f.fade; mat.opacity = 1 - f.fade * .2; } else { mat2.opacity = 0; mat.opacity = 1; } };
   f.setLook = (look) => { if (f.look === look) return; f.look = look; T0 = wardTex(look); ASP = look === 'evening' ? AMB_V : WARD[look]; U.uArm.value = look === 'evening' ? 1 : WARD[look].arm; const v = f.view; f.view = ''; mat2.map = mat.map; m2.scale.x = m.scale.x; mat2.needsUpdate = true; f.setView(v || 'front'); f.fade = 1; };
   f.setView('front'); return f;
 }
@@ -619,7 +620,7 @@ function aimFigure(f, pos, face) {
 function spawnReal(x, z, face, name, role, sc) { if (name === 'AROMAKER 代言人') { name = 'Clara'; role = L('品牌接待大使', 'Brand host'); }
   const scn = sc || scene, kind = scn === scene ? 'city' : scn === (ML && ML.scene) ? 'mall' : scn === (LB && LB.scene) ? 'lobby' : 'city';
   const f = makeFigure(1.76, kind !== 'city'); f.g.position.set(x, 0, z); scn.add(f.g);
-  const l = labelSprite(name, role, .48); l.position.set(x, 2.34, z); scn.add(l); LABELS.push(l);
+  const l = labelSprite(name, role, .48); l.position.set(x, 2.34, z); if (name === 'Clara') l.userData.role = ['品牌接待大使', 'Brand host']; scn.add(l); LABELS.push(l);
   const o = { pos: f.g.position, face, frame: -1, label: l, plain: true, real: true, fig: f, g: f.g, m: f.m, mat: f.mat, rmat: f.rmat, kind, t0: Math.random() * 6 }; REALS.push(o); return o;
 }
 function tintFigure(f, kind, t, t0, speed = 0, dt = .016) {
@@ -834,6 +835,9 @@ function applyTime(h) {
     el = Math.asin(se) * 180 / PI; az = 180 + Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(lat) - Math.tan(dec) * Math.cos(lat)) * 180 / PI; }
   sunDir.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - el), THREE.MathUtils.degToRad(az));
   const day = S.tsrc === 'concept' ? smooth(-2, 14, el) : smooth(-3, 9, el), dusk = clamp(1 - Math.abs(el - 5) / 14, 0, 1), tw = clamp(1 - Math.abs(el + 4.5) / 8, 0, 1), night = 1 - smooth(-3, 6, el);
+  { // people take the light of the street: warm under lamps at night, golden at dusk, cooler and softer in rain
+    const wxk = S.wx === 'rain' ? 1 : S.wx === 'cloud' ? .5 : 0; FIG_TINT.setRGB(.8 + .2 * day, .74 + .26 * day, .68 + .32 * day); FIG_TINT.r += dusk * .04 * (1 - night); FIG_TINT.b -= dusk * .05 * (1 - night);
+    FIG_TINT.multiply(new THREE.Color(1 - .1 * wxk, 1 - .07 * wxk, 1 - .02 * wxk)); }
   nightF = night;
   const wx = S.wx === 'rain' ? 1 : S.wx === 'cloud' ? .6 : 0;
   { // sky palette: day -> golden -> lavender twilight -> night
@@ -2027,7 +2031,7 @@ function langLanding() {
   if (!pendingStart) set('bEnter', '進入世界', 'Enter the world');
   set('bOffice', '參觀辦公室', 'Visit the office'); set('bFilm', '▶ 觀看世界觀影片 · 90 秒', '▶ Watch the film · 90 sec');
 }
-function applyLang() { try { langLanding(); } catch (e) { }
+function applyLang() { try { for (const l of LABELS) if (l.userData && l.userData.role) { const tx = new THREE.CanvasTexture(T.label('Clara', L(l.userData.role[0], l.userData.role[1]))); tx.colorSpace = THREE.SRGBColorSpace; l.material.map = tx; l.material.needsUpdate = true; } } catch (e) { } try { if (typeof updateLoad === 'function' && !inGame) setTimeout(updateLoad, 0); } catch (e) { } try { langLanding(); } catch (e) { }
   const dock = { go: ['傳送', 'Travel'], mall: ['商場', 'Mall'], fit: ['試衣鏡', 'Mirror'], bag: ['購物袋', 'Bag'], me: ['設定', 'Settings'] };
   document.querySelectorAll('#dock button').forEach((b) => { const k = b.dataset.k, sp = b.querySelector('span'); if (dock[k] && sp) sp.textContent = L(...dock[k]); });
   const v = $('dockVip'); if (v) v.textContent = memberActive() ? L('會員', 'Member') : L('加入會員', 'Join');
