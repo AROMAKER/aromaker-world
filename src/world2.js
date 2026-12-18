@@ -125,6 +125,15 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   W.wet.push(floorM); MAT.floor = floorM;
   const fl = add(suv(new THREE.PlaneGeometry(240, 186), 240 / 7, 186 / 7).rotateX(-PI / 2), floorM, 0, 0, 0, 0, { cast: false }); fl.position.set(0, 0, 27); // ends at the river wall (z -66)
 
+  /* ---------- the street itself: granite setts down the middle, York stone pavements along the shops, a granite kerb between ---------- */
+  { const st = T.granitesetts();
+    const settsM = M({ map: T.tex(st.col, { rep: [1, 1] }), normalMap: T.tex(st.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.8, .8), color: 0xffffff, roughness: .72 }); settsM.userData.dry = .72; W.wet.push(settsM);
+    const sw = 36.8, sz0 = -38, sz1 = 100; const sg = suv(new THREE.PlaneGeometry(sw, sz1 - sz0), sw / 4, (sz1 - sz0) / 4).rotateX(-PI / 2);
+    const sm = add(sg, settsM, 0, .004, (sz0 + sz1) / 2, 0, { cast: false });
+    const kerbM = M({ color: 0x8f8d88, roughness: .6 }); W.wet.push(kerbM); kerbM.userData.dry = .6;
+    for (const sx of [-1, 1]) add(new THREE.BoxGeometry(.32, .02, sz1 - sz0), kerbM, sx * (sw / 2 + .16), .01, (sz0 + sz1) / 2, 0, { cast: false });
+    add(new THREE.BoxGeometry(sw + .64, .02, .32), kerbM, 0, .01, sz0 - .16, 0, { cast: false }); }
+
   /* ---------- glowing water channel ---------- */
   const pts = []; for (let z = 100; z >= -63; z -= 1) pts.push(new THREE.Vector3(chanX(z), 0, z));
   W.channel = pts;

@@ -395,3 +395,17 @@ export function sashWindow(lit = false) {
   const em = canvas(w, h, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); if (!lit) return; const gr = g.createRadialGradient(w / 2, h * .45, 10, w / 2, h / 2, h * .6); gr.addColorStop(0, '#ffd9a0'); gr.addColorStop(1, '#a0602a'); g.fillStyle = gr; g.fillRect(12, 12, w - 24, h - 24); g.fillStyle = '#000'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 10, 4, h - 20); for (const y of [h / 4, 3 * h / 4]) g.fillRect(10, y - 2, w - 20, 4); g.fillRect(10, h / 2 - 5, w - 20, 10); });
   return { col, em };
 }
+// granite setts for the carriageway of a pedestrianised London street: small grey-pink blocks in staggered courses; 1024 px covers 4 m
+export function granitesetts() {
+  const W = 1024, rh = 26, blocks = [];
+  for (let y = 0; y < W; y += rh) { let x = (y / rh) % 2 ? -rr(10, 30) : 0; while (x < W) { const w = rr(40, 62); blocks.push([x, y, w, rh]); x += w; } }
+  const col = canvas(W, W, (g) => {
+    g.fillStyle = '#3d3a37'; g.fillRect(0, 0, W, W);
+    for (const [x, y, w, h] of blocks) { g.fillStyle = hsl(rr(0, 35), rr(3, 10), rr(36, 54)); g.beginPath(); g.roundRect ? g.roundRect(x + 2, y + 2, w - 4, h - 4, 4) : g.rect(x + 2, y + 2, w - 4, h - 4); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x + 4, y + 3, w - 8, 3); }
+    noise(g, W, W, 30);
+    g.globalAlpha = .08; for (let i = 0; i < 40; i++) { g.fillStyle = '#16130f'; g.beginPath(); g.ellipse(rr(0, W), rr(0, W), rr(40, 160), rr(20, 90), rr(0, 3), 0, 7); g.fill(); } g.globalAlpha = 1;
+  });
+  const nrm = heightToNormal(canvas(W, W, (g) => { g.fillStyle = '#222'; g.fillRect(0, 0, W, W); for (const [x, y, w, h] of blocks) { const gr = g.createRadialGradient(x + w / 2, y + h / 2, 2, x + w / 2, y + h / 2, w / 2); gr.addColorStop(0, '#e8e8e8'); gr.addColorStop(1, '#8a8a8a'); g.fillStyle = gr; g.fillRect(x + 3, y + 3, w - 6, h - 6); } noise(g, W, W, 30); }), 3);
+  return { col, nrm };
+}

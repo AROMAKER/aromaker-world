@@ -471,6 +471,21 @@ body.touch #quest .qh b{font-size:15px!important}
 .reelAct .gold{display:flex;align-items:center;justify-content:center;border-radius:999px;background:linear-gradient(#e8cf94,#c9a45c);color:#1b1407;font-weight:700;text-decoration:none;height:44px}
 .reelPost{margin-top:10px;text-align:center;color:#d8bb82;font-size:13px;text-decoration:underline;text-underline-offset:3px}
 .ptsRules summary{cursor:pointer;list-style:none;line-height:1.55}.ptsRules summary::-webkit-details-marker{display:none}.ptsRules summary u{color:#d8bb82;text-underline-offset:3px;white-space:nowrap}.ptsRules p{margin:8px 0 0;opacity:.8;font-size:12px;line-height:1.6}
+
+/* ---- layout fixes (small phones, sheets, cinematics) ---- */
+#title .row{gap:10px;flex-wrap:nowrap}#title .row h1{min-width:0;white-space:nowrap}#trips{white-space:nowrap;flex:none}
+@media (max-width:380px){#title .row h1{font-size:26px!important;letter-spacing:.06em!important}#trips{padding:8px 10px;font-size:13px;min-height:40px}#title .acts .cta{font-size:14px;padding-left:10px;padding-right:10px}}
+/* during the welcome film-like moment the game UI steps back completely */
+body.cine #dock,body.cine #quest,body.cine #noteCard,body.cine #rank,body.cine #mini,body.cine .hint{opacity:0!important;pointer-events:none!important;transition:opacity .4s}
+#welcome{padding-bottom:calc(30px + var(--sab))}#welcome .wl{max-height:62vh}
+@media (max-width:420px){#welcome h2{font-size:30px}#welcome p{font-size:12.5px;letter-spacing:.06em}#welcome .wq{font-size:14px;padding:10px 14px}}
+/* when a sheet, the shop card or the mirror is open, floating HUD pieces get out of the way */
+body.sheet #quest,body.sheet #joy,body.sheet #tbtn,body.sheet #prompt,body.sheet .hint,body.sheet #noteCard,body.offerOn #quest,body.offerOn #prompt{opacity:0!important;pointer-events:none!important}
+body.sheet #dock{pointer-events:none}
+@media (max-width:820px){.panel{z-index:48!important}#pFit{background:linear-gradient(rgba(14,18,16,.97),rgba(14,18,16,.985)),url(atelier.jpg) center/cover!important}}
+.panel>h2{padding-right:44px}
+body:has(#coach.on) #quest{opacity:0!important;pointer-events:none!important}
+body.touch #toast{top:calc(112px + var(--sat));z-index:50}
 </style>
 </head>
 <body>
@@ -584,7 +599,7 @@ body.touch #quest .qh b{font-size:15px!important}
 </div></section>
 <section id="badge" class="glass hide"><div class="medal"><svg viewBox="0 0 46 60" width="46" height="60"><use href="#em"/></svg></div><h2>AROMAKER 倫敦會員</h2><p style="color:#e6dcc4;margin:6px 0 16px">五項倫敦任務全部完成。<br>AROMAKER 旗艦店為你保留了一份專屬香氣諮詢。</p><button class="cta gold" style="width:100%" id="bBadge">繼續漫步</button></section>
 <section id="aiFeed" class="glass hide"><h4><i></i>AI 中樞 · 營運模擬（示意情境）</h4><div class="st" id="aiSt"></div><ul id="aiLog"></ul></section>
-<div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>Clara · 品牌接待大使</b><span id="wlQ"></span></div><em>點擊略過</em></div></div>
+<div id="welcome" class="hide"><div class="wl"><small id="wlK">WELCOME TO</small><h2 id="wlT">AROMAKER LONDON</h2><p id="wlS"></p><div class="wq"><b>Clara · 品牌接待大使</b><span id="wlQ"></span></div><em id="wlSkip">點擊略過</em></div></div>
 <div id="fade"><div class="fmark"><svg viewBox="0 0 40 48" width="44" height="52" fill="none" stroke="#e9cf96" stroke-width="1.6" stroke-linecap="round"><path d="M10 44L20 6l10 38M6 24l28 8"/></svg><b>AROMAKER</b><span>LONDON</span><em></em></div></div>
 <div id="coach" role="status"></div>
 <section id="pReel" class="panel glass hide" role="dialog" aria-label="會員短影音"><button class="x" data-close aria-label="關閉">×</button><h2>會員短影音</h2><div class="sub">點片中單品、猜香調、抓品牌印記、比速度</div><div id="reelBox"><video id="reelVid" playsinline muted loop preload="metadata"></video><div id="reelMeta"><b id="reelWho"></b><span id="reelCap"></span></div><div id="reelDots"></div></div><div id="reelEmpty" class="hide"><p>第一批會員短影音即將登場。Stylish 以上會員可以發佈短影音，每支都經過審核才公開。</p></div><div class="reelAct"><button id="reelPrev" class="ghost" aria-label="上一支">‹</button><a id="reelGo" class="gold" target="_blank" rel="noopener">開啟並遊玩互動</a><button id="reelNext" class="ghost" aria-label="下一支">›</button></div><a id="reelPost" class="reelPost" target="_blank" rel="noopener">發佈我的短影音</a></section>
