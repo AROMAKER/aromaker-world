@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FX } from './fx.js';
 import { W, buildWorld, groundBounds, MAT, chanX, BRIDGES, BLVD } from './world2.js';
 import { Crowd } from './crowd.js';
+import { initPeople, People3D, P3, actor, OUT2LOOK } from './people3d.js';
 import { buildOffice, DEPTS } from './office.js';
 import { buildMall } from './mall.js';
 import { buildLobby } from './lobby.js';
@@ -46,7 +47,7 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xb9c9d6, 90, 650);
 
 const QUAL = { low: { dpr: 1.5, sh: 1024, bloom: false, ao: false, npc: 12 }, mid: { dpr: 2.5, sh: 2048, bloom: true, ao: false, npc: 22 }, high: { dpr: 3, sh: 4096, bloom: true, ao: true, npc: 34 } };
-const NPCN = { low: 34, mid: 70, high: 100 };
+const NPCN = { low: 8, mid: 12, high: 16 };
 let composer, bloom, gtao, grade, renderPass;
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, uVig: { value: .36 }, uSat: { value: 1.08 }, uWarm: { value: .02 }, uT: { value: 0 }, uGrain: { value: .005 }, uCA: { value: .0005 }, uPx: { value: new THREE.Vector2(1 / 800, 1 / 800) }, uSharp: { value: .08 } },
@@ -160,7 +161,7 @@ const RV = ['R_navy', 'R_navy', 'R_navy', 'R_gown', 'R_trench', 'R_trench', 'R_g
 const RVT = ['R_navy', 'R_beige', 'R_black', 'R_gown', 'R_trench', 'R_grey', 'R_floral'];
 const streetV = () => Math.random() < .45 ? rpick(RVT) : rpick(NPCV);
 const NPCV = ['v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'v1', 'v3', 'mascot'];
-let crowd = null, ocrowd = null, mcrowd = null, lcrowd = null, faceTex = [];
+let crowd = null, ocrowd = null, mcrowd = null, lcrowd = null, faceTex = []; let PPL = {};
 const crowds = {};
 const FACE_OFF = [[0, 188], [188, 200], [388, 201], [589, 180]], FACE_W = 769;
 function playerVariant() { return { black: 'mascot', wine: 'p_wine', ivory: 'p_ivory' }[S.char] || 'mascot'; }
@@ -272,7 +273,7 @@ let player = null, cur = 'city', inGame = false, ride = null;
 function spawnPlayer() {
   if (player) { for (const k in player.hs) crowds[k].setVariant(player.hs[k], playerVariant()); return player; }
   player = { g: new THREE.Group(), vel: new THREE.Vector3(), face: 0, y: 0, vy: 0, grounded: true, onRing: false, stepPh: 0, hs: {} };
-  for (const k in crowds) { player.hs[k] = crowds[k].add(playerVariant()); player.hs[k].visible = false; player.hs[k].plain = true; }
+  for (const k in crowds) { player.hs[k] = crowds[k].add(playerVariant()); player.hs[k].visible = false; player.hs[k].plain = true; player.hs[k].no3d = true; }
   player.h = player.hs.city; player.h.visible = true; return player;
 }
 function placePlayer(x, z, face, sc = 'city', walkIn = 0) {
@@ -448,6 +449,8 @@ function spawnNPCs() {
   const roles = ['shopper', 'shopper', 'office', 'shopper', 'tourist', 'stroller', 'office', 'shopper', 'tourist', 'stroller'];
   // café terrace diners (seated: lowered so the table hides the legs)
   // staff and guests inside the glass hall
+  // passers-by: real-proportioned 3D Londoners (drawn as rigged people, never as cut-out cards)
+  for (let i = 0; i < 16; i++) { const c = spawnNPC(roles[i % roles.length]); startPlan(c, true); }
   applyNpcCount();
 }
 function applyNpcCount() { const n = NPCN[S.q]; npcs.forEach((c, i) => { c.active = i < n; if (!c.active) c.visible = false; else if (!c.hidden) c.visible = true; }); }
@@ -631,9 +634,23 @@ function tintFigure(f, kind, t, t0, speed = 0, dt = .016) {
 }
 function updateReals(t) {
   const dtR = Math.min(.05, t - (updateReals.lt || t)); updateReals.lt = t;
-  for (const o of REALS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue; aimFigure(o.fig, o.pos, o.face); { const pl = player && player.fig && S.view !== 'fp' ? player.fig.look : ''; const want = pl === 'business' ? 'smart' : 'business'; if (o.fig.look !== want) o.fig.setLook(want); } tintFigure(o.fig, o.kind, t, o.t0, 0, dtR); o.label.position.set(o.pos.x, 2.12, o.pos.z); }
+  for (const o of REALS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue;
+    if (P3.ready) { const pl = player && player.p3 && S.view !== 'fp' ? player.p3.lk : ''; const p = actor(o, pl === 'business' ? 'clara_smart' : 'clara_business', o.g.parent); if (p) { o.fig.g.visible = false; turnToPlayer(o, p, dtR); p.update(dtR, 0); o.label.position.set(o.pos.x, 2.12, o.pos.z); continue; } }
+    aimFigure(o.fig, o.pos, o.face); { const pl = player && player.fig && S.view !== 'fp' ? player.fig.look : ''; const want = pl === 'business' ? 'smart' : 'business'; if (o.fig.look !== want) o.fig.setLook(want); } tintFigure(o.fig, o.kind, t, o.t0, 0, dtR); o.label.position.set(o.pos.x, 2.12, o.pos.z); }
   // the player is the ambassador herself in third-person view
-  if (player && S.view !== 'fp') {
+  if (player && S.view !== 'fp' && P3.ready) {
+    // the player is Clara, a rigged 3D person: walk / run blend from the real ground speed
+    if ((lookT -= dtR) <= 0 || !player.p3) { lookT = 1.5; const lk = pickLook(); const first = !player.p3; if (!player.p3 || player.p3.lk !== lk) { const p = actor(player, 'clara_' + lk, player.g); if (p) { p.lk = lk; if (!first && player.lookSet) toast(L('代言人換上了' + (lk === 'evening' ? '晚禮服' : WARD[lk].zh), 'She changes into her ' + (lk === 'evening' ? 'evening gown' : WARD[lk].en))); player.lookSet = true; } } }
+    if (player.fig) player.fig.g.visible = false;
+    const p = player.p3;
+    if (p) {
+      if (p.root.parent !== player.g) player.g.add(p.root);
+      p.root.visible = !FLY; p.root.position.set(0, 0, 0); p.root.rotation.y = player.face - player.g.rotation.y;
+      if (player.poseT > 0) { player.poseT -= dtR; if (!p.posed) { p.play('agree'); p.posed = true; } } else p.posed = false;
+      const sp = Math.hypot(player.vel.x, player.vel.z); p.update(dtR, player.grounded ? sp : 0);
+    }
+  } else if (player && S.view !== 'fp') {
+    if (player.p3) player.p3.root.visible = false;
     if (!player.fig) { player.fig = makeFigure(1.72, false); }
     if (player.fig.g.parent !== player.g) player.g.add(player.fig.g);
     player.fig.g.position.set(0, 0, 0); player.fig.g.visible = !FLY;
@@ -643,7 +660,7 @@ function updateReals(t) {
     if (player.poseT > 0) player.poseT -= dtR;
     if ((lookT -= dtR) <= 0) { lookT = 1.5; const lk = pickLook(); if (lk !== player.fig.look) { const first = !player.fig.lookSet; player.fig.setLook(lk); player.fig.lookSet = true; if (!first) toast(L('代言人換上了' + (lk === 'evening' ? '晚禮服' : WARD[lk].zh), 'She changes into her ' + (lk === 'evening' ? 'evening gown' : WARD[lk].en))); } }
     player.fig.refl.visible = cur === 'mall' || cur === 'lobby';
-  } else if (player && player.fig) player.fig.g.visible = false;
+  } else { if (player && player.fig) player.fig.g.visible = false; if (player && player.p3) player.p3.root.visible = false; }
 }
 const OUTFIT = { evening: .331, business: .342, casual: .366, travel: .398, resort: .377, sporty: .344, smart: .33 };
 const OUT_T = {};
@@ -671,8 +688,14 @@ function spawnOutfit(look, x, z, face, name, role, sc) {
   const o = { pos: g.position, face, frame: -1, label: l, plain: true, real: true, outfit: look, g, pivot, m, mat, U, kind }; OUTFITS.push(o); return o;
 }
 const OUTFITS = [];
+function turnToPlayer(o, p, dt) {
+  p.root.position.set(o.pos.x, o.pos.y || 0, o.pos.z);
+  let want = o.face || 0; if (player && player.g.parent === p.root.parent) { const dx = player.g.position.x - o.pos.x, dz = player.g.position.z - o.pos.z; if (dx * dx + dz * dz < 30) want = Math.atan2(dx, dz); }
+  let d = want - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * Math.min(1, dt * 3);
+}
 function updateOutfits(dt) {
-  for (const o of OUTFITS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue; const c = camera.position; o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z); o.U.uT.value += dt;
+  for (const o of OUTFITS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue;
+    if (P3.ready) { const p = actor(o, OUT2LOOK[o.outfit] || 'w_navy', o.g.parent); if (p) { o.pivot.visible = false; turnToPlayer(o, p, dt); p.update(dt, 0); continue; } } const c = camera.position; o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z); o.U.uT.value += dt;
     const tint = SCENE_TINT[o.kind] || SCENE_TINT.city, k = o.kind === 'city' || o.kind === 'estate' ? (1 - nightF * .42) * (S.wx === 'rain' ? .9 : 1) : .97; o.mat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k); }
 }
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
@@ -2557,11 +2580,11 @@ function frame() {
     ops.update(dt); if (cur === 'office') updatePackets(dt);
     if (cur !== 'city') { updateWalkers(walkers[cur], dt); for (const a of INT[cur].anim) a(t, dt); }
     if (frameNo % 60 === 0) updateOfficeStaff();
-    updateEmote(dt); crowds[cur].update(camera, dt);
+    updateEmote(dt); if (PPL[cur]) PPL[cur].update(camera, dt); crowds[cur].update(camera, dt);
     if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
     updateOrbs(t, dt); updateVault(t); updateMarker(t); try { updateSeek(); } catch (e) { }
-    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); } catch (e) { } updateDlg(dt); updateAudio(dt);
+    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); } catch (e) { window.__err = String(e && e.stack); } updateDlg(dt); updateAudio(dt);
     if (frameNo % 2 === 0 && inGame) drawMini();
     // shadow camera follows
     const fp = inGame && player ? player.g.position : new THREE.Vector3(0, 0, -20);
@@ -2587,7 +2610,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   OF.scene = null; Object.assign(OF, buildOffice(renderer, MAT.gold)); mark('office'); Object.assign(ML, buildMall(renderer, MAT.gold)); try { fx.addShafts(ML.scene); } catch (e) { } try { fx.addLampHalos(scene, W.lampPos); } catch (e) { } Object.assign(LB, buildLobby(renderer, MAT.gold)); Object.assign(CB, buildCabin(renderer, MAT.gold)); Object.assign(ES, buildEstate(renderer, MAT.gold)); mark('mall');
   W.gold.push(MAT.gold);
   buildNav(); buildOrbs(); buildPigeons(); buildMapBase(); buildPoiList();
-  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/tower_cut.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4), estate: new Crowd(ES.scene, tex, 24) }); spawnPlayer(); player.h.visible = false;
+  mark('misc'); const tex = await loadSprites(); mark('sprites'); { const bt = await new THREE.TextureLoader().loadAsync('sprites/tower_cut.webp'); bt.colorSpace = THREE.SRGBColorSpace; bt.anisotropy = 8; W.backdrop(bt); } crowd = new Crowd(scene, tex, 120); ocrowd = new Crowd(OF.scene, tex, 60); mcrowd = new Crowd(ML.scene, tex, 150); lcrowd = new Crowd(LB.scene, tex, 50); Object.assign(crowds, { city: crowd, office: ocrowd, mall: mcrowd, lobby: lcrowd, cabin: new Crowd(CB.scene, tex, 4), estate: new Crowd(ES.scene, tex, 24) }); { const lo = S.q === 'low' ? .6 : 1; PPL = { city: new People3D(scene, crowd, Math.round(18 * lo)), office: new People3D(OF.scene, ocrowd, Math.round(18 * lo), 40), mall: new People3D(ML.scene, mcrowd, Math.round(14 * lo), 50), lobby: new People3D(LB.scene, lcrowd, 8, 40), cabin: new People3D(CB.scene, crowds.cabin, 3, 20), estate: new People3D(ES.scene, crowds.estate, 8, 60) }; initPeople(); } spawnPlayer(); player.h.visible = false;
   applyAccent(); applyQuality(); tmodeLabel(); syncSet(); applyTime(S.t);
   renderer.compile(scene, camera); mark('compile');
   EXITS = [V2(-14, 99), V2(14, 99), V2(0, 99), V2(-21, -3), V2(21, -7), V2(-21, 47), V2(21, 43), V2(-6, -41.2), V2(8, -41.2)];
@@ -2610,7 +2633,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { W, openReels, orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { P3, get PPL() { return PPL; }, W, openReels, orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

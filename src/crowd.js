@@ -224,7 +224,7 @@ vec4 leg(vec2 P, vec4 J, float layer, float th, float kn, float lift, float side
     for (const g of Object.values(this.groups)) {
       let n = 0;
       for (const h of g.list) {
-        if (!h.visible) continue;
+        if (!h.visible || h._3d || h._hide) continue;
         const tx = cam.position.x - h.pos.x, tz = cam.position.z - h.pos.z, tl = Math.hypot(tx, tz) || 1, ux = tx / tl, uz = tz / tl;
         const fx = Math.sin(h.face), fz = Math.cos(h.face);
         const dot = fx * ux + fz * uz, side = fx * uz - fz * ux;
@@ -262,7 +262,7 @@ vec4 leg(vec2 P, vec4 J, float layer, float th, float kn, float lift, float side
     if (this.people) {
       const P = this.people; let n = 0;
       for (const h of P.list) {
-        if (!h.visible) continue;
+        if (!h.visible || h._3d || h._hide) continue;
         const tx = cam.position.x - h.pos.x, tz = cam.position.z - h.pos.z, tl = Math.hypot(tx, tz) || 1;
         const dot = (Math.sin(h.face) * tx + Math.cos(h.face) * tz) / tl;
         h.view = dot > .12 ? 0 : dot < -.12 ? 1 : (h.view ?? 0);
