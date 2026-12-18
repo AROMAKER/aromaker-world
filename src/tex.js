@@ -343,3 +343,55 @@ export function twigAtlas(lastLeaves = 0) {
     for (let i = 0; i < 7; i++) br(w / 2 + rr(-30, 30), w / 2 + rr(-30, 30), rr(0, 6.28), rr(60, 90), 4, 0);
   });
 }
+
+/* ---------- London street facade materials ---------- */
+// Flemish-bond brick: kind 0 = red brick, 1 = yellow London stock; 512 px covers 2.4 m
+export function brickWall(kind = 0) {
+  const W = 512, ch = 16, bw = 48, hw = 24;
+  const brick = () => kind === 0 ? (rnd() < .07 ? hsl(rr(5, 15), rr(25, 40), rr(18, 26)) : hsl(rr(6, 16), rr(42, 58), rr(30, 42)))
+    : (rnd() < .1 ? hsl(rr(28, 36), rr(12, 22), rr(30, 40)) : rnd() < .18 ? hsl(rr(18, 28), rr(35, 50), rr(46, 56)) : hsl(rr(38, 47), rr(42, 58), rr(60, 72)));
+  const rows = [];
+  for (let r = 0; r < W / ch; r++) { const row = []; let x = r % 2 ? -hw * .5 : 0; let i = 0; while (x < W) { const w = i % 2 === 0 ? bw : hw; row.push([x, w, brick()]); x += w; i++; } rows.push(row); }
+  const col = canvas(W, W, (g) => {
+    g.fillStyle = kind === 0 ? '#b8ae9d' : '#c9c0ae'; g.fillRect(0, 0, W, W);
+    rows.forEach((row, r) => row.forEach(([x, w, c]) => { g.fillStyle = c; g.fillRect(x + 1.5, r * ch + 1.5, w - 3, ch - 3); g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + 1.5, r * ch + ch - 4, w - 3, 2.5); }));
+    noise(g, W, W, 22);
+    noise(g, W, W, 10);
+  });
+  const nrm = heightToNormal(canvas(W, W, (g) => { g.fillStyle = '#3a3a3a'; g.fillRect(0, 0, W, W); rows.forEach((row, r) => row.forEach(([x, w]) => { const v = rr(190, 225) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x + 2, r * ch + 2, w - 4, ch - 4); })); noise(g, W, W, 40); }), 2.4);
+  return { col, nrm };
+}
+// Portland stone ashlar: pale courses with soft black rain-streaking under ledges
+export function ashlarWall() {
+  const W = 512, ch = 80;
+  const col = canvas(W, W, (g) => {
+    g.fillStyle = '#a8a294'; g.fillRect(0, 0, W, W);
+    for (let r = 0; r < W / ch; r++) { let x = r % 2 ? -rr(40, 120) : 0; while (x < W) { const w = rr(150, 260); g.fillStyle = hsl(rr(38, 46), rr(6, 12), rr(80, 88)); g.fillRect(x + 1.5, r * ch + 1.5, w - 3, ch - 3); x += w; } }
+    noise(g, W, W, 14);
+    g.globalAlpha = .05; for (let i = 0; i < 300; i++) { g.fillStyle = '#6a6458'; g.beginPath(); g.arc(rr(0, W), rr(0, W), rr(1, 3), 0, 7); g.fill(); }
+    g.globalAlpha = .09; for (let i = 0; i < 14; i++) { const x = rr(0, W), gr = g.createLinearGradient(0, 0, 0, W); gr.addColorStop(0, 'rgba(30,28,24,1)'); gr.addColorStop(1, 'rgba(30,28,24,0)'); g.fillStyle = gr; g.fillRect(x, 0, rr(6, 30), rr(120, W)); }
+    g.globalAlpha = 1;
+  });
+  const nrm = heightToNormal(canvas(W, W, (g) => { g.fillStyle = '#555'; g.fillRect(0, 0, W, W); for (let r = 0; r < W / ch; r++) { let x = r % 2 ? -80 : 0; while (x < W) { const w = rr(150, 260); g.fillStyle = '#d0d0d0'; g.fillRect(x + 2, r * ch + 2, w - 4, ch - 4); x += w; } } noise(g, W, W, 18); }), 1.6);
+  return { col, nrm };
+}
+// six-over-six sash window seen from the street: white frames, glazing bars, sky reflection or a lit room with curtains
+export function sashWindow(lit = false) {
+  const w = 128, h = 256;
+  const col = canvas(w, h, (g) => {
+    g.fillStyle = '#ece8df'; g.fillRect(0, 0, w, h);
+    const pane = (x0, y0, x1, y1) => { const gr = g.createLinearGradient(0, y0, 0, y1);
+      if (lit) { gr.addColorStop(0, '#6a4a2c'); gr.addColorStop(1, '#3a2818'); } else { gr.addColorStop(0, '#9fb0c0'); gr.addColorStop(.35, '#4a5866'); gr.addColorStop(1, '#1d242c'); }
+      g.fillStyle = gr; g.fillRect(x0, y0, x1 - x0, y1 - y0); };
+    pane(10, 10, w - 10, h / 2 - 4); pane(10, h / 2 + 4, w - 10, h - 10);
+    // curtains or blinds inside
+    const cc = [hsl(rr(0, 360), rr(10, 35), rr(55, 80)), '#f2ede2', '#7d2430', '#25384d'][Math.floor(rnd() * 4)];
+    g.globalAlpha = lit ? .85 : .55; g.fillStyle = cc; g.fillRect(10, 10, 20, h - 20); g.fillRect(w - 30, 10, 20, h - 20); if (rnd() < .5) g.fillRect(10, 10, w - 20, rr(14, 40)); g.globalAlpha = 1;
+    // inner shadow of the reveal at the top
+    const sg = g.createLinearGradient(0, 10, 0, 50); sg.addColorStop(0, 'rgba(0,0,0,.45)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.fillRect(10, 10, w - 20, 40);
+    g.fillStyle = '#ece8df'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 10, 4, h - 20); for (const y of [h / 4, 3 * h / 4]) g.fillRect(10, y - 2, w - 20, 4); g.fillRect(10, h / 2 - 5, w - 20, 10);
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.strokeRect(9, 9, w - 18, h - 18);
+  });
+  const em = canvas(w, h, (g) => { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); if (!lit) return; const gr = g.createRadialGradient(w / 2, h * .45, 10, w / 2, h / 2, h * .6); gr.addColorStop(0, '#ffd9a0'); gr.addColorStop(1, '#a0602a'); g.fillStyle = gr; g.fillRect(12, 12, w - 24, h - 24); g.fillStyle = '#000'; for (const x of [w / 3, 2 * w / 3]) g.fillRect(x - 2, 10, 4, h - 20); for (const y of [h / 4, 3 * h / 4]) g.fillRect(10, y - 2, w - 20, 4); g.fillRect(10, h / 2 - 5, w - 20, 10); });
+  return { col, em };
+}

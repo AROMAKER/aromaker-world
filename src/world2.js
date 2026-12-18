@@ -145,45 +145,75 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   const shopNames = ['AROMAKER Parfumerie', 'Maison Mayfair', 'Belgravia Couture', 'Bond Street Leather', 'Chelsea Fine Jewels', 'Kensington Silk', 'Harrods Lane Gallery', 'Soho Atelier', 'Covent Garden Café', 'Belgravia Pâtisserie', 'Savile Tailoring', 'Notting Hill Antiques', 'Burlington Florist', 'Piccadilly Tea House', 'Marylebone Perfumery', 'Knightsbridge Bridal'];
   let shopIdx = 0;
   const H1 = 6.6, HT = 16.4;
+  /* ---------- individual London buildings: each plot its own material, height, windows and roofline ---------- */
+  const bR = T.brickWall(0), bY = T.brickWall(1), asl = T.ashlarWall();
+  const wallM = (t, c) => weathered(M({ map: T.tex(t.col, { rep: [1, 1] }), normalMap: T.tex(t.nrm, { srgb: false, rep: [1, 1] }), normalScale: new THREE.Vector2(.35, .35), color: c, roughness: .9 }));
+  const redBrickM = wallM(bR, 0xffffff), stockBrickM = wallM(bY, 0xffffff), portlandM = wallM(asl, 0xffffff);
+  const portlandTrim = weathered(M({ color: 0xe6e1d6, roughness: .82 }));
+  const STY = [{ body: cream, trim: creamPlain, tile: 9 }, { body: portlandM, trim: portlandTrim, tile: 2.4 }, { body: redBrickM, trim: portlandTrim, tile: 2.4 }, { body: stockBrickM, trim: creamPlain, tile: 2.4 }];
+  const FLH = [4.0, 3.4, 3.2, 2.9]; // piano nobile tallest, attic floors shortest
+  Object.assign(FD, { sash: [], sashL: [], arcC: [], arcP: [], sillC: [], sillP: [], hoodC: [], hoodP: [], lint: [], pipe: [], archC: [] });
+  function buildPlot(side, fx, back, za, zb, pl) {
+    const xa = Math.min(fx, back), xb = Math.max(fx, back), len = zb - za, cz = (za + zb) / 2, S = STY[pl.st], X = (d) => fx + side * d;
+    let h = 0; for (let f = 0; f < pl.floors; f++) h += FLH[f];
+    const top = H1 + 1.1 + h; pl.top = top;
+    add(suv(new THREE.BoxGeometry(xb - xa, top - H1, len), len / S.tile, (top - H1) / S.tile), S.body, (xa + xb) / 2, H1 + (top - H1) / 2, cz);
+    add(new THREE.BoxGeometry(.4, .2, len), S.trim, X(-.1), H1 + 1.1 + FLH[0], cz); // string course over the piano nobile
+    if (pl.roof === 'parapet') { add(new THREE.BoxGeometry(.75, .32, len + .1), S.trim, X(-.15), top + .05, cz); add(new THREE.BoxGeometry(.45, 1.0, len), S.body, X(.22), top + .7, cz); add(new THREE.BoxGeometry(.62, .16, len + .1), S.trim, X(.22), top + 1.27, cz); }
+    else { add(new THREE.BoxGeometry(1.3, .55, len + .3), S.trim, X(-.05), top + .08, cz); add(new THREE.BoxGeometry(.9, .2, len + .2), S.trim, X(-.25), top + .42, cz); }
+    if (pl.roof === 'mansard') {
+      const sh = new THREE.Shape(); const ptsR = [[.55, top + .35], [2.3, top + 3.5], [16, top + 3.5], [16, top + .35]].map(([d, y]) => new THREE.Vector2(X(d), y));
+      if (side > 0) ptsR.reverse(); sh.setFromPoints(ptsR);
+      const rg = new THREE.ExtrudeGeometry(sh, { depth: len - .3, bevelEnabled: false }); rg.translate(0, 0, za + .15); add(rg, slateM);
+      for (let k = pl.k0; k < pl.k1; k++) FD.dorm.push(mtx(X(1.35), top + 1.45, pl.z0b + (k - pl.k0 + .5) * pl.bw, side > 0 ? -PI / 2 : PI / 2));
+    } else if (pl.roof === 'pitched') {
+      const sh = new THREE.Shape(); const ptsR = [[.4, top + .3], [7, top + 4.4], [13.6, top + .3]].map(([d, y]) => new THREE.Vector2(X(d), y));
+      if (side > 0) ptsR.reverse(); sh.setFromPoints(ptsR);
+      const rg = new THREE.ExtrudeGeometry(sh, { depth: len - .2, bevelEnabled: false }); rg.translate(0, 0, za + .1); add(rg, slateM);
+    }
+    const cy = top + (pl.roof === 'mansard' ? 3.3 : pl.roof === 'pitched' ? 2.6 : 1.1);
+    for (const zc of [za + .55, zb - .55]) if (rnd() < .85) FD.chim.push(mtx(X(rr(4.5, 8)), cy, zc, PI / 2));
+    FD.pipe.push(mtx(X(-.07), H1 + 1.1, zb - .3, 0, 1, top - H1 - 1.1, 1));
+  }
+  const winAt = (side, fx, z, y, wh, pl, f) => {
+    const ry = side > 0 ? -PI / 2 : PI / 2, x = fx - side * .03, ww = 1.25, stone = pl.st === 1 || pl.st === 2;
+    (rnd() < .42 ? FD.sashL : FD.sash).push(mtx(x, y, z, ry, ww, wh, 1));
+    if (pl.st === 0 || pl.st === 1) (stone ? FD.arcP : FD.arcC).push(mtx(x - side * .01, y, z, ry, ww, wh, 1));
+    (stone ? FD.sillP : FD.sillC).push(mtx(fx - side * .1, y - wh / 2 - .08, z, ry));
+    if (pl.st >= 2) FD.lint.push(mtx(fx - side * .02, y + wh / 2 + .16, z, ry));
+    else if (f === 0) (stone ? FD.hoodP : FD.hoodC).push(mtx(fx - side * .1, y + wh / 2 + .22, z, ry));
+  };
   for (const [side, z0, z1] of BLOCKS) {
     const fx = side * BLVD.x, back = side * 58, len = z1 - z0, cz = (z0 + z1) / 2;
     const xa = Math.min(fx, back), xb = Math.max(fx, back);
-    // upper body (full depth) + recessed ground floor
-    const up = add(suv(new THREE.BoxGeometry(xb - xa, HT - H1, len), (xb - xa) / 9, (HT - H1) / 9), cream, (xa + xb) / 2, H1 + (HT - H1) / 2, cz);
     const gx = fx + side * 3.2;
-    const gnd = add(new THREE.BoxGeometry(Math.abs(back - gx), H1, len), creamPlain, (gx + back) / 2, H1 / 2, cz);
+    add(new THREE.BoxGeometry(Math.abs(back - gx), H1, len), creamPlain, (gx + back) / 2, H1 / 2, cz);
     box(Math.min(fx - .4 * side, back), Math.max(fx - .4 * side, back), z0, z1, HT);
-    // entablature, cornice, roof
+    // the shopfront fascia line runs along the whole terrace
     add(new THREE.BoxGeometry(1.4, 1.1, len + .4), creamPlain, fx - side * .1, H1 + .3, cz);
     add(new THREE.BoxGeometry(1.0, .35, len + .4), creamPlain, fx + side * .05, H1 + .95, cz);
-    add(new THREE.BoxGeometry(1.6, .8, len + .8), creamPlain, fx, HT, cz);
-    { // slate mansard roof with dormers + chimneys
-      const sh = new THREE.Shape(); const X = (d) => fx + side * d;
-      const ptsR = [[.55, HT + .35], [2.3, HT + 3.7], [16, HT + 3.7], [16, HT + .35]].map(([d, y]) => new THREE.Vector2(X(d), y));
-      if (side > 0) ptsR.reverse(); sh.setFromPoints(ptsR);
-      const rg = new THREE.ExtrudeGeometry(sh, { depth: len - .6, bevelEnabled: false }); rg.translate(0, 0, z0 + .3);
-      add(rg, slateM, 0, 0, 0, 0);
-      add(new THREE.BoxGeometry(.24, .2, len - .4), creamPlain, X(2.32), HT + 3.75, cz);
-      for (let z = z0 + 2.6; z < z1 - 1.5; z += 2.6) FD.dorm.push(mtx(X(1.35), HT + 1.55, z, side > 0 ? -PI / 2 : PI / 2));
-      for (let z = z0 + 4; z < z1 - 2; z += 9.5) FD.chim.push(mtx(X(6 + rnd() * 3), HT + 3.7, z));
-      // string course + frieze band between floors
-      add(new THREE.BoxGeometry(.5, .22, len), creamPlain, fx - side * .1, H1 + 4.55, cz);
-      add(new THREE.BoxGeometry(.36, .5, len), creamPlain, fx - side * .05, HT - .7, cz);
-    }
-    for (let z = z0 + .6; z < z1 - .4; z += .6) FD.bal.push(mtx(fx - side * .35, HT + .4, z));
     const nb = Math.round(len / 5.2), bw = len / nb;
+    // split the terrace into separate buildings of 2-4 bays: stucco, Portland stone, red brick or yellow stock brick
+    const plotOf = []; { let k = 0, prev = -1; while (k < nb) { let n = Math.min(nb - k, [2, 3, 3, 4][Math.floor(rnd() * 4)]); if (nb - k - n === 1) n++; let st; do st = Math.floor(rnd() * 4); while (st === prev); prev = st;
+      const floors = [2, 3, 3, 2, 4][Math.floor(rnd() * 5)], roof = st === 0 ? (rnd() < .7 ? 'mansard' : 'parapet') : st === 1 ? (rnd() < .5 ? 'mansard' : 'parapet') : (rnd() < .6 ? 'pitched' : 'parapet');
+      const pl = { k0: k, k1: k + n, st, floors, roof, arched: st === 0 && rnd() < .5, z0b: z0 + k * bw, bw }; for (let i = 0; i < n; i++) plotOf.push(pl); buildPlot(side, fx, back, z0 + k * bw, z0 + (k + n) * bw, pl); k += n; } }
     for (let k = 0; k < nb; k++) {
       const z = z0 + (k + .5) * bw;
       FD.pil.push(mtx(fx, H1 / 2, z0 + k * bw, 0, 1, 1, 1));
       // ground floor shop arch (glass front at fx, interior recessed to gx)
-      FD.arch.push(mtx(fx, 0, z, side > 0 ? -PI / 2 : PI / 2));
+      FD.arch.push(mtx(fx, 0, z, side > 0 ? -PI / 2 : PI / 2)); FD.archC.push(new THREE.Color([0x15181a, 0x1e3a2e, 0x1b2a44, 0x5a1c22, 0xe9e2d2, 0x2b2f33][(shopIdx + (k % 2 ? 5 : 0)) % 6]));
       FD.glass.push(mtx(fx - side * .02, 0, z, side > 0 ? -PI / 2 : PI / 2));
       FD.back.push(mtx(gx - side * .02, 0, z, side > 0 ? -PI / 2 : PI / 2));
       for (const dz of [-1.1, 1.1]) if (rnd() < .8) FD.manq.push(mtx((fx + gx) / 2 + side * .4, 0, z + dz, side > 0 ? -PI / 2 : PI / 2));
-      // upper arched windows (2 floors)
-      FD.upil.push(mtx(fx - side * .08, H1 + .6, z0 + k * bw));
-      for (let f = 0; f < 2; f++) { const y = H1 + 2.5 + f * 4.0; (f === 0 ? FD.ped : FD.key).push(mtx(fx - side * .1, y + 1.78, z, side > 0 ? -PI / 2 : PI / 2)); FD.win.push(mtx(fx, y, z, side > 0 ? -PI / 2 : PI / 2)); (rnd() < .6 ? FD.wglassL : FD.wglass).push(mtx(fx - side * .04, y, z, side > 0 ? -PI / 2 : PI / 2));
-        if (f === 0) { FD.balc.push(mtx(fx - side * .02, y - 1.7, z, side > 0 ? -PI / 2 : PI / 2)); FD.box.push(mtx(fx - side * .4, y - 1.55, z, side > 0 ? -PI / 2 : PI / 2)); for (let w = 0; w < 7; w++) { FD.flower.push(mtx(fx - side * .45, y - 1.32 + rr(0, .15), z + rr(-1.2, 1.2), 0, rr(.8, 1.3), rr(.8, 1.2), rr(.8, 1.3))); FD.flowerC.push(plantColor()); } } }
+      // upper floors: windows in the style of this building
+      const pl = plotOf[k];
+      if (pl.st === 0) FD.upil.push(mtx(fx - side * .08, H1 + .6, z0 + k * bw, 0, 1, (pl.top - H1 - 1.2) / (HT - H1 - 1.2), 1));
+      { let y0 = H1 + 1.1; for (let f = 0; f < pl.floors; f++) { const fh = FLH[f], wh = fh * (f === 0 ? .66 : .58), y = y0 + fh * .5;
+          if (pl.arched && f < 2) { const ya = y - .1; (f === 0 ? FD.ped : FD.key).push(mtx(fx - side * .1, ya + 1.78, z, side > 0 ? -PI / 2 : PI / 2)); FD.win.push(mtx(fx, ya, z, side > 0 ? -PI / 2 : PI / 2)); (rnd() < .5 ? FD.wglassL : FD.wglass).push(mtx(fx - side * .04, ya, z, side > 0 ? -PI / 2 : PI / 2)); }
+          else winAt(side, fx, z, y, wh, pl, f);
+          if (f === 0 && pl.st <= 1) FD.balc.push(mtx(fx - side * .02, y0 + .15, z, side > 0 ? -PI / 2 : PI / 2));
+          if (f === 0 && (pl.st >= 2 || rnd() < .5)) { FD.box.push(mtx(fx - side * .4, y0 + .3, z, side > 0 ? -PI / 2 : PI / 2)); for (let w = 0; w < 7; w++) { FD.flower.push(mtx(fx - side * .45, y0 + .53 + rr(0, .15), z + rr(-1.2, 1.2), 0, rr(.8, 1.3), rr(.8, 1.2), rr(.8, 1.3))); FD.flowerC.push(plantColor()); } }
+          y0 += fh; } }
       // wisteria cascades under the entablature
       if (rnd() < .55 && SEASON.key === 'bloom') for (let w = 0; w < 9; w++) { FD.wis.push(mtx(fx - side * rr(.6, 1.1), H1 - rr(0, .4), z + rr(-2.4, 2.4), rr(0, 6), rr(.7, 1.1), rr(.7, 1.6), rr(.7, 1.1))); FD.wisC.push(new THREE.Color().setHSL(rr(.73, .8), rr(.3, .55), rr(.55, .76))); }
       // shop registry: one shop per 2 bays
@@ -205,7 +235,7 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   const archFrame = (w, h, t) => { const o = archShape(w + t * 2, h + t), i = archShape(w, h); o.holes.push(new THREE.Path(i.getPoints(24).reverse())); const g = new THREE.ExtrudeGeometry(o, { depth: .18, bevelEnabled: false, curveSegments: 24 }); const bars = [new THREE.BoxGeometry(.06, h - .1, .08).translate(0, h / 2, .06)]; for (const y of [h * .32, h * .62]) bars.push(new THREE.BoxGeometry(w, .05, .08).translate(0, y, .06)); for (let k = 1; k < 4; k++) bars.push(new THREE.BoxGeometry(.04, w * .5, .06).rotateZ((k - 2) * .55).translate(Math.sin((k - 2) * .55) * w * .25, h - w / 2 + Math.cos((k - 2) * .55) * w * .25, .05)); return mergeGeometries([g.toNonIndexed(), ...bars.map(b => b.toNonIndexed())]); };
   const shopGlass = new THREE.ShapeGeometry(archShape(4.1, 5.8), 24);
   inst(root, new THREE.BoxGeometry(.9, H1, .9), creamPlain, FD.pil);
-  inst(root, archFrame(4.1, 5.8, .18).translate(0, .05, 0), goldM, FD.arch);
+  inst(root, archFrame(4.1, 5.8, .18).translate(0, .05, 0), M({ roughness: .38, metalness: .05 }), FD.arch, { colors: FD.archC });
   inst(root, shopGlass, new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: .1, roughness: .02, metalness: .2, depthWrite: false, envMapIntensity: 2 }), FD.glass, { cast: false });
   const backM = nightMat(M({ color: 0xf6e5c6, emissive: 0xffd49a, emissiveIntensity: .55, roughness: .8 }), 1.2);
   inst(root, new THREE.PlaneGeometry(5, H1), backM, FD.back.map(m => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, H1 / 2, 0))), { cast: false });
@@ -235,6 +265,16 @@ float fb(vec2 p){return vn(p)*.55+vn(p*2.13+7.)*.3+vn(p*4.7+3.)*.15;}`)
   inst(root, mergeGeometries([new THREE.ExtrudeGeometry(pedS, { depth: .22, bevelEnabled: false }).toNonIndexed(), new THREE.BoxGeometry(2.6, .12, .3).translate(0, 0, .12).toNonIndexed()]), creamPlain, FD.ped);
   inst(root, new THREE.BoxGeometry(.34, .5, .26).translate(0, .1, .1), creamPlain, FD.key);
   inst(root, new THREE.BoxGeometry(.55, HT - H1 - 1.2, .3).translate(0, (HT - H1 - 1.2) / 2, 0), creamPlain, FD.upil);
+  { const sw = T.sashWindow(false), sl = T.sashWindow(true), unit = new THREE.PlaneGeometry(1, 1);
+    inst(root, unit, M({ map: T.tex(sw.col), roughness: .25, metalness: .1, envMapIntensity: 1.2 }), FD.sash, { cast: false });
+    inst(root, unit, nightMat(M({ map: T.tex(sl.col), emissiveMap: T.tex(sl.em), emissive: 0xffffff, emissiveIntensity: .05, roughness: .25 }), 1.3), FD.sashL, { cast: false });
+    const arc = mergeGeometries([new THREE.BoxGeometry(.12, 1, .12).translate(-.56, 0, .06), new THREE.BoxGeometry(.12, 1, .12).translate(.56, 0, .06), new THREE.BoxGeometry(1.24, .1, .12).translate(0, .5, .06)].map(g => g.toNonIndexed()));
+    inst(root, arc, creamPlain, FD.arcC); inst(root, arc, portlandTrim, FD.arcP);
+    const sill = new THREE.BoxGeometry(1.55, .12, .26).translate(0, 0, .1); inst(root, sill, creamPlain, FD.sillC); inst(root, sill, portlandTrim, FD.sillP);
+    const hood = mergeGeometries([new THREE.BoxGeometry(1.7, .14, .34).translate(0, .08, .14), new THREE.BoxGeometry(1.5, .14, .2).translate(0, -.04, .08)].map(g => g.toNonIndexed()));
+    inst(root, hood, creamPlain, FD.hoodC); inst(root, hood, portlandTrim, FD.hoodP);
+    inst(root, mergeGeometries([new THREE.BoxGeometry(1.5, .32, .06).translate(0, 0, .03), new THREE.BoxGeometry(.22, .36, .08).translate(0, 0, .04)].map(g => g.toNonIndexed())), M({ color: 0xb4674c, roughness: .85 }), FD.lint);
+    inst(root, new THREE.CylinderGeometry(.05, .05, 1, 6).translate(0, .5, 0), M({ color: 0x15181b, roughness: .5, metalness: .4 }), FD.pipe); }
 
   /* ---------- striped awnings + café terrace (right side, like the art) ---------- */
   const awnT = T.tex(T.stripes('#1d2a4a', '#f4efe4', 16), { rep: [1, 1] });
