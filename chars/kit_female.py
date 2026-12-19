@@ -75,6 +75,46 @@ def H(name, region, mat, **kw):
     K.helper(name, 'body', region, mat, hem=getattr(region, 'lo', None), top=getattr(region, 'hi', None), **kw)
 
 
+
+# --- sculpted hair: lacquered solid forms instead of strands (the AROMAKER figure style)
+HJ = {k: K.V[v].mean(0) for k, v in K.B['skel']['joints'].items()}
+EY, EZ = HJ['eye.L____head'][1], HJ['eye.L____head'][2]
+TOPY = HJ['head____tail'][1]
+_hv = K.body_arr[np.isin(K.dom[K.body_arr], [M('Head')])]
+CHIN = K.V[_hv][:, 1].min()
+BACKZ = K.V[_hv][:, 2].min()
+HEADN = [M('Head'), M('Neck')]
+hairmat = lambda n: dict(name=n, color=[1, 1, 1, 1], rough=.35, double=True)
+def hair_region(front, low, back_panel=None):
+    """hair covers the head behind a clean hairline: high over the forehead, sweeping down behind the ears to `low`."""
+    def line(P):
+        return low + (EY + .8 - low) * smoothstep(front - .55, front, P[:, 2])
+    def f(P, d, i):
+        k = np.isin(d, HEADN) & (P[:, 1] > line(P))
+        if back_panel is not None:
+            k |= np.isin(d, [M('Neck'), M('Spine2'), M('Spine1'), M('LeftShoulder'), M('RightShoulder')]) & (P[:, 2] < -.05) & (P[:, 1] > back_panel) & (np.abs(P[:, 0]) < 1.05)
+        return k
+    f.lo = (lambda P: np.where(np.isin(K.dom, [M('Spine2'), M('Spine1'), M('LeftShoulder'), M('RightShoulder')]) & (P[:, 2] < -.05), back_panel, line(P))) if back_panel is not None else line
+    return f
+def HH(name, region, mat, **kw):
+    K.helper(name, 'body', region, mat, smooth=3, cover_fn=None, **kw)
+_LINES = {}
+def vol(base, top, low=0, front=.75, lowy=None):
+    # thick crown, thin feathered hairline (no helmet edge)
+    def f(P):
+        th = base + top * smoothstep(EY, TOPY, P[:, 1]) + low * smoothstep(EY, CHIN, P[:, 1])
+        if lowy is not None:
+            line = lowy + (EY + .8 - lowy) * smoothstep(front - .55, front, P[:, 2])
+            th = th * (.25 + .75 * smoothstep(0, .5, P[:, 1] - line))
+        return th
+    return f
+K.sculpt_face()
+
+HH('hs_bob', hair_region(.75, CHIN + .3), hairmat('hs_bob'), offset=vol(.26, .26, .38, .75, CHIN + .3))
+HH('hs_long', hair_region(.75, CHIN - .2, back_panel=ARMPIT - .9), hairmat('hs_long'), offset=vol(.26, .26, .3, .75, CHIN - .2))
+HH('hs_sleek', hair_region(.7, EY - .35), hairmat('hs_sleek'), offset=vol(.14, .16, 0, .7, EY - .35))
+K.blob('hs_bun', (0, EY + .55, BACKZ - .28), .56, hairmat('hs_bun'), squash=(1.1, .95, .9))
+
 # --- face & hair
 K.mhclo('eyes', 'eyes/high-poly/high-poly.mhclo', dict(name='eyes', tex=f'{D}/eyes/materials/brown_eye.png', size=256, rough=.12), cover=False,
         uvdrop=lambda uv: uv[0] > .8 and uv[1] < .2)

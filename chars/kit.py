@@ -123,8 +123,10 @@ class Kit:
         if hem is None and top is None:
             fl = [(fv, ft) for fv, ft in faces if kv[fv].all()]
         else:
-            lo = -1e9 if hem is None else hem; hi = 1e9 if top is None else top
+            lo = -1e9 if hem is None else (hem(V) if callable(hem) else hem); hi = 1e9 if top is None else top
             inb = kv & (V[:, 1] > lo) & (V[:, 1] < hi)
+            if callable(hem):
+                lo = -1e9  # band test below uses a loose bound; the exact line is applied by clamping
             fl = [(fv, ft) for fv, ft in faces if kv[fv].all() and inb[fv].any() and (V[fv, 1] > lo - 1.2).all() and (V[fv, 1] < hi + 1.2).all()]
             kv = inb
         used = np.array(sorted({v for fv, ft in fl for v in fv}), int)
@@ -132,7 +134,7 @@ class Kit:
             print('EMPTY', name); return
         P = V.copy()
         if hem is not None or top is not None:
-            lo = -1e9 if hem is None else hem; hi = 1e9 if top is None else top
+            lo = -1e9 if hem is None else (hem(V)[used] if callable(hem) else hem); hi = 1e9 if top is None else top
             P[used, 1] = np.clip(P[used, 1], lo, hi)
         if stretch:
             P[used] = stretch(P[used])
@@ -143,7 +145,8 @@ class Kit:
             R, Rn = self.soft_body()
             P[used] = R[used] + Rn[used] * (off[:, None] if np.ndim(off) else off)
             if hem is not None or top is not None:
-                P[used, 1] = np.clip(P[used, 1], -1e9 if hem is None else hem, 1e9 if top is None else top)
+                lo_ = -1e9 if hem is None else (hem(self.Vd)[used] if callable(hem) else hem)
+                P[used, 1] = np.clip(P[used, 1], lo_, 1e9 if top is None else top)
             smooth = min(smooth, 3)
         else:
             P[used] = P[used] + nrm[used] * (off[:, None] if np.ndim(off) else off)
@@ -307,6 +310,41 @@ class Kit:
         P = np.array(pos); Nn = np.array(nrm); Nn /= np.linalg.norm(Nn, axis=1, keepdims=True)
         self.pieces.append(Piece(name, P, Nn, np.zeros((len(P), 2)), np.array(idx, np.uint32), np.array(W), mat))
 
+    def blob(self, name, center, radius, mat, squash=(1, 1, 1), seg=20):
+        """a smooth ellipsoid riding the nearest body vertex (buns, knots)."""
+        c = np.array(center, float)
+        d, j = self.body_tree.query(c)
+        vi = self.body_arr[j]
+        pos, nrm, idx = [], [], []
+        for a in range(seg + 1):
+            th = np.pi * a / seg
+            for b in range(seg):
+                ph = 2 * np.pi * b / seg
+                n = np.array([np.sin(th) * np.cos(ph), np.cos(th), np.sin(th) * np.sin(ph)])
+                pos.append(c + n * radius * np.array(squash)); nrm.append(n / np.array(squash))
+        for a in range(seg):
+            for b in range(seg):
+                i0 = a * seg + b; i1 = a * seg + (b + 1) % seg; i2 = i0 + seg; i3 = i1 + seg
+                idx += [i0, i2, i1, i1, i2, i3]
+        Nn = np.array(nrm); Nn /= np.linalg.norm(Nn, axis=1, keepdims=True)
+        P = np.array(pos)
+        self.pieces.append(Piece(name, P, Nn, np.zeros((len(P), 2)), np.array(idx, np.uint32), np.tile(self.Wb[vi], (len(P), 1)), mat))
+
+    def sculpt_face(self, radius=.2, amt=.9):
+        """figurine face: the head is smoothed in space so features read as sculpted forms, not skin."""
+        V = self.V.copy()
+        hv = self.body_arr[np.isin(self.dom[self.body_arr], [M('Head')])]
+        P = self.V[hv]; tr = cKDTree(P)
+        out = np.empty_like(P)
+        for i, lst in enumerate(tr.query_ball_point(P, radius)):
+            q = P[lst]; w = np.exp(-((q - P[i]) ** 2).sum(1) / (radius * radius * .5))
+            out[i] = (q * w[:, None]).sum(0) / w.sum()
+        # feather at the neck so there is no seam
+        y0 = P[:, 1].min()
+        f = amt * np.clip((P[:, 1] - y0) / .35, 0, 1)[:, None]
+        V[hv] = P + (out - P) * f
+        self.Vbody = V
+
     def soft_body(self, radius=.75):
         """the body low-passed in space (not by mesh topology): every point is the gaussian mean of the
         skin within ~5 cm, so small features (nipples, navel, ribs) vanish whatever the mesh density."""
@@ -358,7 +396,7 @@ class Kit:
         B, R = self.B, self.R
         V = self.V
         bf = [(fv, ft) for fv, ft, g in B['faces'] if g == 'body']
-        body = build_piece('body', V, B['vt'], bf, self.Wb, skin)
+        body = build_piece('body', getattr(self, 'Vbody', V), B['vt'], bf, self.Wb, skin)
         # per output-vertex cover mask (float32 holds 24 bits exactly)
         key = {}
         order = []

@@ -10,20 +10,21 @@ export const P3 = { ready: false, male: false, err: null };
 export async function initPeople() {
   try {
     await Promise.all([loadKit('f'), loadAnims()]);
-    preloadSkins(KITS.f, ['asian', 'deep']);
+
     P3.ready = true;
-    loadKit('m').then((k) => { preloadSkins(k, ['asian', 'deep']); P3.male = true; }).catch(() => { });
+    loadKit('m').then(() => { P3.male = true; }).catch(() => { });
   } catch (e) { P3.err = e; }
   return P3.ready;
 }
 
-const F_POOL = ['w_trench', 'w_navy', 'w_black', 'w_knit', 'w_grey', 'w_wine', 'w_ivory', 'w_trench', 'w_navy'];
+const F_POOL = ['w_trench', 'w_navy', 'w_black', 'w_sage', 'w_lavender', 'w_wine', 'w_ivory', 'w_trench', 'w_navy'];
 const M_POOL = ['m_navy', 'm_charcoal', 'm_black', 'm_camel', 'm_knit', 'm_coat_grey', 'm_tweed', 'm_navy'];
-const VARIANT = { R_navy: 'm_black', R_beige: 'm_tweed', R_black: 'w_black', R_gown: 'w_gown', R_trench: 'w_trench', R_grey: 'w_grey', R_floral: 'w_ivory' };
+const VARIANT = { R_navy: 'm_black', R_beige: 'm_tweed', R_black: 'w_black', R_gown: 'w_gown', R_trench: 'w_trench', R_grey: 'w_lavender', R_floral: 'w_ivory', R_sage: 'w_sage' };
 // named characters dressed for their sprite look
-export const OUT2LOOK = { evening: 'w_gown', business: 'w_navy', casual: 'w_knit', travel: 'w_trench', resort: 'w_ivory', sporty: 'w_wine', smart: 'w_grey' };
+export const OUT2LOOK = { evening: 'w_gown', business: 'w_navy', casual: 'w_sage', travel: 'w_trench', resort: 'w_ivory', sporty: 'w_wine', smart: 'w_lavender' };
 
 export function lookFor(h) {
+  if (h.look3 && !LOOKS[h.look3]) h.look3 = null;
   if (h.look3 && (LOOKS[h.look3].kit === 'f' || P3.male)) return h.look3;
   if (VARIANT[h.variant]) h.look3 = VARIANT[h.variant];
   else { const r = h.r3 ??= Math.random(), q = h.q3 ??= Math.random(); const pool = r < .42 ? M_POOL : F_POOL; h.look3 = pool[Math.floor(q * pool.length)]; }
@@ -50,7 +51,7 @@ function seat(p, typing, t) {
 }
 
 export function personFor(look) {
-  const L = LOOKS[look]; const kit = KITS[L.kit]; if (!kit) return null;
+  const L = LOOKS[look] || LOOKS.w_navy; const kit = KITS[L.kit]; if (!kit) return null;
   const p = makePerson(kit, L); p.look = look;
   p.root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   return p;
@@ -95,6 +96,7 @@ export class People3D {
 
 // one named character driven from the game (player, Clara, staff)
 export function actor(o, look, parent) {
+  if (!LOOKS[look]) look = 'w_navy';
   if (o.p3 && o.p3.look === look) return o.p3;
   if (o.p3) { if (LOOKS[o.p3.look].kit === LOOKS[look].kit) { o.p3.setOutfit(LOOKS[look]); o.p3.look = look; return o.p3; } o.p3.root.removeFromParent(); o.p3 = null; }
   const p = personFor(look); if (!p) return null; o.p3 = p; if (parent) parent.add(p.root); return p;

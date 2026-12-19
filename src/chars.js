@@ -139,28 +139,54 @@ export function makePerson(kit, outfit) {
   return P;
 }
 
+// the AROMAKER figure look: satin-smooth sculpted skin and lacquered hair, lit with a soft studio rim
+function figureMat(color, rough, rim = .35, metal = 0) {
+  const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { float fr = pow(1. - clamp(dot(normal, normalize(vViewPosition)), 0., 1.), 2.6);
+        reflectedLight.indirectDiffuse += ${rim.toFixed(3)} * fr * mix(diffuseColor.rgb, vec3(1., .93, .82), .55);
+        reflectedLight.indirectDiffuse *= .92 + .08 * fr; }`);
+  };
+  m.customProgramCacheKey = () => 'figure' + rim.toFixed(2);
+  return m;
+}
+export const SKIN = { porcelain: '#dcbea6', ivory: '#d2ad90', sand: '#cfa07e', honey: '#ad7a55', cocoa: '#774c37', ebony: '#4a2f24' };
+
 function applyOutfit(P, o) {
   const kit = P.kit; P.outfit = o;
   const wear = o.wear || {};
-  const show = new Set(['body', 'eyes', 'brows', 'lashes', ...Object.keys(wear)]);
-  if (o.hair) show.add('hair_' + o.hair);
+  const hair = [].concat(o.hair || []);
+  const show = new Set(['body', ...Object.keys(wear), ...hair]);
   for (const [n, m] of Object.entries(P.parts)) {
     m.visible = show.has(n);
     if (!m.visible) continue;
     if (wear[n] !== undefined) {
       const spec = Array.isArray(wear[n]) ? wear[n] : [wear[n]];
       const hex = spec[0], kind = spec[1] || 'wool', key = n + hex + kind + (spec[2] ?? '');
-      if (kind === 'own') { m.material = kit.pieces[n].material; continue; }
-      if (kind === 'suit') { let mm = kit.mats.get(key); if (!mm) { mm = suitMat(kit.pieces[n].material, new THREE.Color(hex)); kit.mats.set(key, mm); } m.material = mm; continue; }
-      if (n.startsWith('shoes')) { let mm = kit.mats.get(key); if (!mm) { mm = kit.pieces[n].material.clone(); mm.color = new THREE.Color(hex); if (spec[2] !== undefined) mm.roughness = spec[2]; kit.mats.set(key, mm); } m.material = mm; continue; }
-      let mm = kit.mats.get(key); if (!mm) { mm = clothMat(kit.pieces[n].material, new THREE.Color(hex), kind, { rough: spec[2], skirt: SKIRTS.has(n) }); kit.mats.set(key, mm); }
+      let mm = kit.mats.get(key);
+      if (!mm) {
+        if (kind === 'own') mm = kit.pieces[n].material;
+        else if (kind === 'suit') mm = suitMat(kit.pieces[n].material, new THREE.Color(hex));
+        else if (kind === 'metal') mm = figureMat(new THREE.Color(hex), .28, .2, .95);
+        else { const r = spec[2] ?? { satin: .3, silk: .42, leather: .38, wool: .78, cotton: .82 }[kind] ?? .7; mm = figureMat(new THREE.Color(hex), r, kind === 'satin' ? .5 : .32); }
+        kit.mats.set(key, mm);
+      }
       m.material = mm;
     }
   }
-  if (o.hair) { const h = P.parts['hair_' + o.hair]; if (h) { const key = 'hair' + o.hair + (o.hairTint || ''); let mm = kit.mats.get(key); if (!mm) { mm = kit.pieces['hair_' + o.hair].material.clone(); if (o.hairTint) mm.color = new THREE.Color(o.hairTint); mm.alphaToCoverage = true; kit.mats.set(key, mm); } h.material = mm; } }
-  // skin
-  const st = skinTex(kit, o.skin);
-  { const key = 'skin' + (o.skin || 'base'); let mm = kit.mats.get(key); if (!mm) { mm = kit.pieces.body.material.clone(); if (st) mm.map = st; kit.mats.set(key, mm); } P.parts.body.material = mm; }
-  P.parts.body.geometry.setIndex(bodyIndex(kit, Object.keys(wear)));
+  const tone = new THREE.Color(SKIN[o.skin] || o.skin || SKIN.porcelain);
+  { const key = 'skin' + tone.getHexString(); let mm = kit.mats.get(key); if (!mm) { mm = figureMat(tone, .5, .26); kit.mats.set(key, mm); } P.parts.body.material = mm; if (P.parts.eyes) P.parts.eyes.material = mm; }
+  for (const h of hair) {
+    const m = P.parts[h]; if (!m) continue; const key = h + (o.hairTint || '#2a1d16'); let mm = kit.mats.get(key);
+    if (!mm) {
+      if (h.startsWith('hair_')) { mm = kit.pieces[h].material.clone(); mm.color = new THREE.Color(o.hairTint || '#2a1d16').multiplyScalar(1.9); mm.alphaToCoverage = true; mm.roughness = .5; } // a real-hair wig on the sculpted figure
+      else mm = figureMat(new THREE.Color(o.hairTint || '#2a1d16'), .48, .22);
+      kit.mats.set(key, mm);
+    }
+    m.material = mm;
+  }
+  P.parts.body.geometry.setIndex(bodyIndex(kit, [...Object.keys(wear), ...hair]));
   const H = o.height || 1.7; const s = H / ((kit.info.height_cm || 170) / 100); P.root.scale.setScalar(s);
+  if (P.bones.Head) P.bones.Head.scale.setScalar(.93); // fashion-figure proportions
 }

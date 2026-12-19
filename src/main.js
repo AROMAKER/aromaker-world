@@ -213,7 +213,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-let camYaw = PI, camPitch = .28, camDist = innerWidth < innerHeight ? 5.2 : 4.3, camDistCur = 4.3, lastDrag = -10;
+let camYaw = PI, camPitch = .24, camDist = innerWidth < innerHeight ? 4.4 : 4.0, camDistCur = 4.3, lastDrag = -10;
 const drags = new Map();
 canvas.addEventListener('pointerdown', (e) => { canvas.focus(); drags.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now(), multi: drags.size > 0 }); canvas.setPointerCapture(e.pointerId); ensureAudio(); });
 canvas.addEventListener('pointermove', (e) => {
@@ -648,6 +648,8 @@ function updateReals(t) {
       p.root.visible = !FLY; p.root.position.set(0, 0, 0); p.root.rotation.y = player.face - player.g.rotation.y;
       if (player.poseT > 0) { player.poseT -= dtR; if (!p.posed) { p.play('agree'); p.posed = true; } } else p.posed = false;
       const sp = Math.hypot(player.vel.x, player.vel.z); p.update(dtR, player.grounded ? sp : 0);
+      // a trail of gold dust at her heels: the world answers every step
+      if (player.grounded && sp > .6 && S.q !== 'low' && (player.dustT = (player.dustT || 0) - dtR) <= 0) { player.dustT = sp > 3 ? .09 : .18; const g = player.g.position; burst(new THREE.Vector3(g.x + (Math.random() - .5) * .3, g.y + .05, g.z + (Math.random() - .5) * .3), 0xe8c88a, sp > 3 ? 7 : 4, .28, .07); }
     }
   } else if (player && S.view !== 'fp') {
     if (player.p3) player.p3.root.visible = false;
@@ -727,12 +729,12 @@ function buildOrbs() {
 }
 const fx = new FX(S.q === 'low');
 const bursts = [];
-function burst(pos, col = 0xffd58a, n = 50) {
+function burst(pos, col = 0xffd58a, n = 50, spd = 1, size = .16) {
   const g = new THREE.BufferGeometry(), arr = new Float32Array(n * 3), vel = [];
-  for (let i = 0; i < n; i++) { arr.set([pos.x, pos.y, pos.z], i * 3); const v = new THREE.Vector3(Math.random() - .5, Math.random() * .9 + .2, Math.random() - .5).normalize().multiplyScalar(2 + Math.random() * 3); vel.push(v); }
+  for (let i = 0; i < n; i++) { arr.set([pos.x, pos.y, pos.z], i * 3); const v = new THREE.Vector3(Math.random() - .5, Math.random() * .9 + .2, Math.random() - .5).normalize().multiplyScalar((2 + Math.random() * 3) * spd); vel.push(v); }
   g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
   if (!window.__dot) { const c = document.createElement('canvas'); c.width = c.height = 64; const g2 = c.getContext('2d'); const r = g2.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.4, 'rgba(255,255,255,.6)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = r; g2.fillRect(0, 0, 64, 64); window.__dot = new THREE.CanvasTexture(c); }
-  const m = new THREE.PointsMaterial({ color: col, size: .16, map: window.__dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const m = new THREE.PointsMaterial({ color: col, size, map: window.__dot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const pts = new THREE.Points(g, m); sceneOf(cur).add(pts); bursts.push({ pts, vel, t: 0 });
 }
 function updateOrbs(t, dt) {
@@ -951,8 +953,8 @@ const nearestOrb = (t) => { let b = null, bd = 1e9; const pp = player ? player.g
 const parfumShop = () => ML.shops && ML.shops.find(x => x.flagship === 'parfum');
 const CH = [
   { n: '第一章', t: '倫敦初見', en: 'Arrival in London', d: '沿著紫藤大道逛精品街，收集散落街區的品牌印記。', steps: [
-    { t: () => '與禮賓 Eleanor 交談', done: () => ST.talked, tg: () => ({ sc: 'city', p: W.spots.flagship.clone().add(new THREE.Vector3(2, 0, 1.5)) }) },
     { t: () => `收集品牌印記 ${tc(0)}/4`, done: () => tc(0) >= 4, tg: () => nearestOrb(0) },
+    { t: () => '與禮賓 Eleanor 交談', done: () => ST.talked, tg: () => ({ sc: 'city', p: W.spots.flagship.clone().add(new THREE.Vector3(2, 0, 1.5)) }) },
     { t: () => '在水道玻璃橋上拍照留念', done: () => ST.sky, tg: () => ({ sc: 'city', p: W.spots.bridgePhoto }) }] },
   { n: '第二章', t: '品牌之心', en: 'Heart of the Maison', d: '走進 A 塔，看見 AROMAKER 的 AI 團隊如何運作。', steps: [
     { t: () => `收集品牌印記 ${tc(1) + 4}/8`, done: () => tc(1) >= 4, tg: () => nearestOrb(1) },
