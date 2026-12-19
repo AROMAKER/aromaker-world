@@ -554,6 +554,52 @@ body:has(#title:not(.hide)) #brand{opacity:0;pointer-events:none}
 #title .tl-word{background:linear-gradient(100deg,#fbefd0 0%,#fffaf0 22%,#efd49a 40%,#fff6e2 52%,#e2bf7c 70%,#fff8e8 100%)!important;background-size:220% 100%!important;filter:drop-shadow(0 2px 6px rgba(0,0,0,.85)) drop-shadow(0 0 18px rgba(0,0,0,.6))!important}
 #title .tl-k{text-shadow:0 1px 6px rgba(0,0,0,.9),0 0 14px rgba(0,0,0,.7)!important}
 #title .tl-shade{background:radial-gradient(120% 70% at 50% 30%,rgba(5,10,9,0) 40%,rgba(5,10,9,.5) 100%),linear-gradient(180deg,rgba(5,10,9,.78) 0%,rgba(5,10,9,.45) 22%,rgba(5,10,9,.05) 44%,rgba(5,10,9,0) 52%,rgba(5,10,9,.7) 76%,rgba(5,10,9,.95) 100%)!important}
+
+/* ===== MAISON UI: black, ivory and one thread of champagne; hairlines, not boxes; serif for names, spaced caps for labels ===== */
+:root{--gold:#cdb68c;--gold2:#efe6d3;--green:#0b0b0c;--green2:#1b1b1d;--ivory:#f6f2ea;--glass:rgba(11,11,12,.62);--line:rgba(246,242,234,.2)}
+#hud .glass,.glass{background:rgba(11,11,12,.58)!important;border:1px solid rgba(246,242,234,.16)!important;box-shadow:none!important;backdrop-filter:blur(14px) saturate(1.1);-webkit-backdrop-filter:blur(14px) saturate(1.1)}
+/* bottom bar: a single flush strip */
+#dock{left:0!important;right:0!important;transform:none!important;bottom:0!important;border-radius:0!important;padding:6px 6px calc(6px + var(--sab))!important;justify-content:space-around;gap:0!important;background:rgba(11,11,12,.72)!important;border:0!important;border-top:1px solid rgba(246,242,234,.14)!important;box-shadow:none!important;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+#dock button{min-width:0!important;flex:1;border-radius:0!important;background:none!important;color:rgba(246,242,234,.72)!important;font:500 9.5px/1.2 "Noto Sans TC",sans-serif!important;letter-spacing:.16em!important;text-transform:uppercase;padding:8px 2px 4px!important}
+#dock button i{font-size:18px!important;opacity:.9;filter:grayscale(1) brightness(1.6)}
+#dock button.on{color:#fff!important}#dock button.on::after{content:'';position:absolute;left:30%;right:30%;top:0;height:1px;background:var(--gold)}
+#dock em{background:var(--gold)!important;color:#0b0b0c!important}
+/* action cluster: thin rings, one solid primary */
+#tbtn{bottom:calc(78px + var(--sab))!important;gap:10px!important}
+#tbtn button{width:54px!important;height:54px!important;background:rgba(11,11,12,.42)!important;border:1px solid rgba(246,242,234,.55)!important;color:#f6f2ea!important;font:500 10px "Noto Sans TC",sans-serif!important;letter-spacing:.12em;text-transform:uppercase;box-shadow:none!important}
+#bAct{background:#f6f2ea!important;color:#0b0b0c!important;border-color:#f6f2ea!important}
+#tbtn button.on{background:var(--gold)!important;color:#0b0b0c!important;border-color:var(--gold)!important}
+#joy{bottom:calc(78px + var(--sab))!important}
+#joy,#joy *{box-shadow:none!important}
+/* quest: a caption, not a card */
+#quest{border-radius:2px!important;border:0!important;border-left:1px solid var(--gold)!important;background:linear-gradient(90deg,rgba(11,11,12,.55),rgba(11,11,12,0))!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:8px 12px!important}
+#quest h3,#quest .qh em{font:500 9.5px "Noto Sans TC",sans-serif!important;letter-spacing:.22em!important;text-transform:uppercase;color:rgba(246,242,234,.6)!important}
+#quest .qh b{font:500 18px "Cormorant Garamond",serif!important;letter-spacing:.02em;color:#f6f2ea!important}
+#quest li i{border-radius:50%!important;border-color:rgba(246,242,234,.6)!important;width:11px!important;height:11px!important}
+#quest:not(.open)::after{letter-spacing:.14em;opacity:.35}
+/* counters, prompts, toasts, dialogue */
+#orbs,#rank,#clock,#prompt,#toast,.chip{border-radius:2px!important}
+#orbs{background:rgba(11,11,12,.5)!important;border:1px solid rgba(246,242,234,.16)!important;letter-spacing:.12em}
+#prompt{background:rgba(11,11,12,.78)!important;border:1px solid rgba(246,242,234,.3)!important;color:#f6f2ea!important;letter-spacing:.14em;font-size:11.5px!important;text-transform:uppercase}
+#prompt kbd{background:#f6f2ea!important;color:#0b0b0c!important;border-radius:50%!important}
+#toast{background:rgba(11,11,12,.82)!important;border:1px solid rgba(246,242,234,.18)!important;color:#f6f2ea!important;letter-spacing:.04em}
+#dlg{border-radius:2px!important;background:rgba(11,11,12,.8)!important;border:0!important;border-top:1px solid var(--gold)!important;bottom:calc(70px + var(--sab))!important}
+#dlg .who{font:500 22px "Cormorant Garamond",serif!important;color:#f6f2ea!important;letter-spacing:.04em!important}
+#dlg .who small{color:rgba(246,242,234,.55)!important;letter-spacing:.18em!important;text-transform:uppercase;font-size:10px!important}
+#dlg button,#dCh button{border-radius:0!important;background:none!important;border:1px solid rgba(246,242,234,.4)!important;color:#f6f2ea!important;letter-spacing:.1em}
+#dCh button:first-child{background:#f6f2ea!important;color:#0b0b0c!important}
+/* minimap: a quiet monochrome lens */
+#mini{border-radius:50%!important;border:1px solid rgba(246,242,234,.35)!important;box-shadow:none!important;filter:grayscale(.85) contrast(1.05) brightness(.95)}
+/* panels and sheets */
+.panel,.sheet,#pSet,#pMap,#pShop,#pMember,#pQuick,#pFit{border-radius:4px 4px 0 0!important}
+.panel h2,.sheet h2{font-family:"Cormorant Garamond",serif!important;letter-spacing:.04em}
+button.gold,.btn-gold,.cta{background:#f6f2ea!important;color:#0b0b0c!important;border-radius:0!important;letter-spacing:.14em;text-transform:uppercase;box-shadow:none!important}
+
+#tbtn #bAct{background:#f6f2ea!important;color:#0b0b0c!important;border-color:#f6f2ea!important}
+#coach,#coach *{border-radius:2px!important}
+#coach{background:rgba(11,11,12,.84)!important;border:1px solid rgba(246,242,234,.22)!important;box-shadow:none!important;color:#f6f2ea!important;letter-spacing:.03em}
+#joy>*:last-child,#joy i,#joy b{background:radial-gradient(circle at 40% 35%,#fffdf8,#e9e2d4)!important}
+#noteCard{border-radius:2px!important}
 </style>
 </head>
 <body>
