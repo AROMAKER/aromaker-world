@@ -40,7 +40,7 @@ function at(geo, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, s
 }
 const sph = (r, w = 24, h = 18) => new THREE.SphereGeometry(r, w, h);
 const cap = (r, l, s = 14) => new THREE.CapsuleGeometry(r, l, 6, s);
-const lathe = (pts, seg = 36) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+const lathe = (pts, seg = 36, p0 = 0, pl = Math.PI * 2) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg, p0, pl);
 const merge = (a) => mergeGeometries(a.filter(Boolean));
 const shade = (h, k) => C(h).clone().multiplyScalar(k);
 const mix = (a, b, t) => C(a).clone().lerp(C(b), t);
@@ -97,7 +97,7 @@ function hair(L) {
     for (const s of [-1, 1]) P(at(cap(.045, .2, 10), s * R * .86, c - R * .55, R * .12, .05, 0, s * .1, 1, 1, .8)); // framing locks
     if (st === 'wave') for (let i = 0; i < 5; i++) P(at(sph(.06, 12, 10), (i - 2) * .06, c - R * 1.25 - (i % 2) * .02, -R * .5, 0, 0, 0, 1, .8, .7));
   }
-  if (st === 'bob') P(at(lathe([[R * .3, R * .5], [R * .98, .06], [R * 1.12, 0], [R * 1.2, -R * .55], [R * 1.12, -R * .8]], 40), 0, c, -.01, 0, 0, 0, 1.04, 1, 1.0));
+  if (st === 'bob') P(at(lathe([[R * .3, R * .5], [R * .98, .06], [R * 1.12, 0], [R * 1.2, -R * .55], [R * 1.12, -R * .8]], 40, .95, PI * 2 - 1.9), 0, c, -.01, 0, 0, 0, 1.04, 1, 1.0));
   if (st === 'bun') { P(at(sph(.085, 20, 16), 0, c + R * .78, -R * .62)); P(at(new THREE.TorusGeometry(.07, .014, 8, 24), 0, c + R * .66, -R * .5, -.9)); }
   if (st === 'pony') { P(at(sph(.05, 12, 10), 0, c + R * .35, -R * 1.02)); P(at(cap(.055, .2, 12), 0, c - R * .25, -R * 1.18, .35, 0, 0, 1, 1, .85)); P(at(sph(.05, 12, 10), 0, c - R * .95, -R * 1.02)); }
   if (st === 'curly') for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2, k = i % 3; P(at(sph(.052, 12, 10), Math.sin(a) * R * (.9 + k * .05), c + R * (.35 + .35 * Math.cos(a * 2) * .3 + k * .12), Math.cos(a) * R * .9 - .02)); }
