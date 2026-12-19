@@ -635,7 +635,7 @@ function tintFigure(f, kind, t, t0, speed = 0, dt = .016) {
 function updateReals(t) {
   const dtR = Math.min(.05, t - (updateReals.lt || t)); updateReals.lt = t;
   for (const o of REALS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue;
-    if (P3.ready) { const pl = player && player.p3 && S.view !== 'fp' ? player.p3.lk : ''; const p = actor(o, pl === 'business' ? 'clara_smart' : 'clara_business', o.g.parent); if (p) { o.fig.g.visible = false; turnToPlayer(o, p, dtR); p.update(dtR, 0); o.label.position.set(o.pos.x, 2.12, o.pos.z); continue; } }
+    if (P3.ready) { const pl = player && player.p3 && S.view !== 'fp' ? player.p3.lk : ''; const p = actor(o, pl === 'business' ? 'clara_smart' : 'clara_business', o.g.parent); if (p) { o.fig.g.visible = false; turnToPlayer(o, p, dtR); p.update(dtR, 0); o.label.position.set(o.pos.x, 1.62, o.pos.z); continue; } }
     aimFigure(o.fig, o.pos, o.face); { const pl = player && player.fig && S.view !== 'fp' ? player.fig.look : ''; const want = pl === 'business' ? 'smart' : 'business'; if (o.fig.look !== want) o.fig.setLook(want); } tintFigure(o.fig, o.kind, t, o.t0, 0, dtR); o.label.position.set(o.pos.x, 2.12, o.pos.z); }
   // the player is the ambassador herself in third-person view
   if (player && S.view !== 'fp' && P3.ready) {
@@ -646,7 +646,7 @@ function updateReals(t) {
     if (p) {
       if (p.root.parent !== player.g) player.g.add(p.root);
       p.root.visible = !FLY; p.root.position.set(0, 0, 0); p.root.rotation.y = player.face - player.g.rotation.y;
-      if (player.poseT > 0) { player.poseT -= dtR; if (!p.posed) { p.play('agree'); p.posed = true; } } else p.posed = false;
+      if (player.poseT > 0) { player.poseT -= dtR; if (!p.posed) { p.play('pose'); p.posed = true; } } else p.posed = false;
       const sp = Math.hypot(player.vel.x, player.vel.z); p.update(dtR, player.grounded ? sp : 0);
       // a trail of gold dust at her heels: the world answers every step
       if (player.grounded && sp > .6 && S.q !== 'low' && (player.dustT = (player.dustT || 0) - dtR) <= 0) { player.dustT = sp > 3 ? .09 : .18; const g = player.g.position; burst(new THREE.Vector3(g.x + (Math.random() - .5) * .3, g.y + .05, g.z + (Math.random() - .5) * .3), 0xe8c88a, sp > 3 ? 7 : 4, .28, .07); }
@@ -695,11 +695,11 @@ function turnToPlayer(o, p, dt) {
   let want = o.face || 0; if (player && player.g.parent === p.root.parent) { const dx = player.g.position.x - o.pos.x, dz = player.g.position.z - o.pos.z; if (dx * dx + dz * dz < 30) want = Math.atan2(dx, dz); }
   let d = want - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * Math.min(1, dt * 3);
   // a nod hello when the player walks up (once per approach)
-  const near = want !== (o.face || 0); if (near && !o.greeted && Math.abs(d) < .5) { o.greeted = true; p.play('agree'); } if (!near) o.greeted = false;
+  const near = want !== (o.face || 0); if (near && !o.greeted && Math.abs(d) < .5) { o.greeted = true; p.play('wave'); } if (!near) o.greeted = false;
 }
 function updateOutfits(dt) {
   for (const o of OUTFITS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue;
-    if (P3.ready) { const p = actor(o, OUT2LOOK[o.outfit] || 'w_navy', o.g.parent); if (p) { o.pivot.visible = false; turnToPlayer(o, p, dt); p.update(dt, 0); continue; } } const c = camera.position; o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z); o.U.uT.value += dt;
+    if (P3.ready) { const p = actor(o, OUT2LOOK[o.outfit] || 'w_navy', o.g.parent); if (p) { o.g.visible = false; o.label.position.y = 1.6; turnToPlayer(o, p, dt); p.update(dt, 0); continue; } } const c = camera.position; o.pivot.rotation.y = Math.atan2(c.x - o.pos.x, c.z - o.pos.z); o.U.uT.value += dt;
     const tint = SCENE_TINT[o.kind] || SCENE_TINT.city, k = o.kind === 'city' || o.kind === 'estate' ? (1 - nightF * .42) * (S.wx === 'rain' ? .9 : 1) : .97; o.mat.color.setRGB(tint[0] * k, tint[1] * k, tint[2] * k); }
 }
 function spawnSpecial(variant, x, z, face, name, role, cr, sc) {
@@ -869,7 +869,7 @@ function applyTime(h) {
   const wx = S.wx === 'rain' ? 1 : S.wx === 'cloud' ? .6 : 0;
   { // sky palette: day -> golden -> lavender twilight -> night
     const P = (z, m, hz) => [C(z), C(m), C(hz)];
-    const BR = S.tsrc === 'concept'; const D = P(0x3a6aa8, 0x6f98c8, 0xc2d4e2), G = BR ? P(0x4a5ea6, 0x9a8fc8, 0xf2c39a) : P(0x46689e, 0x93a8c0, 0xf1c897), TW = BR ? P(0x495da4, 0x8985cc, 0xb39dd6) : P(0x26365e, 0x5a6690, 0xd9a183), N = P(0x050818, 0x0e1534, 0x1a2046), R = P(0x5a6470, 0x7a8490, 0x9aa2aa);
+    const BR = S.tsrc === 'concept'; const D = P(0x557fb6, 0x9ab4d2, 0xdce5ec), G = BR ? P(0x4a5ea6, 0x9a8fc8, 0xf2c39a) : P(0x46689e, 0x93a8c0, 0xf1c897), TW = BR ? P(0x495da4, 0x8985cc, 0xb39dd6) : P(0x26365e, 0x5a6690, 0xd9a183), N = P(0x050818, 0x0e1534, 0x1a2046), R = P(0x5a6470, 0x7a8490, 0x9aa2aa);
     const u = skyMat.uniforms; const mix = (k) => { const c = D[k].clone().lerp(G[k], smooth(14, 4, el)).lerp(TW[k], smooth(2, -3, el)).lerp(N[k], smooth(-9, -15, el)); return c.lerp(R[k], wx * (1 - night * .6)); };
     u.uZen.value.copy(mix(0)); u.uMid.value.copy(mix(1)); u.uHor.value.copy(mix(2)); u.uSun.value.copy(sunDir); u.uSunCol.value.setRGB(1, .93, .8).multiplyScalar(day * (1 - wx) * .6); u.uBrand.value = S.tsrc === 'concept' ? 1 : 0;
   }
@@ -882,8 +882,8 @@ function applyTime(h) {
   cloudM.uniforms.uLit.value.setRGB(1, lerp(.72, 1, day), lerp(.8, 1, day)).multiplyScalar(.2 + .8 * day + .55 * tw + .3 * dusk);
   cloudM.uniforms.uShade.value.copy(skyMat.uniforms.uMid.value).multiplyScalar(.85 + .2 * day);
   grade.uniforms.uWarm.value = .025 * dusk - .006 * night; grade.uniforms.uSat.value = 1.06 - wx * .12;
-  scene.fog.color.copy(fc); overcast.material.color.copy(fc); overcast.material.opacity = wx * .86; overcast.visible = wx > 0; scene.fog.near = S.wx === 'rain' ? 40 : S.wx === 'cloud' ? 160 : 350; scene.fog.far = S.wx === 'rain' ? 1100 : S.wx === 'cloud' ? 2600 : 5200; // London visibility: kilometres on a clear day, a grey veil in rain
-  renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : cur === 'estate' ? .78 : .74 + night * .35 + wx * .12;
+  scene.fog.color.copy(fc); overcast.material.color.copy(fc); overcast.material.opacity = wx * .86; overcast.visible = wx > 0; scene.fog.near = S.wx === 'rain' ? 40 : S.wx === 'cloud' ? 160 : 220; scene.fog.far = S.wx === 'rain' ? 1100 : S.wx === 'cloud' ? 2600 : 5200; // London visibility: kilometres on a clear day, a grey veil in rain
+  renderer.toneMappingExposure = cur === 'office' ? .72 : cur === 'mall' ? .74 : cur === 'lobby' ? .72 : cur === 'estate' ? .78 : .76 + .14 * day * (1 - dusk) + night * .33 + wx * .12;
   if (crowd) { crowd.level = .98 * (1 - wx * .12); ocrowd.level = 1; }
   starM.opacity = 0; moon.visible = false;
   if (W.backdropU) { W.backdropU.uDay.value = clamp(day * (1 - dusk * .8), 0, 1) * (S.tsrc === 'concept' ? 0 : 1); W.backdropU.uNight.value = clamp(smooth(-4, -14, el), 0, 1) * .85 * (S.tsrc === 'concept' ? 0 : 1); W.backdropU.uWet.value = wx; }
