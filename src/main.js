@@ -8,6 +8,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FX } from './fx.js';
 import { W, buildWorld, groundBounds, MAT, chanX, BRIDGES, BLVD } from './world2.js';
 import { Crowd } from './crowd.js';
+import { realify } from './realism.js';
 import { initPeople, People3D, P3, actor, OUT2LOOK } from './people3d.js';
 import { buildOffice, DEPTS } from './office.js';
 import { buildMall } from './mall.js';
@@ -452,6 +453,7 @@ function spawnNPCs() {
   // passers-by: real-proportioned 3D Londoners (drawn as rigged people, never as cut-out cards)
   for (let i = 0; i < 16; i++) { const c = spawnNPC(roles[i % roles.length]); startPlan(c, true); }
   applyNpcCount();
+  setupRequests();
 }
 function applyNpcCount() { const n = NPCN[S.q]; npcs.forEach((c, i) => { c.active = i < n; if (!c.active) c.visible = false; else if (!c.hidden) c.visible = true; }); }
 let frameNo = 0;
@@ -923,6 +925,56 @@ function updateInteract() {
 $('prompt').onclick = () => interact();
 function interact() { if (nearI) { snd('click'); nearI.act(); } }
 
+/* ---------------- scent requests: Londoners who are looking for a note ----------------
+   Three passers-by a day carry a gold mark. Walk up: each tells you who the scent is for and which
+   note they are hunting. Bring that note (collect its brand mark) and they thank you: +30 XP each. */
+const REQ_NAMES = ['Oliver', 'Amelia', 'Harry', 'Isla', 'George', 'Freya', 'Arthur', 'Poppy', 'Theo', 'Imogen'];
+const REQ_STORY = [
+  [(n) => `我想送媽媽一款帶${n}的香氣，她剛搬來倫敦，想讓她有家的感覺。`, (n) => `I want a scent with ${n} for my mum. She has just moved to London and I want it to feel like home.`],
+  [(n) => `下週是我們的週年紀念，她說過最喜歡${n}的味道。`, (n) => `It's our anniversary next week, and ${n} is the note she always says she loves.`],
+  [(n) => `明天有一場很重要的面試，聽說${n}會讓人更有自信。`, (n) => `I have a big interview tomorrow. Someone told me ${n} makes you feel more confident.`],
+  [(n) => `想把巴黎旅行的回憶裝進瓶子裡，那裡到處都是${n}的氣味。`, (n) => `I want to bottle my trip to Paris. ${n} was in the air everywhere.`],
+  [(n) => `我在找一個安靜下來的味道，朋友推薦${n}。`, (n) => `I'm looking for something calming. A friend recommended ${n}.`],
+];
+let REQS = [];
+let reqTex = null;
+function reqIcon() {
+  if (!reqTex) { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 10, 64, 64, 60); gr.addColorStop(0, '#fff3cf'); gr.addColorStop(.5, '#d9b46a'); gr.addColorStop(1, 'rgba(201,164,92,0)'); g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 60, 0, 7); g.fill(); g.fillStyle = '#2a1d0c'; g.font = 'bold 64px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('✦', 64, 68); reqTex = new THREE.CanvasTexture(c); reqTex.colorSpace = THREE.SRGBColorSpace; }
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: reqTex, transparent: true, depthWrite: false, toneMapped: false })); sp.scale.setScalar(.42); sp.renderOrder = 30; return sp;
+}
+const ownedNotes = () => new Set(ST.orbs.map((v, i) => (v ? ORB_NOTE[i] : -1)).filter((v) => v >= 0));
+function setupRequests() {
+  const day = dayKey(); ST.req = ST.req && ST.req.d === day ? ST.req : { d: day, done: [] };
+  for (const r of REQS) r.icon.removeFromParent();
+  REQS = [];
+  let seed = 0; for (const ch of day) seed = (seed * 31 + ch.charCodeAt(0)) % 9973;
+  const pool = npcs.filter((c) => c.active); const notes = ORB_NOTE.slice();
+  for (let k = 0; k < 3 && pool.length; k++) {
+    const c = pool.splice((seed + k * 7) % pool.length, 1)[0];
+    const r = { c, k, name: REQ_NAMES[(seed + k * 3) % REQ_NAMES.length], story: REQ_STORY[(seed + k) % REQ_STORY.length], note: notes[(seed + k * 5) % notes.length], icon: reqIcon() };
+    scene.add(r.icon); REQS.push(r);
+    addInter({ scene: 'city', r: 2.6, pos: () => c.pos, ok: () => c.visible && !ST.req.done.includes(r.k) && REQS.includes(r), label: () => L(`香氛委託 · ${r.name}`, `Scent request · ${r.name}`), act: () => talkRequest(r) });
+  }
+}
+setTimeout(() => { try { if (inGame && REQS.some((r) => !ST.req.done.includes(r.k))) toast(L('✦ 今天有 3 位倫敦人在找香氣，走近頭上有金色印記的人', '✦ Three Londoners are looking for a scent today: walk up to anyone with a gold mark')); } catch (e) { } }, 45000);
+function talkRequest(r) {
+  const c = r.c, nt = NOTES[r.note], nm = L(nt[0], nt[1]);
+  if (player) c.plan.unshift({ k: 'wait', t: 9, face: Math.atan2(player.g.position.x - c.pos.x, player.g.position.z - c.pos.z) });
+  const p = PPL.city && PPL.city.active.get(c);
+  if (ownedNotes().has(r.note)) {
+    ST.req.done.push(r.k); ST.reqXp = (ST.reqXp || 0) + 30; save(); renderRank(); snd('fanfare'); burst(c.pos.clone().setY(1.2), new THREE.Color(nt[3]).getHex(), 60); if (p) p.play('hop');
+    r.icon.visible = false;
+    say(r.name, L('倫敦市民', 'Londoner'), [L(`這就是我在找的${nm}！謝謝你，${r.name} 欠你一次。`, `That's the ${nm} I was looking for! Thank you, I owe you one.`), L(`委託完成 +30 XP（今天 ${ST.req.done.length}/3）`, `Request complete, +30 XP (${ST.req.done.length}/3 today)`)]);
+    renderQuests();
+  } else {
+    if (p) p.play('wave');
+    say(r.name, L('倫敦市民', 'Londoner'), [L(r.story[0](nm), r.story[1](nm)), L(`如果你在街上找到「${nm}」的品牌印記，回來告訴我好嗎？`, `If you find the "${nm}" brand mark around the streets, come back and tell me?`)]);
+  }
+}
+function updateRequests(t) {
+  for (const r of REQS) { const c = r.c, on = cur === 'city' && c.visible && !c.hidden && !ST.req.done.includes(r.k); r.icon.visible = on; if (on) { const sc = (PPL.city && PPL.city.active.get(c)) ? 1.62 : 2.1; r.icon.position.set(c.pos.x, sc + Math.sin(t * 2.4 + r.k) * .06, c.pos.z); } }
+}
+
 /* ---------------- dialogue ---------------- */
 let dlgOpen = false, dlgQ = [], dlgFull = '', dlgShown = 0, dlgCur = null;
 function say(who, role, lines, choices) { const pk = NPC_PERSONA[who]; if (pk && !(choices || []).some(c => c && c.ai)) { choices = [...(choices && choices.length ? choices : [{ t: L('好的', 'OK'), pri: false }]), { t: L(`✦ 和 ${who.split(' ')[0]} 自由聊聊`, `✦ Chat with ${who.split(' ')[0]}`), pri: false, ai: 1, fn: () => openAsk(null, pk) }]; } if (isEN() && lines.some(x => CJK.test(x))) { const cached = lines.map(x => TR.cache[x.trim()]); if (cached.every(Boolean) || TR.off) lines = lines.map((x, i) => cached[i] || x); else { trList(lines).then((l2) => { if (dlgCur && dlgCur.who === who) say0(who, role, l2, choices); }); return say0(who, role, ['…'], choices); } } return say0(who, role, lines, choices); }
@@ -1105,7 +1157,7 @@ const RANKS = [[0, '時尚新客', 'Newcomer'], [120, '風格玩家', 'Style Ins
 const UNLOCK = { 1: ['wine', '酒紅造型'], 2: ['ivory', '象牙白造型'] };
 const charNeed = { black: 0, wine: 1, ivory: 2 };
 function xpNow() { const o = ST.orbs.reduce((a, b) => a + b, 0), st = CH.flatMap(c => c.steps).filter(x => x.done()).length, v = (ST.vault || []).filter(Boolean).length;
-  return (ST.reelXp || 0) + o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.gift ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + ((ST.farm && ST.farm.xp) || 0); }
+  return (ST.reelXp || 0) + o * 20 + st * 40 + v * 40 + Math.min(ST.photos || 0, 12) * 10 + Math.min(ST.bags || 0, 10) * 15 + (ST.perfume ? 100 : 0) + (ST.gift ? 100 : 0) + (ST.bouquet ? 20 : 0) + (ST.dailyXP || 0) + (ST.reqXp || 0) + ((ST.farm && ST.farm.xp) || 0); }
 const rankOf = (x) => { let r = 0; RANKS.forEach((k, i) => { if (x >= k[0]) r = i; }); return r; };
 let lastXp = null;
 function renderRank() {
@@ -2584,11 +2636,11 @@ function frame() {
     ops.update(dt); if (cur === 'office') updatePackets(dt);
     if (cur !== 'city') { updateWalkers(walkers[cur], dt); for (const a of INT[cur].anim) a(t, dt); }
     if (frameNo % 60 === 0) updateOfficeStaff();
-    updateEmote(dt); if (PPL[cur]) PPL[cur].update(camera, dt); crowds[cur].update(camera, dt);
+    updateEmote(dt); { const sc = sceneOf(cur); const ru = sc.userData; if (!ru.realT || t - ru.realT > 6) { ru.realT = t; realify(sc); } if (gtao) gtao.blendIntensity = cur === 'city' || cur === 'estate' ? .9 : 1.05; } if (PPL[cur]) PPL[cur].update(camera, dt); crowds[cur].update(camera, dt);
     if (player && (frameNo & 3) === 0) { const pp = player.g.position; for (const l of LABELS) { const d = Math.hypot(l.position.x - pp.x, l.position.z - pp.z), k = THREE.MathUtils.clamp((8 - d) / 3, 0, 1); l.visible = k > .02; if (l.material) { l.material.transparent = true; l.material.opacity = k; } } }
     updateHearts(dt); W.timeU && (W.timeU.value = t);
     updateOrbs(t, dt); updateVault(t); updateMarker(t); try { updateSeek(); } catch (e) { }
-    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); } catch (e) { window.__err = String(e && e.stack); } updateDlg(dt); updateAudio(dt);
+    try { fx.update(t, dt, { cur, city: scene, scene: sceneOf(cur), player, camera, night: nightF, nearPos: (nearI && !dlgOpen && !cutscene) ? nearI.pos() : null, renderer, active: inGame && !cutscene }); if (bloom) bloom.strength = cur === 'city' ? .38 + .22 * nightF : .44; grade.uniforms.uT.value = t; } catch (e) { } updateInteract(); updateTapMark(dt); try { updateReals(t); updateOutfits(dt); updateRequests(t); } catch (e) { window.__err = String(e && e.stack); } updateDlg(dt); updateAudio(dt);
     if (frameNo % 2 === 0 && inGame) drawMini();
     // shadow camera follows
     const fp = inGame && player ? player.g.position : new THREE.Vector3(0, 0, -20);
@@ -2637,7 +2689,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefau
   window.__dbg0 = () => JSON.stringify({ aw: autoWalk && [autoWalk.to.x, autoWalk.to.y, autoWalk.t], cutscene, cur, p: player.g.position.toArray().map(v => +v.toFixed(2)), dlg: dlgOpen });
   window.__CD = () => CITY_DOORS;
   try { wireDock(); } catch (e) { console.error('dock', e); }
-  window.__game = { P3, get PPL() { return PPL; }, W, openReels, orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
+  window.__game = { P3, get PPL() { return PPL; }, get REQS() { return REQS; }, talkRequest, enterMall, enterLobby, enterEstate, W, openReels, orbs, ST, greet, openAsk, askSend, fetchWeather, get LIVE() { return LIVE; }, realHour, seedShop, tapTo, dbg: () => ({ inGame, dlgOpen, panel: panelOpen(), ride: !!ride, cutscene: !!cutscene, photo: document.body.classList.contains("photo") }), get autoWalk() { return autoWalk; }, offerSociety, offerCommission, offerBoutique, KIOSK, openQuick, openFitting, openBag, FIT, ML, skyway, boardSkyway, get FLY() { return FLY; }, fx, renderer, farm, plotAct, distill, plotState, get ST() { return ST; }, ES, checkout, openBespoke, renderBespoke, get bq() { return bq; }, renderMember, openMember, renderQuests, pumpChapter, get chQ() { return chQ; }, get cine() { return cine; }, get cutscene() { return cutscene; }, get dlgOpen() { return dlgOpen; }, camera, OF, ML, crowds, scene, S, ST, get player() { return player; }, startGame, travel, POIS, applyTime, W, npcs, get cur() { return cur; }, interact, near: () => nearI && nearI.label(), ride: () => ride, enterOffice, setCam: (y, p, d) => { camYaw = y; camPitch = p; camDist = d; } };
 })();
 
 function setupInteractions() {

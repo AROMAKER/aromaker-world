@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bloomGeo } from './realism.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
@@ -155,7 +156,7 @@ export function floralTable(scene, x, z, gold) {
   const vase = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [.18, 0], [.26, .2], [.2, .45], [.16, .55], [.22, .62], [0, .6]].map(([a, b]) => new THREE.Vector2(a, b)), 28), new THREE.MeshPhysicalMaterial({ color: 0xf4efe6, roughness: .1, clearcoat: 1 })); vase.position.set(x, .86, z); scene.add(vase);
   const fl = [], cl = [], lv = [], o = new THREE.Object3D(); let s = 7; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   for (let i = 0; i < 220; i++) { const a = rnd() * PI * 2, el = rnd() * PI * .48, r = .55 + rnd() * .35; o.position.set(x + Math.cos(a) * Math.cos(el) * r, 1.55 + Math.sin(el) * r * .9 - .2, z + Math.sin(a) * Math.cos(el) * r); o.scale.setScalar(.7 + rnd() * .6); o.rotation.set(rnd() * 3, rnd() * 3, 0); o.updateMatrix(); if (i % 3) { fl.push(o.matrix.clone()); cl.push(new THREE.Color().setHSL([.78, .8, .0, .92][i % 4] + rnd() * .02, i % 4 === 2 ? 0 : .45, i % 4 === 2 ? .96 : .72)); } else lv.push(o.matrix.clone()); }
-  const fi = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.07, 1), new THREE.MeshStandardMaterial({ roughness: .8 }), fl.length); fl.forEach((m, i) => { fi.setMatrixAt(i, m); fi.setColorAt(i, cl[i]); }); scene.add(fi);
+  const fi = new THREE.InstancedMesh(bloomGeo(.085), new THREE.MeshStandardMaterial({ roughness: .62, side: THREE.DoubleSide }), fl.length); fl.forEach((m, i) => { fi.setMatrixAt(i, m); fi.setColorAt(i, cl[i]); }); scene.add(fi);
   const li = new THREE.InstancedMesh(new THREE.PlaneGeometry(.08, .2), new THREE.MeshStandardMaterial({ color: 0x3e6a32, side: THREE.DoubleSide, roughness: .6 }), lv.length); lv.forEach((m, i) => li.setMatrixAt(i, m)); scene.add(li);
 }
 /* framed oil painting (procedural landscape) */
