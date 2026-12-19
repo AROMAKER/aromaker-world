@@ -5,7 +5,8 @@ from kit import *
 out = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/ldn/chars/out/kit_m.glb'
 K = Kit('kit_m', {'macrodetails/caucasian-male-young.target': 1.0,
                   'macrodetails/height/male-young-averagemuscle-averageweight-maxheight.target': .25,
-                  'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target': 1.0})
+                  'macrodetails/proportions/male-young-averagemuscle-averageweight-idealproportions.target': 1.0,
+                  'breast/breast-point-decr.target': 1.0})
 SK = f'{D}/skins'
 J = {k: K.V[v].mean(0) for k, v in K.B['skel']['joints'].items()}
 NECK = J['neck01____head'][1] - .2
@@ -84,16 +85,23 @@ for h in ('short02', 'short04', 'short01', 'afro01'):
     K.mhclo('hair_' + h, f'hair/{h}/{h}.mhclo', dict(name='hair_' + h, tex=glob.glob(f'{D}/hair/{h}/*diffuse.png')[0], size=1024, alpha=True, cut=.42, double=True, rough=.55), cover=False)
 K.mhclo('shoes_oxford', 'clothes/shoes01/shoes01.mhclo', dict(name='shoes_oxford', tex=f'{D}/clothes/shoes01/shoes01_diffuse.png', size=512, rough=.35))
 K.mhclo('suit', 'clothes/male_elegantsuit01/male_elegantsuit01.mhclo', dict(name='suit', tex=f'{D}/clothes/male_elegantsuit01/male_elegantsuit01_diffuse.png', size=1024, rough=.75, extras={'suit': 1}))
-H('top_knit', torso_arms(HIP - .45, NECK - .05), cloth('top_knit', .95), offset=.15, smooth=34,
+H('top_knit', torso_arms(HIP - .45, NECK - .05), cloth('top_knit', .95), offset=.15, smooth=34, drape=0,
   cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
-H('coat', torso_arms(HIP - 1.4, NECK + .1), cloth('coat', .9), offset=lambda P: .27 + .1 * smoothstep(WAIST + .3, HIP - .6, P[:, 1]), smooth=50,
+H('coat', torso_arms(WAIST - .45, NECK + .1), cloth('coat', .9), offset=.27, smooth=50, drape=0,
   cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
+coat_off = lambda P: .27 + 0 * P[:, 1]
+K.helper('coat_placket', 'body', lambda P, d, i: np.isin(d, list(TORSO)) & (P[:, 2] > .2) & (P[:, 0] > -.06) & (P[:, 0] < .45) & ~((np.abs(P[:, 0]) < .9) & (P[:, 1] < HIP)),
+         cloth('coat_placket', .9), offset=lambda P: coat_off(P) + .045, smooth=50, hem=WAIST - .3, top=NECK - .9, cover_fn=None)
+K.buttons('coat_buttons', [(.32, WAIST + 1.6), (.32, WAIST + .55), (.32, WAIST + 2.5), (-.32, WAIST + 1.6), (-.32, WAIST + .55), (-.32, WAIST + 2.5)],
+          dict(name='coat_buttons', color=[.1, .1, .1, 1], rough=.35), off=lambda P: coat_off(P) + .06)
 K.helper('coat_collar', 'body', lambda P, d, i: (P[:, 1] > NECK - .5) & (P[:, 1] < NECK + .35) & ~np.isin(d, list(ARMU | ARMF)), cloth('coat_collar', .9), offset=.36, smooth=10, cover_fn=None)
+K.helper('coat_belt', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)) & (P[:, 1] > WAIST - .55) & (P[:, 1] < WAIST + .2), cloth('coat_belt', .6), offset=.4,
+         smooth=6, cover_fn=None)
 legs = lambda P, d, i: np.isin(d, [M('Hips'), M('Spine')] + list(LEGU | LEGL)) & (P[:, 1] < WAIST + .1) & (P[:, 1] > ANK + .2)
-K.helper('trousers', 'body', legs, cloth('trousers', .8), offset=.1, smooth=22,
+K.helper('trousers', 'body', legs, cloth('trousers', .8), offset=lambda P: .16 + .26 * smoothstep(KNEE + 1.2, ANK + .3, P[:, 1]) + .08 * smoothstep(HIP + .5, HIP - 1.5, P[:, 1]), smooth=22,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
 skirt_top = SK_TOP
-K.helper('coat_skirt', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('coat_skirt', .9), offset=.27, hem=KNEE - .9, tuck=(HIP - 1.5, .12),
+K.helper('coat_skirt', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('coat_skirt', .9), offset=.27, hem=KNEE - .9, tuck=(WAIST - 1.4, .2),
          flare=flare_fn(skirt_top, KNEE - .9, .03), wfix=skirt_weights(skirt_top, KNEE - .9, 1.0),
          cover_fn=None)
 skin = dict(name='skin', tex=f'{SK}/young_caucasian_male/young_lightskinned_male_diffuse.png', size=2048, rough=.6)

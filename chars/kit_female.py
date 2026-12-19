@@ -5,7 +5,8 @@ from kit import *
 out = sys.argv[1] if len(sys.argv) > 1 else '/home/claude/ldn/chars/out/kit_f.glb'
 K = Kit('kit_f', {'macrodetails/caucasian-female-young.target': 1.0,
                   'macrodetails/height/female-young-averagemuscle-averageweight-maxheight.target': .3,
-                  'macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target': 1.0})
+                  'macrodetails/proportions/female-young-averagemuscle-averageweight-idealproportions.target': 1.0,
+                  'breast/breast-point-decr.target': 1.0})
 SK = f'{D}/skins'
 J = {k: K.V[v].mean(0) for k, v in K.B['skel']['joints'].items()}
 NECK = J['neck01____head'][1] - .2
@@ -86,35 +87,44 @@ K.mhclo('shoes_flat', 'clothes/shoes03/shoes03.mhclo', dict(name='shoes_flat', t
 K.mhclo('shoes_boot', 'clothes/shoes02/shoes02.mhclo', dict(name='shoes_boot', tex=f'{D}/clothes/shoes02/shoes02_diffuse.png', size=512, rough=.45))
 
 # --- tailored pieces cut from the MakeHuman helper surfaces
-H('jacket', torso_arms(HIP - 1.0, NECK - .1), cloth('jacket', .8), offset=lambda P: .16 + .16 * smoothstep(WAIST + .3, HIP - .6, P[:, 1]), smooth=40,
+H('jacket', torso_arms(HIP - .1, NECK - .1), cloth('jacket', .8), offset=lambda P: .17 + .1 * smoothstep(WAIST + .3, HIP - .1, P[:, 1]), smooth=40, drape=0,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
 WR = (J['wrist.L____head'], J['wrist.R____head'])
 def trim(P, d, i):
     neck = (P[:, 1] > NECK - .42) & (P[:, 1] < NECK - .1) & np.isin(d, list(TORSO))
     cuff = np.isin(d, list(ARMF)) & ((np.linalg.norm(P - WR[0], axis=1) < .55) | (np.linalg.norm(P - WR[1], axis=1) < .55))
-    return neck | cuff
-K.helper('jacket_trim', 'body', trim, cloth('jacket_trim', .7), offset=.2, smooth=20, cover_fn=None)
+    return cuff
+K.helper('jacket_trim', 'body', trim, cloth('jacket_trim', .7), offset=.22, smooth=20, cover_fn=None)
+K.helper('jacket_collar', 'body', lambda P, d, i: np.isin(d, list(TORSO | {M('Neck')})), cloth('jacket_collar', .7), offset=.22, hem=NECK - .42, top=NECK - .08, cover_fn=None)
 K.helper('jacket_hem', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)), cloth('jacket_hem', .7), offset=.36, smooth=20, hem=HIP - 1.0, top=HIP - .66, cover_fn=None)
-H('top_knit', torso_arms(HIP - .45, NECK - .05), cloth('top_knit', .95), offset=.15, smooth=34,
+H('top_knit', torso_arms(HIP - .45, NECK - .05), cloth('top_knit', .95), offset=.15, smooth=34, drape=0,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
-H('top_shell', torso_arms(HIP - .45, NECK - .15, arms=False, fore=False), cloth('top_shell', .6), offset=.06, smooth=30,
+H('top_shell', torso_arms(HIP - .45, NECK - .15, arms=False, fore=False), cloth('top_shell', .6), offset=.07, smooth=30, drape=0,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
-K.helper('bodice', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)), cloth('bodice', .45), offset=.05, smooth=26, hem=HIP - .2, top=ARMPIT,
+K.helper('bodice', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)), cloth('bodice', .45), offset=.05, smooth=26, drape=0, hem=HIP - .2, top=ARMPIT,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
-H('coat', torso_arms(HIP - 1.4, NECK + .1), cloth('coat', .9), offset=lambda P: .27 + .1 * smoothstep(WAIST + .3, HIP - .6, P[:, 1]), smooth=50,
+H('coat', torso_arms(WAIST - .45, NECK + .1), cloth('coat', .9), offset=.27, smooth=50, drape=0,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
+coat_off = lambda P: .27 + 0 * P[:, 1]
+# the front overlap of a coat: one panel lies over the other, so its edge throws a line
+K.helper('coat_placket', 'body', lambda P, d, i: np.isin(d, list(TORSO)) & (P[:, 2] > .2) & (P[:, 0] > -.06) & (P[:, 0] < .42) & ~((np.abs(P[:, 0]) < .9) & (P[:, 1] < HIP)),
+         cloth('coat_placket', .9), offset=lambda P: coat_off(P) + .045, smooth=50, hem=WAIST - .3, top=NECK - .9, cover_fn=None)
+K.buttons('coat_buttons', [(.3, WAIST + 1.6), (.3, WAIST + .55), (.3, WAIST + 2.5), (-.3, WAIST + 1.6), (-.3, WAIST + .55), (-.3, WAIST + 2.5)],
+          dict(name='coat_buttons', color=[.1, .1, .1, 1], rough=.35), off=lambda P: coat_off(P) + .06)
+K.buttons('jacket_buttons', [(0, WAIST + 1.3), (0, WAIST + .55), (0, WAIST - .2)],
+          dict(name='jacket_buttons', color=[.8, .65, .35, 1], rough=.3, metal=.9), off=lambda P: .2 + .16 * smoothstep(WAIST + .3, HIP - .6, P[:, 1]), r=.075)
 K.helper('coat_collar', 'body', lambda P, d, i: (P[:, 1] > NECK - .5) & (P[:, 1] < NECK + .35) & ~np.isin(d, list(ARMU | ARMF)), cloth('coat_collar', .9), offset=.34, smooth=6,
          cover_fn=None)
-K.helper('coat_belt', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)) & (P[:, 1] > WAIST - .45) & (P[:, 1] < WAIST + .3), cloth('coat_belt', .6), offset=.3, smooth=6,
+K.helper('coat_belt', 'body', lambda P, d, i: np.isin(d, list(TORSO | LEGU)) & (P[:, 1] > WAIST - .55) & (P[:, 1] < WAIST + .2), cloth('coat_belt', .6), offset=.4, smooth=6,
          cover_fn=None)
 legs = lambda P, d, i: np.isin(d, [M('Hips'), M('Spine')] + list(LEGU | LEGL)) & (P[:, 1] < WAIST + .1) & (P[:, 1] > ANK + .2)
-K.helper('trousers', 'body', legs, cloth('trousers', .8), offset=.09, smooth=14,
+K.helper('trousers', 'body', legs, cloth('trousers', .8), offset=lambda P: .13 + .15 * smoothstep(KNEE + .8, ANK + .3, P[:, 1]), smooth=14,
          cover_fn=lambda P, d, i, kv: K.body_cover(kv, 1))
 skirt_top = SK_TOP
-K.helper('coat_skirt', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('coat_skirt', .9), offset=.27, hem=KNEE - 2.3, tuck=(HIP - 1.5, .12),
+K.helper('coat_skirt', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('coat_skirt', .9), offset=.27, hem=KNEE - 2.3, tuck=(WAIST - 1.4, .2),
          flare=flare_fn(skirt_top, KNEE - 2.3, .12), wfix=skirt_weights(skirt_top, KNEE - 2.3, .7),
          cover_fn=lambda P, d, i, kv: np.isin(d, [M('Hips'), M('Spine')] + list(LEGU)) & (P[:, 1] < skirt_top - .2) & (P[:, 1] > KNEE + .6))
-K.helper('skirt_pencil', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('skirt_pencil', .75), offset=.07, hem=KNEE - .7, tuck=(HIP - 1.0, .05),
+K.helper('skirt_pencil', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('skirt_pencil', .75), offset=.07, hem=KNEE - .7, tuck=(HIP - .7, .05),
          flare=flare_fn(skirt_top, KNEE - .7, -.04), wfix=skirt_weights(skirt_top, KNEE - .7, 1.0),
          cover_fn=lambda P, d, i, kv: np.isin(d, [M('Hips'), M('Spine')] + list(LEGU)) & (P[:, 1] < skirt_top - .3) & (P[:, 1] > KNEE + .5))
 K.helper('gown', 'helper-skirt', lambda P, d, i: P[:, 1] > -99, cloth('gown', .3), offset=.06,

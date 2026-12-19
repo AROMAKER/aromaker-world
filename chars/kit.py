@@ -53,8 +53,34 @@ class Kit:
         _, nn = tree.query(self.V[self.body_idx])
         self.body_near_tight = dict(zip(self.body_idx, self.tights_idx[nn]))
         self.body_arr = np.array(self.body_idx)
-        self.body_tree = cKDTree(self.V[self.body_arr])
-        bn = smooth_normals(self.V, [fv for fv, ft in self.groups['body']])
+        # the dressed body: nipples and navel relaxed away so cloth does not trace them
+        Vd = self.V.copy()
+        bfaces = [fv for fv, ft in self.groups['body']]
+        nb = {}
+        for fv in bfaces:
+            n = len(fv)
+            for k in range(n):
+                nb.setdefault(fv[k], set()).update((fv[(k + 1) % n], fv[k - 1]))
+        P0 = self.V
+        dm = self.dom
+        mask = [v for v in self.body_idx if dm[v] in (M('Spine'), M('Spine1'), M('Spine2')) and P0[v, 2] > .5 and abs(P0[v, 0]) < 2.2]
+        ids = np.array(mask); nbl = [np.array(sorted(nb[v])) for v in ids]
+        from scipy.sparse import csr_matrix
+        rows = np.concatenate([[i] * len(n) for i, n in enumerate(nbl)]); cols = np.concatenate(nbl)
+        A = csr_matrix((np.concatenate([np.full(len(n), 1 / len(n)) for n in nbl]), (rows, cols)), shape=(len(ids), len(Vd)))
+        # breasts get a rounded, supported shape (a garment never traces the conical base mesh)
+        allP = self.V[self.body_arr]; tr = cKDTree(allP)
+        rad = .8
+        for i, v in enumerate(ids):
+            lst = tr.query_ball_point(self.V[v], rad)
+            q = allP[lst]; w = np.exp(-((q - self.V[v]) ** 2).sum(1) / (rad * rad * .45))
+            Vd[v] = (q * w[:, None]).sum(0) / w.sum()
+        # feather the edge of the region back to the real skin
+        for _ in range(10):
+            Vd[ids] = Vd[ids] + .3 * (A @ Vd - Vd[ids])
+        self.Vd = Vd
+        self.body_tree = cKDTree(Vd[self.body_arr])
+        bn = smooth_normals(Vd, bfaces)
         self.body_nrm = bn[self.body_arr]
 
     def bit(self, name):
@@ -87,9 +113,9 @@ class Kit:
         self.pieces.append(build_piece(name, P, ovt, fl, Wc, mat))
 
     # ---------------------------------------------- garment cut from a helper surface
-    def helper(self, name, group, keep, mat, offset=.08, flare=None, stretch=None, cover_fn=None, wfix=None, uvscale=1.0, minoff=None, smooth=0, hem=None, top=None, tuck=None):
+    def helper(self, name, group, keep, mat, offset=.08, flare=None, stretch=None, cover_fn=None, wfix=None, uvscale=1.0, minoff=None, smooth=0, hem=None, top=None, tuck=None, drape=0):
         """keep(P, dom, idx) -> bool per vertex: faces with all vertices kept are used."""
-        V, Wb = self.V.copy(), self.Wb
+        V, Wb = (self.Vd if group == 'body' else self.V).copy(), self.Wb
         faces = self.groups[group]
         vs = np.array(sorted({v for fv, ft in faces for v in fv}))
         kv = np.zeros(len(V), bool)
@@ -112,7 +138,15 @@ class Kit:
             P[used] = stretch(P[used])
         nrm = smooth_normals(P, [f for f, _ in fl])
         off = offset(P[used]) if callable(offset) else offset
-        P[used] = P[used] + nrm[used] * (off[:, None] if np.ndim(off) else off)
+        if group == 'body':
+            # cloth = the spatially softened body pushed out by the ease of the garment
+            R, Rn = self.soft_body()
+            P[used] = R[used] + Rn[used] * (off[:, None] if np.ndim(off) else off)
+            if hem is not None or top is not None:
+                P[used, 1] = np.clip(P[used, 1], -1e9 if hem is None else hem, 1e9 if top is None else top)
+            smooth = min(smooth, 3)
+        else:
+            P[used] = P[used] + nrm[used] * (off[:, None] if np.ndim(off) else off)
         if smooth:
             # relax anatomy out of the cloth: Laplacian smoothing over the garment's own mesh
             nb = {}
@@ -147,12 +181,34 @@ class Kit:
             h = ((P[used] - R[used]) * Rn[used]).sum(1)
             P[used] = P[used] + Rn[used] * np.maximum(0, mo - h)[:, None]
             bn = np.zeros_like(P); bn[self.body_arr] = self.body_nrm
-            h2 = ((P[used] - self.V[used]) * bn[used]).sum(1)
-            P[used] = P[used] + bn[used] * np.maximum(0, .035 - h2)[:, None]
+            h2 = ((P[used] - self.Vd[used]) * bn[used]).sum(1)
+            P[used] = P[used] + bn[used] * np.maximum(0, .04 - h2)[:, None]
+            if drape:
+                # cloth bridges hollows and rounds off peaks: free smoothing, then pushed back out of the skin
+                from scipy.sparse import csr_matrix
+                nb = {}
+                ec = {}
+                for fv, _ in fl:
+                    n = len(fv)
+                    for k in range(n):
+                        nb.setdefault(fv[k], set()).update((fv[(k + 1) % n], fv[k - 1]))
+                        e = tuple(sorted((fv[k], fv[(k + 1) % n]))); ec[e] = ec.get(e, 0) + 1
+                border = {v for e, c in ec.items() if c == 1 for v in e}
+                ids = np.array([v for v in used if v not in border])
+                nbl = [np.array(sorted(nb[v])) for v in ids]
+                rows = np.concatenate([[i] * len(n) for i, n in enumerate(nbl)]); cols = np.concatenate(nbl)
+                A = csr_matrix((np.concatenate([np.full(len(n), 1 / len(n)) for n in nbl]), (rows, cols)), shape=(len(ids), len(P)))
+                for _ in range(drape):
+                    for _ in range(6):
+                        P[ids] = P[ids] + .5 * (A @ P - P[ids])
+                    d, nn = self.body_tree.query(P[used])
+                    Bp = self.Vd[self.body_arr[nn]]; Bn = self.body_nrm[nn]
+                    h = ((P[used] - Bp) * Bn).sum(1)
+                    P[used] = P[used] + Bn * np.maximum(0, mo * .7 - h)[:, None]
         else:
             for _ in range(3):
                 d, nn = self.body_tree.query(P[used], k=4)
-                Bp = self.V[self.body_arr[nn]]; Bn = self.body_nrm[nn]
+                Bp = self.Vd[self.body_arr[nn]]; Bn = self.body_nrm[nn]
                 h = ((P[used][:, None, :] - Bp) * Bn).sum(2)
                 ok = (h > -.35) & (d < .6)
                 need = np.where(ok, np.maximum(0, mo - h), 0)
@@ -163,7 +219,7 @@ class Kit:
             sel = used[P[used, 1] > ty]
             if len(sel):
                 d, nn = self.body_tree.query(P[sel])
-                Bp = self.V[self.body_arr[nn]]; Bn = self.body_nrm[nn]
+                Bp = self.Vd[self.body_arr[nn]]; Bn = self.body_nrm[nn]
                 h = ((P[sel] - Bp) * Bn).sum(1)
                 lim = tmax + (h - tmax) * smoothstep(ty + .9, ty, P[sel, 1]) * 0
                 k = smoothstep(ty, ty + .5, P[sel, 1])
@@ -221,26 +277,56 @@ class Kit:
                 self.cover[v] |= b
         self.pieces.append(pc)
 
-    def soft_body(self, iters=30):
+    def buttons(self, name, pts, mat, off, r=.085, t=.035, cover=False):
+        """small discs sitting on the front of a garment; pts = [(x, y)] in MakeHuman units."""
+        R, Rn = self.soft_body()
+        ba = self.body_arr; Pb = R[ba]
+        pos, nrm, idx, W = [], [], [], []
+        seg = 14
+        for x0, y0 in pts:
+            m = (np.abs(Pb[:, 1] - y0) < .18) & (np.abs(Pb[:, 0] - x0) < .18)
+            if not m.any():
+                continue
+            j = np.where(m)[0][np.argmax(Pb[m, 2])]
+            vi = ba[j]
+            n = Rn[vi] / np.linalg.norm(Rn[vi])
+            c = R[vi] + n * (off(R[vi:vi + 1])[0] if callable(off) else off)
+            a = np.cross(n, [0, 1, 0]); a /= np.linalg.norm(a); b = np.cross(n, a)
+            base = len(pos)
+            # front cap (domed), rim
+            pos.append(c + n * t); nrm.append(n)
+            for k in range(seg):
+                ang = 2 * np.pi * k / seg
+                d = a * np.cos(ang) + b * np.sin(ang)
+                pos.append(c + d * r + n * t * .55); nrm.append(n * .7 + d * .3)
+                pos.append(c + d * r * 1.02); nrm.append(d)
+            for k in range(seg):
+                i0 = base + 1 + 2 * k; i1 = base + 1 + 2 * ((k + 1) % seg)
+                idx += [base, i0, i1, i0, i0 + 1, i1 + 1, i0, i1 + 1, i1]
+            W += [self.Wb[vi]] * (1 + 2 * seg)
+        P = np.array(pos); Nn = np.array(nrm); Nn /= np.linalg.norm(Nn, axis=1, keepdims=True)
+        self.pieces.append(Piece(name, P, Nn, np.zeros((len(P), 2)), np.array(idx, np.uint32), np.array(W), mat))
+
+    def soft_body(self, radius=.75):
+        """the body low-passed in space (not by mesh topology): every point is the gaussian mean of the
+        skin within ~5 cm, so small features (nipples, navel, ribs) vanish whatever the mesh density."""
         if getattr(self, '_soft', None) is not None:
             return self._soft
-        V = self.V.copy()
+        V = self.Vd.copy()
+        ba = self.body_arr
+        Pb = self.Vd[ba]
+        tree = cKDTree(Pb)
+        nb = tree.query_ball_point(Pb, radius)
+        out = np.empty_like(Pb)
+        for i, lst in enumerate(nb):
+            q = Pb[lst]; w = np.exp(-((q - Pb[i]) ** 2).sum(1) / (radius * radius * .5))
+            out[i] = (q * w[:, None]).sum(0) / w.sum()
+        # blurring pulls convex areas in; put the mean surface back out to the skin level
+        n0 = self.body_nrm
+        d = ((Pb - out) * n0).sum(1)
+        out = out + n0 * np.clip(d, 0, .12)[:, None] * .5  # only gentle: big forms back, small bumps stay gone
+        V[ba] = out
         faces = [fv for fv, ft in self.groups['body']]
-        nb = {}
-        for fv in faces:
-            n = len(fv)
-            for k in range(n):
-                nb.setdefault(fv[k], set()).update((fv[(k + 1) % n], fv[k - 1]))
-        ids = np.array(sorted(nb)); nbl = [np.array(sorted(nb[v])) for v in ids]
-        # sparse mean operator
-        rows = np.concatenate([[i] * len(n) for i, n in enumerate(nbl)]); cols = np.concatenate(nbl)
-        from scipy.sparse import csr_matrix
-        A = csr_matrix((np.concatenate([np.full(len(n), 1 / len(n)) for n in nbl]), (rows, cols)), shape=(len(ids), len(V)))
-        for _ in range(iters):  # Taubin: smooth without shrinking
-            m = A @ V
-            V[ids] = V[ids] + .5 * (m - V[ids])
-            m = A @ V
-            V[ids] = V[ids] - .53 * (m - V[ids])
         self._soft = (V, smooth_normals(V, faces))
         return self._soft
 

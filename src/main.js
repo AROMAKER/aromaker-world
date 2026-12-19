@@ -692,6 +692,8 @@ function turnToPlayer(o, p, dt) {
   p.root.position.set(o.pos.x, o.pos.y || 0, o.pos.z);
   let want = o.face || 0; if (player && player.g.parent === p.root.parent) { const dx = player.g.position.x - o.pos.x, dz = player.g.position.z - o.pos.z; if (dx * dx + dz * dz < 30) want = Math.atan2(dx, dz); }
   let d = want - p.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); p.root.rotation.y += d * Math.min(1, dt * 3);
+  // a nod hello when the player walks up (once per approach)
+  const near = want !== (o.face || 0); if (near && !o.greeted && Math.abs(d) < .5) { o.greeted = true; p.play('agree'); } if (!near) o.greeted = false;
 }
 function updateOutfits(dt) {
   for (const o of OUTFITS) { if (!o.g.parent || o.g.parent !== sceneOf(cur)) continue;

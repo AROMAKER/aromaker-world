@@ -56,8 +56,18 @@ function bodyIndex(kit, worn) {
 
 // fabric: a fine woven micro-normal, procedural, so plain colours read as cloth up close
 const FABRIC = { wool: [.9, 1.0, .0], silk: [.32, .55, .6], cotton: [.85, .7, .0], leather: [.42, .4, .0], satin: [.28, .9, .5] };
+let WEAVE = null;
+function weave() { // a twill weave as a tiny tangent-space normal map
+  if (WEAVE) return WEAVE;
+  const N = 64, d = new Uint8Array(N * N * 4), h = (x, y) => { const u = ((x + y) % 8 + 8) % 8, v = ((x - y) % 8 + 8) % 8; return Math.sin(u / 8 * Math.PI) * .7 + Math.sin(v / 8 * Math.PI) * .3 + ((x * 7 + y * 13) % 5) * .03; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const dx = h(x + 1, y) - h(x - 1, y), dy = h(x, y + 1) - h(x, y - 1); const l = Math.hypot(dx, dy, 1); const i = (y * N + x) * 4; d[i] = (-dx / l * .5 + .5) * 255; d[i + 1] = (-dy / l * .5 + .5) * 255; d[i + 2] = (1 / l * .5 + .5) * 255; d[i + 3] = 255; }
+  WEAVE = new THREE.DataTexture(d, N, N); WEAVE.wrapS = WEAVE.wrapT = THREE.RepeatWrapping; WEAVE.generateMipmaps = true; WEAVE.minFilter = THREE.LinearMipmapLinearFilter; WEAVE.magFilter = THREE.LinearFilter; WEAVE.anisotropy = 4; WEAVE.needsUpdate = true;
+  return WEAVE;
+}
+const SKIRTS = new Set(['coat_skirt', 'skirt_pencil', 'gown']);
 function clothMat(base, color, kind = 'wool', opt = {}) {
   const m = new THREE.MeshStandardMaterial({ color, roughness: opt.rough ?? FABRIC[kind][0], metalness: 0, side: THREE.DoubleSide });
+  if (kind !== 'satin' && kind !== 'leather') { const t = weave().clone(); t.needsUpdate = true; const r = opt.skirt ? 30 : 260; t.repeat.set(r, r * (opt.skirt ? 1.2 : 1)); m.normalMap = t; const k = kind === 'wool' ? .5 : kind === 'cotton' ? .38 : .18; m.normalScale.set(k, k); }
   const amp = FABRIC[kind][1], sheen = FABRIC[kind][2];
   m.onBeforeCompile = (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
@@ -76,6 +86,7 @@ function suitMat(src, color) {
   m.customProgramCacheKey = () => 'suit'; return m;
 }
 const SKIN_T = {};
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _z = new THREE.Vector3(0, 0, 1);
 export async function preloadSkins(kit, names) {
   await Promise.all(names.map((n) => new Promise((res) => { const t = skinTex(kit, n); if (!t || t.image) return res(); const iv = setInterval(() => { if (t.image) { clearInterval(iv); res(); } }, 30); setTimeout(() => { clearInterval(iv); res(); }, 8000); })));
 }
@@ -112,6 +123,16 @@ export function makePerson(kit, outfit) {
     if (P.actions.run) P.actions.run.timeScale = THREE.MathUtils.clamp(v / 3.6, .7, 1.4);
     if (P.gesture) { P.gestureT -= dt; if (P.gestureT <= 0) P.gesture = null; }
     mixer.update(dt);
+    if (P.w.walk > .08 && P.bones.Hips && P.bones.LeftFoot) {
+      P.model.updateMatrixWorld(true);
+      P.bones.LeftFoot.getWorldPosition(_a); P.bones.RightFoot.getWorldPosition(_b);
+      const s = THREE.MathUtils.clamp((_b.y - _a.y) / (.06 * (P.root.scale.y || 1)), -1, 1) * P.w.walk; // + : left foot planted
+      const fem = kit.id === 'f' ? 1 : .45;
+      P.bones.Hips.position.x += s * 2.2 * fem;
+      P.bones.Hips.quaternion.multiply(_q.setFromAxisAngle(_z, -s * .07 * fem));
+      if (P.bones.Spine1) P.bones.Spine1.quaternion.multiply(_q.setFromAxisAngle(_z, s * .05 * fem));
+      if (kit.id === 'f') for (const [k, sg] of [['LeftArm', 1], ['RightArm', -1]]) if (P.bones[k]) P.bones[k].quaternion.premultiply(_q.setFromAxisAngle(_z, -sg * .12 * P.w.walk));
+    }
     if (P.post) P.post(dt);
   };
   applyOutfit(P, outfit);
@@ -129,9 +150,10 @@ function applyOutfit(P, o) {
     if (wear[n] !== undefined) {
       const spec = Array.isArray(wear[n]) ? wear[n] : [wear[n]];
       const hex = spec[0], kind = spec[1] || 'wool', key = n + hex + kind + (spec[2] ?? '');
+      if (kind === 'own') { m.material = kit.pieces[n].material; continue; }
       if (kind === 'suit') { let mm = kit.mats.get(key); if (!mm) { mm = suitMat(kit.pieces[n].material, new THREE.Color(hex)); kit.mats.set(key, mm); } m.material = mm; continue; }
       if (n.startsWith('shoes')) { let mm = kit.mats.get(key); if (!mm) { mm = kit.pieces[n].material.clone(); mm.color = new THREE.Color(hex); if (spec[2] !== undefined) mm.roughness = spec[2]; kit.mats.set(key, mm); } m.material = mm; continue; }
-      let mm = kit.mats.get(key); if (!mm) { mm = clothMat(kit.pieces[n].material, new THREE.Color(hex), kind, { rough: spec[2] }); kit.mats.set(key, mm); }
+      let mm = kit.mats.get(key); if (!mm) { mm = clothMat(kit.pieces[n].material, new THREE.Color(hex), kind, { rough: spec[2], skirt: SKIRTS.has(n) }); kit.mats.set(key, mm); }
       m.material = mm;
     }
   }
