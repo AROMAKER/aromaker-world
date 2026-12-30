@@ -4,7 +4,7 @@ function openGenesis() {
   document.exitPointerLock?.();
   const dialog = document.createElement('dialog');
   dialog.style.cssText = 'margin:auto;width:94vw;height:90dvh;border:0;padding:0;border-radius:18px;background:#f6f3eb';
-  dialog.innerHTML = '<button style="position:absolute;right:8px;top:6px;background:#234d43;color:white;border-radius:15px;padding:6px 12px">返回倫敦 ×</button><iframe title="創世部落" style="width:100%;height:calc(100% - 42px);margin-top:42px;border:0" src="./tribe.html"></iframe>';
+  dialog.innerHTML = '<button style="position:absolute;right:8px;top:6px;background:#234d43;color:white;border-radius:15px;padding:6px 12px">返回倫敦 ×</button><iframe title="創世部落" style="width:100%;height:calc(100% - 42px);margin-top:42px;border:0" src="./tribe"></iframe>';
   document.body.appendChild(dialog);
   const frame = dialog.querySelector('iframe');
   const receive = e => {

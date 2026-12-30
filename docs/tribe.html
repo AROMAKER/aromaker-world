@@ -3,6 +3,7 @@
 *{box-sizing:border-box}body{margin:auto;max-width:1220px;padding:0 4% 40px;background:#f6f3eb;color:#233d38;font:15px/1.65 system-ui,sans-serif}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{padding:23px 0;border-bottom:1px solid #c8cec4}strong{font: bold 21px Georgia;letter-spacing:4px}small,em{color:#677872;font:13px system-ui}button,input,select{font:inherit;color:inherit;padding:9px 15px;border:1px solid #d0d6cb;border-radius:10px;background:#fffdf7;cursor:pointer;max-width:100%}button:hover{border-color:#9d6845;background:#ffefda}.on{color:white;background:#24564c}.on:hover{background:#367366}h1,h2{font-family:Georgia,serif;letter-spacing:1px;margin:0}h1{font-size:34px}h2{font-size:21px}nav{margin:26px 0 18px}.grid{display:grid;grid-template-columns:2.1fr 1fr;gap:18px}section,aside{background:#fffef9;padding:22px;border:1px solid #e3dfd5;border-radius:18px;min-width:0;overflow-wrap:anywhere}#scene{position:relative;overflow:hidden;border-radius:18px;background:#cee0d5}svg{display:block;width:100%}#pins button{position:absolute;width:max-content;max-width:92px;overflow-wrap:anywhere;transform:translate(-50%,-100%);padding:4px 10px;box-shadow:0 5px 10px #243d3633;font:bold 15px Georgia}#pins button:after{content:"";position:absolute;top:100%;left:44%;border:6px solid transparent;border-top-color:#fffdf7}#pins .on:after{border-top-color:#24564c}#tabs{display:flex;gap:7px;margin:16px 0;overflow:auto}#tabs button{white-space:nowrap;flex:1}p{margin:12px 0}.line{border-top:1px solid #e6e5dc;padding:12px 0}.badge{background:#f5e8d8;border-radius:20px;padding:4px 10px;color:#915936;font-size:13px}form{display:flex;gap:7px;flex-wrap:wrap;margin:14px 0}input{min-width:105px;flex:1}#feed{max-height:360px;overflow:auto}aside{align-self:start}footer{margin-top:16px;color:#64776e;font-size:13px}progress{accent-color:#b27557;width:100%}@media(max-width:820px){.grid{display:block}aside{margin-top:16px}button{padding:8px 10px}#pins button{font-size:12px;padding:3px 6px}section,aside{padding:15px}h1{font-size:28px}strong{font-size:17px}nav{margin:14px 0}}
 </style>
 <header><strong>AROMAKER</strong><small>G E N E S I S　 /　倫敦部落</small></header>
+<div class="row" style="margin-top:14px"><small id="mode"></small><a id="switch" href="/tribe" style="color:#24564c">前往雲端部落</a></div>
 <nav><div><small id="stats"></small><h1>泰晤士河畔</h1></div><div><button id="play">▷ 自動生活</button> <button onclick="advance(1)">過一天</button> <button class="on" onclick="advance(7)">＋ 一週</button></div></nav>
 <div class="grid"><main><div id="scene"><svg viewBox="0 0 760 365" aria-label="倫敦河岸的鐘樓、住宅、香氛店與公園"><defs>
 <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#aecfce"/><stop offset="1" stop-color="#ffe3bb"/></linearGradient>
@@ -18,16 +19,37 @@
 </svg><div id="pins"></div></div>
 <div id="tabs"></div><section id="panel"></section></main><aside><h2>部落日誌</h2><p><small>居民的相遇、選擇與共同回憶</small></p><div id="feed"></div><div id="people"></div></aside></div>
 <footer id="status">本機規則模擬 · 30 天為一個模擬年 · 只在頁面開啟時運作 · 自動儲存在此瀏覽器</footer>
+<script id="snapshot" type="application/json">null</script>
 <script>
 const $=id=>document.getElementById(id), key='aromaker-tribe-v1', roles={lab:'香氛研發',mar:'行銷',ops:'營運',mkt:'市場分析',vid:'影音',cs:'客服',fin:'財務'}, names=['河音','小葵','青禾','晴川','琥珀','雨杏'], traits=['細膩','好奇','沉穩','熱情']
 $('trees').innerHTML=[9,205,238,281,482,511,567,602,750].map((x,i)=>'<use href="#tree" x="'+x+'" y="'+(253+i%3*14)+'"/>').join('')
 function person(name,role,trait,age=26,parents=[]){return {name,role,trait,age,parents,mood:72,mem:[],wish:Math.random(),bond:0,partner:null}}
 let s={day:0,p:[person('Rosa','lab',0),person('Olivier','lab',1,31),person('Ivy','mar',3),person('Noah','ops',2)],events:[[0,'河岸的香氛店開張了，四位居民在花園交換了各自喜歡的氣味。']],jobs:[]}
-try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
-let tab=location.hash==="#company"?2:0,focusId=0,timer,choices=['居民','家庭','AI 公司','我的大腦','議會與經濟']
+const cloud=JSON.parse($('snapshot').textContent)
+if(cloud){
+ s=cloud.state
+ $('play').parentElement.hidden=true
+ $('mode').textContent='雲端共用世界 · 每小時過一天 · 最近推進 '+new Date(cloud.last_cron*1000).toLocaleString('zh-TW')
+ $('switch').href='/tribe?local=1'
+ $('switch').textContent='開啟我的本機部落'
+ $('status').textContent='共用世界由 Cloudflare 全天運作，關閉網頁後仍會推進。私人對話與任務留在本機部落。'
+ if(!location.search)setTimeout(()=>location.reload(),Math.max(60000,Math.min(3900000,cloud.due*1000-Date.now()+320000)))
+ try{
+  const last=Number(localStorage.getItem('londonSeenDay')??s.day)
+  if(parent!==window){
+   for(const [i,a] of s.p.entries())if(a.married>last&&a.partner>i)parent.postMessage({type:'genesis-wedding',couple:[a.name,s.p[a.partner].name]},location.origin)
+   localStorage.setItem('londonSeenDay',s.day)
+  }
+ }catch{}
+}else{
+ $('mode').textContent='本機部落 · 僅此裝置'
+ try{s=JSON.parse(localStorage.getItem(key))||s}catch{}
+}
+let tab=cloud&&location.search.includes('before=')?2:location.hash==="#company"?2:0,focusId=0,timer,choices=['居民','家庭','AI 公司','我的大腦','議會與經濟']
+if(cloud){choices[2]='部落史冊';choices[3]='匯出筆記'}
 const p=s.p,esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'),name=i=>esc(p[i].name), adult=a=>a.age>=18
 function log(msg,...actors){let e=[s.day,msg];s.events.unshift(e);s.events.length=Math.min(150,s.events.length);for(let a of actors){a.mem.unshift(e);a.mem.length=Math.min(a.mem.length,20)}}
-function relatives(a){return new Set(a.parents.flatMap(i=>[i,...relatives(p[i])]))}
+function relatives(a){const seen=new Set(),todo=[...a.parents];while(todo.length){const n=todo.pop();if(!seen.has(n)){seen.add(n);todo.push(...p[n].parents)}}return seen}
 function allowed(i,j){let a=p[i],b=p[j],x=relatives(a),y=relatives(b);return i!==j&&adult(a)&&adult(b)&&!x.has(j)&&!y.has(i)&&![...x].some(k=>y.has(k))}
 
 function initLife(a){
@@ -149,7 +171,7 @@ function submitForm(e){e.preventDefault();let f=new FormData(e.target),t=f.get('
  render()}
 function form(add){return '<form onsubmit="submitForm(event)"><input required name="title" maxlength="'+(add?14:80)+'" placeholder="'+(add?'新居民名字':'任務名稱，例如雨後倫敦試香會')+'"><select name="role">'+Object.entries(roles).map(([v,t])=>'<option value="'+v+'">'+t+'</option>').join('')+'</select><button class="on">'+(add?'加入部落':'模擬派工')+'</button></form>'}
 function render(){
- try{localStorage.setItem(key,JSON.stringify(s))}catch{$('status').textContent='瀏覽器無法儲存，本次進度只留在記憶體。'}
+ if(!cloud)try{localStorage.setItem(key,JSON.stringify(s))}catch{$('status').textContent='瀏覽器無法儲存，本次進度只留在記憶體。'}
  let families=p.filter((a,i)=>a.married&&a.partner>i),a=p[focusId]
  $('stats').textContent='第 '+s.day+' 天　·　'+p.length+' 位居民　·　'+families.length+' 個家庭'
  $('tabs').innerHTML=choices.map((v,i)=>button(v,'go('+i+')',tab===i)).join('')
@@ -161,9 +183,11 @@ function render(){
  if(tab===0)html+='<p>願望　'+esc(a.goal)+'<br>存款 '+a.coins+' G　技能 '+a.skill+'　'+(a.home?'河畔公寓':'')+(a.shop?' · 自營事業':'')+'</p><details '+(a.chat.length?'open':'')+'><summary>與 '+name(focusId)+' 聊天 · 本機模擬</summary>'+a.chat.slice(-3).map(([q,r])=>line('你　'+esc(q)+'<br>'+name(focusId)+'　'+esc(r))).join('')+'<form onsubmit="talk(event)"><input required name="q" maxlength="90" placeholder="你的夢想是什麼？"><button>說話</button>'+(adult(a)&&window.LanguageModel?'<button value="ai">本機 AI 對話</button>':'')+'</form></details>'
  if(tab===4)html='<h2>部落議會 · 公庫 '+s.treasury+' G</h2><p>每週由成年居民表決。教育提升技能，補助增加存款。工作收入、買房與創業皆使用虛擬幣。</p>'+events(s.votes.slice(0,2))+p.map((a,i)=>line(name(i)+' · '+a.coins+' G　'+(a.home?'已購屋 ':'')+(a.shop?'已創業 ':'')+(adult(a)?roles[a.role]:'學習中'))).join('')
  if(tab===1)html='<h2>河岸家庭</h2><p>相遇後，雙方都有意願才會交往、結婚或共同育兒。</p>'+p.map((v,i)=>v.partner>i?line('<b>'+name(i)+' ♡ '+name(v.partner)+'</b>　'+(v.married?'第 '+v.married+' 天結婚':'交往中')+(v.child?'<p>孩子　'+button(name(v.child),'go(0,'+v.child+')')+'</p>':'')):'').join('')+(!p.some(v=>v.partner!==null)?'目前還沒有人交往，試試讓時間過一週。':'')
- if(tab===2)html='<h2>香意國際 AI 公司</h2>'+form(false)+'<small>優先交給指定部門，缺人時依心情調度。每天推進一個步驟，僅模擬流程。</small>'+s.jobs.map((j,index)=>line('<b>'+esc(j.title)+'</b> · '+(j.step===3?'待人工審閱':'進行中')+'<br>'+j.team.map((i,k)=>(k<j.step?'✓ ':'○ ')+name(i)+' '+stages[k]).join(' → ')+(j.step===3?'<p>'+button(location.hash==='#company'?'送到下方草稿區':'查看公司草稿','sendWork('+index+')')+'</p><textarea hidden style="width:100%" rows="4" id="draft'+index+'"></textarea>':''))).reverse().join('')
+ if(tab===2&&cloud)html='<h2>部落史冊</h2><p>雲端保存的歷史事件，每頁最多十次更新。</p>'+events(cloud.history)+(cloud.older?'<a href="/tribe?before='+cloud.older+'">查看更早紀錄</a>　':'')+'<a href="/tribe">回到今天</a>'
+ if(tab===2&&!cloud)html='<h2>香意國際 AI 公司</h2>'+form(false)+'<small>優先交給指定部門，缺人時依心情調度。每天推進一個步驟，僅模擬流程。</small>'+s.jobs.map((j,index)=>line('<b>'+esc(j.title)+'</b> · '+(j.step===3?'待人工審閱':'進行中')+'<br>'+j.team.map((i,k)=>(k<j.step?'✓ ':'○ ')+name(i)+' '+stages[k]).join(' → ')+(j.step===3?'<p>'+button(location.hash==='#company'?'送到下方草稿區':'查看公司草稿','sendWork('+index+')')+'</p><textarea hidden style="width:100%" rows="4" id="draft'+index+'"></textarea>':''))).reverse().join('')
  if(tab===3)html='<h2>我的大腦 · 靈感收件匣</h2><p>選一段回憶，下載成私人 Markdown 筆記。只包含你選的那一筆。</p>'+s.events.map(([d,t],i)=>line(esc(t)+'　'+button('存成筆記','note('+i+')'))).join('')
  $('panel').innerHTML=html
+ if(cloud)$('panel').querySelectorAll('form,details').forEach(el=>el.remove())
 }
 function note(i){pause();let [d,t]=s.events[i],link=document.createElement('a');link.href=URL.createObjectURL(new Blob(['# Agent 部落 · 模擬紀錄\n- 日期：'+new Date().toISOString().slice(0,10)+'（模擬第 '+d+' 天）\n- 想法：'+t.replace(/[^\p{L}\p{N} ，。！？「」]/gu,' ')+'\n- 想解決的問題：\n- 對誰有價值：\n- 最小驗證方式：\n- 狀態：待整理\n'],{type:'text/plain'}));link.download='tribe-'+Date.now()+'.md';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)}
 document.addEventListener('focusin',e=>{if(e.target.closest('form'))pause()})

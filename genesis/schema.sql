@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS villages(
+ id TEXT PRIMARY KEY, state TEXT NOT NULL, revision INTEGER NOT NULL DEFAULT 1,
+ due INTEGER NOT NULL, updated INTEGER NOT NULL, last_cron INTEGER DEFAULT 0,
+ journal TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS due_time ON villages(due);
+CREATE TABLE IF NOT EXISTS memories(
+ id TEXT NOT NULL, revision INTEGER NOT NULL, day INTEGER NOT NULL, entries TEXT NOT NULL,
+ PRIMARY KEY(id,revision)
+);
+CREATE TRIGGER IF NOT EXISTS record_day AFTER UPDATE ON villages WHEN NEW.journal!='[]'
+BEGIN
+ INSERT INTO memories VALUES(NEW.id,NEW.revision,json_extract(NEW.state,'$.day'),NEW.journal);
+END;
+CREATE TABLE IF NOT EXISTS heartbeat(id INTEGER PRIMARY KEY,ran INTEGER NOT NULL,runs INTEGER NOT NULL);
