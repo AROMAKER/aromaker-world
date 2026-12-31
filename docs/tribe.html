@@ -4,7 +4,7 @@
 @media(max-width:540px){#tabs{flex-wrap:wrap}#tabs button{flex:auto;padding:7px;font-size:13px}}
 
 main{min-width:0}#stage{background:#fcfaf3;border-radius:18px;overflow:hidden;border:1px solid #ddd9cb}
-#scene{border-radius:0}#scene svg{width:100%}
+#scene{border-radius:0}#scene>svg{width:100%}
 #who,#times{display:flex;gap:5px;flex-wrap:wrap}
 #who{margin-bottom:12px}
 #who button,#times button{padding:6px 12px;font-size:14px}
@@ -15,17 +15,14 @@ main{min-width:0}#stage{background:#fcfaf3;border-radius:18px;overflow:hidden;bo
 #life{padding:14px 16px}
 #life p{margin:0 0 8px}
 #life small{display:block;margin:0 0 12px}
-.breathe,.arm,.steam,.float{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 3.2s ease-in-out infinite alternate}
-.arm{animation:stir 2.3s ease-in-out infinite alternate;transform-origin:8% 20%}
-.steam{animation:steam 3s ease-out infinite}
-.float{animation:drift 6s ease-in-out infinite alternate}
-.person{cursor:pointer;outline-offset:-1px}
-.person:hover .tag,.person:focus .tag{fill:#90562c}
-@keyframes breathe{to{transform:translateY(-2px) rotate(1.6deg)}}
-@keyframes stir{to{transform:rotate(-24deg)}}
-@keyframes steam{0%{opacity:0}40%{opacity:.8}100%{transform:translateY(-27px);opacity:0}}
-@keyframes drift{to{transform:translateX(33px)}}
-@media(prefers-reduced-motion:reduce){.breathe,.arm,.steam,.float{animation:none}}
+#who{gap:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:3px}
+#who button{display:flex;align-items:center;justify-content:center;gap:9px;flex:1;min-width:max-content;font:17px Georgia,serif;padding:6px 14px;border-radius:14px}
+.portrait{background:linear-gradient(#e5c99e,#fff6e5);border-radius:50%;width:52px;height:52px}
+#who .on .portrait{outline:2px solid #eac794}
+#here button{background:#ffffff14;color:#ffedd4;border-color:#fff5;font-size:13px;padding:4px 10px;margin-left:auto;white-space:nowrap}
+#here small{margin-left:5px}
+.person{cursor:pointer}.person:is(:focus,:hover) .tag{fill:#945e38}
+@media(max-width:620px){#who button{flex-direction:column;padding:6px 9px;gap:4px;font-size:15px}#who .portrait{width:49px;height:49px}#who{gap:5px}#here{gap:4px}#here small{font-size:11px}#here button{padding:4px 7px}}
 @media(max-width:540px){header{padding:12px 0}#times button,#who button{padding:6px 8px;font-size:13px}#here,#life{padding:11px}#here b{font-size:16px}#here small{font-size:12px}#mode{font-size:12px}nav{margin:10px 0}h1{font-size:24px}}
 </style>
 <header><strong>AROMAKER</strong><small>G E N E S I S　 /　倫敦部落</small></header>
@@ -34,24 +31,12 @@ main{min-width:0}#stage{background:#fcfaf3;border-radius:18px;overflow:hidden;bo
 <div class="grid"><main><div id="who" aria-label="選擇要跟隨的居民"></div>
 <div id="stage"><div id="here"></div><div id="scene"></div>
 <div id="life"><p id="doing"></p><small id="address"></small><div id="times"></div></div></div>
-<template id="riverside"><svg viewBox="0 0 760 365" aria-label="倫敦河岸的鐘樓、住宅、香氛店與公園"><defs>
-<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#aecfce"/><stop offset="1" stop-color="#ffe3bb"/></linearGradient>
-<g id="house"><path fill="#463f40" d="M-5 0L8 -26H79L92 0Z"/><path fill="#754f43" d="M11 -19v-20h10v20"/><path fill="currentColor" d="M0 0H87V115H0Z"/><path stroke="#f9dfb8" stroke-width="5" d="M0 4H87M0 68H87"/><path stroke="#354948" stroke-width="13" stroke-dasharray="14 10" d="M13 25H76M13 50H76"/><path fill="#264943" d="M6 75h75v40H6z"/><path stroke="#eacc94" stroke-width="22" stroke-dasharray="19 30" d="M10 94H78"/><path stroke="#ebad81" stroke-width="9" d="M3 78H84"/></g>
-<g id="tree"><path stroke="#5f503c" stroke-width="6" d="M0 0v-65"/><ellipse cy="-60" rx="26" ry="43" fill="#326356"/><ellipse cy="-69" cx="-7" rx="19" ry="33" fill="#779767"/></g></defs>
-<path fill="url(#sky)" d="M0 0H760V260H0Z"/><circle cx="585" cy="73" r="41" fill="#fff2ca"/>
-<path d="M0 188V89h53v46h32v-28h56v21h67v-31h81v54h38V86h48v35h46V98h33v37h70V93h45v25h86V92h105v123Z" fill="#869f98" opacity=".56"/>
-<g fill="#b58155"><path d="M167 201V80h42v121Z"/><path fill="#38504c" d="M161 80l14-27 13-46 12 46 15 27Z"/><circle cx="188" cy="104" r="16" fill="#ffebbe"/><path stroke="#56483c" stroke-width="3" fill="none" d="M188 93v11l9 4M173 130v62m10-62v62m10-62v62m10-62v62"/></g>
-<path fill="#659b9a" d="M0 186H760V365H0Z"/><path stroke="#b6d7c9" stroke-width="3" stroke-dasharray="45 14 12 42" d="M0 209H760M32 228H723M0 329H650M82 348H745"/>
-<path fill="#8da471" d="M0 227Q220 248 380 230T760 218V305Q460 290 305 311T0 293Z"/><path stroke="#ebcc99" stroke-width="21" fill="none" d="M0 270Q180 310 400 271T760 277"/>
-<use href="#house" x="17" y="132" color="#b76a4e"/><use href="#house" x="107" y="132" color="#daaa76"/><use href="#house" x="301" y="125" color="#d49a74"/><use href="#house" x="390" y="125" color="#ad6551"/><use href="#house" x="612" y="133" color="#dfb582"/><use href="#house" x="701" y="133" color="#c08269"/>
-<g id="trees"></g><path fill="#394d4a" d="M220 341h104l-13 11h-81Z"/><path fill="#f7dcaa" d="M239 339v-13h46v13Z"/><path stroke="#394d4a" fill="none" stroke-width="2" d="M395 40q8-3 14 5q6-9 15-9m-62 24q9-3 15 4q6-8 14-7"/>
-</svg></template>
+
 <div id="tabs"></div><section id="panel"></section></main><aside><h2>部落日誌</h2><p><small>居民的相遇、選擇與共同回憶</small></p><div id="feed"></div><div id="people"></div></aside></div>
 <footer id="status">本機規則模擬 · 30 天為一個模擬年 · 只在頁面開啟時運作 · 自動儲存在此瀏覽器</footer>
 <script id="snapshot" type="application/json">null</script>
 <script>
 const $=id=>document.getElementById(id), key='aromaker-tribe-v1', roles={lab:'香氛研發',mar:'行銷',ops:'營運',mkt:'市場分析',vid:'影音',cs:'客服',fin:'財務'}, names=['河音','小葵','青禾','晴川','琥珀','雨杏'], traits=['細膩','好奇','沉穩','熱情']
-$('riverside').content.querySelector('#trees').innerHTML=[9,205,238,281,482,511,567,602,750].map((x,i)=>'<use href="#tree" x="'+x+'" y="'+(253+i%3*14)+'"/>').join('')
 function person(name,role,trait,age=26,parents=[]){return {name,role,trait,age,parents,mood:72,mem:[],wish:Math.random(),bond:0,partner:null}}
 let s={day:0,p:[person('Rosa','lab',0),person('Olivier','lab',1,31),person('Ivy','mar',3),person('Noah','ops',2)],events:[[0,'河岸的香氛店開張了，四位居民在花園交換了各自喜歡的氣味。']],jobs:[]}
 const cloud=JSON.parse($('snapshot').textContent)
@@ -219,70 +204,59 @@ function routine(i,t){
  const address=(p[home].home||(p[home].married&&p[p[home].partner]?.home)?'河畔公寓':'河岸小屋')+' '+(101+home)+' 號'
  const place=t===0||t===3?'home'+home:t===2||s.day%7===0&&s.day>0?'park':!adult(a)?'school':a.role==='lab'?'lab':'office'
  let title=({park:'泰晤士河畔公園',school:'河畔學堂',lab:'香氛研發室',office:'香意國際辦公室'})[place]||address
- let action=place==='park'?'沿著河岸散步':place==='school'?'在學堂讀書':place==='lab'?'調配香水試樣':place==='office'?({mar:'撰寫新品文案',ops:'安排團隊工作',vid:'編輯影片',mkt:'分析市場資料',fin:'核對帳目',cs:'整理顧客回饋'})[a.role]:t===0?'準備早餐':'在家享用晚餐'
+ let action=place==='park'?'沿著河岸散步':place==='school'?'在學堂讀書':place==='lab'?'調配香水試樣':place==='office'?({mar:'撰寫新品文案',ops:'安排團隊工作',vid:'編輯影片',mkt:'分析市場資料',fin:'核對帳目',cs:'整理顧客回饋'})[a.role]:t===0?'在家迎接新的一天':'在家放鬆'
  return {place,title,action,address}
 }
-function interior(type,night){
- const home=type.startsWith('home'), lab=type==='lab'
- const bottles=Array.from({length:7},(_,i)=>`<g transform="translate(${i*17} 0)"><path fill="#5c473c" d="M3 0h7v9H3z"/><rect y="7" width="13" height="${15+i%3*3}" rx="3" fill="${['#ad6038','#37837b','#cd9643'][i%3]}"/><path stroke="#ffe6b6" stroke-width="5" d="M3 15h7"/></g>`).join('')
- const shelf=lab?bottles:Array.from({length:9},(_,i)=>`<rect x="${i*13}" y="${i%4*3}" width="11" height="${29-i%4*3}" fill="${['#af5740','#f3ce89','#35635a','#719998'][i%4]}"/>`).join('')
- return `<svg viewBox="0 0 760 408" role="group" aria-label="室內生活場景">
- <defs><linearGradient id="light" x2="0" y2="1"><stop stop-color="${night?'#263d56':'#91cad1'}"/><stop offset="1" stop-color="${night?'#956a73':'#ffe7b6'}"/></linearGradient>
- <pattern id="wood" width="128" height="28" patternUnits="userSpaceOnUse"><rect width="128" height="28" fill="#b47a53"/><path stroke="#945e42" d="M0 0H128M0 14H128M18 0v14m60 0v14"/></pattern></defs>
- <rect width="760" height="408" fill="${night?'#cc946e':home?'#edc99e':'#c1d7c7'}"/>
- <path fill="#628779" d="M0 202H760V315H0Z"/><path stroke="#466657" stroke-width="8" d="M0 202H760M0 303H760"/>
- <rect y="308" width="760" height="100" fill="url(#wood)"/>
- <ellipse cx="380" cy="356" rx="294" ry="46" fill="#f1d1a3" stroke="#874839" stroke-width="10"/><ellipse cx="380" cy="356" rx="276" ry="38" fill="none" stroke="#bf8463" stroke-width="3"/>
- <rect x="193" y="22" width="374" height="198" fill="url(#light)" stroke="#fdf0cc" stroke-width="13"/>
- <circle cx="475" cy="64" r="25" fill="#ffe6a2"/>
- <path fill="#6e8890" d="M194 176v-52h36V96h32v41h60V99h43v25h63V97h52v17h48V83h38v106H194Z"/>
- ${night?'<path stroke="#ffde9e" stroke-width="7" stroke-dasharray="8 12" d="M205 152h348M215 168h310"/><path fill="#ffe194" opacity=".2" d="M337 83h86l100 226H237z"/>':''}
- <path fill="#be8257" d="M270 182V92l20-50 20 50v90z"/><circle cx="290" cy="108" r="13" fill="#ffebbc"/><path stroke="#403f39" stroke-width="3" fill="none" d="M290 98v10l7 3"/>
- <path stroke="#528689" stroke-width="37" d="M194 195h372"/><path stroke="#ffe3ab" stroke-dasharray="21 28" d="M198 190h363M202 205h358"/>
- <path stroke="#fff1d0" stroke-width="8" d="M196 126h370M337 22v198m88-198v198"/>
- <path fill="#945935" d="M178 217h404v10H178z"/>
- <g transform="translate(31 50)"><rect width="133" height="128" rx="5" fill="#8b583b"/><path fill="#503c30" d="M7 8h119v50H7zM7 66h119v53H7z"/><g transform="translate(9 28)">${shelf}</g><g transform="translate(9 88)">${shelf}</g></g>
- <path fill="#9c6441" d="M597 52h126v106H597z"/><path fill="#ffdfaa" d="M604 59h112v92H604z"/><circle cx="682" cy="90" r="21" fill="#ef956a"/><path fill="#36685c" d="M604 140l35-39 22 18 22-14 33 30v16H604z"/>
- <path stroke="#4c463e" stroke-width="4" d="M380 0v55"/><path fill="#2d6057" d="M333 83q47-72 94 0Z"/><ellipse cx="380" cy="83" rx="46" ry="7" fill="#ffe59b"/>
- <g transform="translate(695 301)"><path fill="#285846" d="M0 0Q-78-65-34-76Q-11-77 0-25Q-12-124 19-110Q35-100 9-32Q60-92 48-46Q43-30 0 0"/><path fill="#d8845d" d="M-29-9H29L19 35H-19Z"/></g>
- ${home?'<rect x="75" y="223" width="296" height="90" rx="28" fill="#c27655"/><rect x="64" y="267" width="315" height="57" rx="19" fill="#df9866"/><rect x="104" y="238" width="61" height="46" rx="9" fill="#f6cf91"/>':''}
- </svg>`
+let closeUp=true
+function outfit(i,home=false){
+ const a=p[i],kid=!adult(a),column=kid?(a.age<12?0:2)+i%2:i%4
+ return {
+  sheet:kid?'youth':home?'home':'work',
+  center:(kid?[223,662,1112,1543]:[225,669,1113,1561])[column],
+  face:(kid?[215,650,1100,1560]:[227,668,1112,1570])[column],
+  head:kid&&a.age<12?127:0
+ }
 }
-function resident(i,x,y,scale,flip,place){
- const a=p[i],sel=i===focusId,coat=['#ad4c42','#316579','#665187','#357058','#c37d27'][i%5],hair=['#572e22','#372e2c','#242e38','#78472f'][i%4]
- const park=place==='park',lab=place==='lab',home=place.startsWith('home')
- const prop=park?'':lab?'<path fill="#ffefd5" d="M44-78h12v21l16 20H28l16-20z"/><path fill="#d88336" d="M38-48h25l8 11H29z"/><circle cx="52" cy="-55" r="3" fill="#ecb869"/>':home?'<path fill="#fff6ce" d="M34-63h32v26H34z"/><circle cx="67" cy="-51" r="8" fill="none" stroke="#fff6ce" stroke-width="5"/><path class="steam" stroke="#fffdf2" stroke-width="4" fill="none" d="M49-68q-8-10 2-17t2-16"/>':'<path fill="#294641" d="M27-37l9-40h60l-8 40z"/><circle cx="60" cy="-57" r="5" fill="#c9ded2"/>'
- return `<g transform="translate(${x} ${y}) scale(${scale})" class="person" role="button" tabindex="0" aria-label="跟隨 ${name(i)}" onclick="go(0,${i})" onkeydown="if(event.key==='Enter')go(0,${i})">
- <ellipse rx="43" ry="9" fill="#3c302d" opacity=".22"/>
- <g transform="scale(${flip?-1:1} 1)"><path fill="#293d46" d="M-22-64h44l-3 62H5L0-41-5-2H-19Z"/>
- <g class="breathe" style="animation-delay:-${i%4}s"><rect x="-28" y="-113" width="56" height="68" rx="19" fill="${coat}"/><path fill="#ffebc6" d="M-16-110l16 24 16-24Z"/>
- <path stroke="${coat}" stroke-width="16" stroke-linecap="round" d="M-21-96l-10 32"/>
- <circle cx="-31" cy="-59" r="8" fill="#eda974"/>
- <rect x="-28" y="-166" width="62" height="60" rx="26" fill="#f3b886"/>
- <path fill="${hair}" d="M-28-114Q-48-171-4-177Q31-182 38-149Q25-145 10-157Q2-143-17-140L-18-116Z"/>
- ${i%2===0?'<circle cx="-22" cy="-169" r="18" fill="'+hair+'"/>':''}
- <g fill="#332a25"><circle cx="2" cy="-135" r="3"/><circle cx="24" cy="-135" r="3"/></g>
- <path d="M8-121q6 6 12 0" stroke="#903d36" stroke-width="3" fill="none"/>
- <g class="arm"><path stroke="${coat}" stroke-width="17" stroke-linecap="round" d="M19-91l12 21 15-4" fill="none"/><circle cx="47" cy="-74" r="9" fill="#f3b886"/></g></g>
- ${park?'':'<path d="M25-43h76v8H25zM34-35h8v36h-8zM88-35h8v36h-8z" fill="#71432d"/>'+prop}</g>
- <rect class="tag" x="-75" y="-246" width="150" height="44" rx="21" fill="${sel?'#163f37':'#fff7df'}" stroke="#f5d696" stroke-width="3"/>
- <text y="-215" text-anchor="middle" font-size="28" font-weight="bold" fill="${sel?'white':'#213d35'}">${esc(Array.from(a.name).slice(0,8).join(''))}</text></g>`
+function portrait(i){
+ const {sheet,face,head}=outfit(i)
+ return `<svg class="portrait" aria-hidden="true" viewBox="${face-112} ${head-12} 224 224"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg>`
+}
+function resident(i,x,flip,count,home){
+ const {sheet,center,head}=outfit(i,home)
+ const small=p[i].age<12
+ const factor=closeUp ? [1,1,.91,.75][count-1] : .432
+ const size=factor*(small?.78:p[i].age<18?.9:i%2?.99:.95)
+ const height=(887-head)*size,width=394*size
+ const y=closeUp?26+(small?85:i%2?0:30):405-height
+ const label=esc(Array.from(p[i].name).slice(0,9).join(''))
+ return `<g transform="translate(${x} 0)" class="person" role="button" tabindex="0" aria-label="跟隨 ${name(i)}" onclick="go(0,${i})" onkeydown="if(event.key==='Enter')go(0,${i})">
+ ${closeUp?'':'<ellipse cy="403" rx="71" ry="9" fill="#30170e" opacity=".32"/>'}
+ <g transform="scale(${flip?-1:1} 1)">
+ <svg x="${-width/2}" y="${y}" width="${width}" height="${height}" viewBox="${center-197} ${head} 394 ${887-head}" overflow="hidden"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg></g>
+ <rect class="tag" x="-81" y="414" width="162" height="44" rx="22" fill="${i===focusId?'#18524b':'#1a211fed'}" stroke="${i===focusId?'#ffdfaa':'#fff5'}" stroke-width="2"/>
+ <text y="445" text-anchor="middle" fill="#fff8ed" font-family="Georgia,serif" font-size="29">${label}</text></g>`
+}
+function stage(slot,t,visible){
+ const home=slot.place.startsWith('home')
+ const index=home?(t===0?1:0):slot.place==='lab'?1:slot.place==='park'?3:2
+ const positions=closeUp?[[416],[230,602],[144,416,688],[106,313,519,726]]:[[416],[284,548],[166,416,666],[108,313,519,724]]
+ const count=visible.length
+ const body=visible.map((i,j)=>resident(i,positions[count-1][j],j>=count/2,count,home)).reverse().join('')
+ return `<svg viewBox="0 0 832 468" aria-label="${slot.title}" role="group"><image href="./portraits/london.png" width="1672" height="941" x="${index%2?-838:-2}" y="${index>1?-472:-1}"/>${body}</svg>`
 }
 function showLife(){
  lastPhase=phase()
  const t=view<0?lastPhase:view,slot=routine(focusId,t),park=slot.place==='park'
  const group=p.map((a,i)=>i).filter(i=>routine(i,t).place===slot.place&&i!==focusId)
  const visible=[focusId,...group.slice(0,3)]
- const positions=[[380],[245,515],[140,380,620],[95,285,475,665]][visible.length-1]
- $('who').innerHTML=p.map((a,i)=>button(name(i),'go(0,'+i+')',focusId===i)).join('')
+ $('who').innerHTML=p.map((a,i)=>button(portrait(i)+name(i),'go(0,'+i+')',focusId===i)).join('')
  $('times').innerHTML=['現在','早晨','白天','傍晚','晚上'].map((v,i)=>button(v,'view='+(i-1)+';showLife()',view===i-1)).join('')
  $('here').innerHTML='<b>'+slot.title+'</b><small>作息模擬 · '+['早晨','白天','傍晚','晚上'][t]+'</small>'
  $('doing').innerHTML='<b>'+name(focusId)+'</b>　'+slot.action+(group.length?'，同在這裡的有 '+group.map(name).join('、')+'。':'。')
  $('address').innerHTML='住處　'+slot.address+'　·　點名字跟隨居民，切換時段看生活。'
- $('scene').innerHTML=park?$('riverside').innerHTML:interior(slot.place,t===3)
- const svg=$('scene').querySelector('svg')
- if(park)svg.querySelector('#trees').nextElementSibling.classList.add('float')
- svg.insertAdjacentHTML('beforeend',visible.map((i,j)=>resident(i,positions[j],park?289:362,(adult(p[i])?1:.82)*(park?.91:1)*(visible.length===4?.90:1),j>=visible.length/2,slot.place)).join(''))
+ $('scene').innerHTML=stage(slot,t,visible)
+ $('here').innerHTML+=button(closeUp?'看全景':'看近景','closeUp=!closeUp;showLife()')
+
 }
 
 function render(){
