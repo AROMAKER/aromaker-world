@@ -24,13 +24,19 @@ main{min-width:0}#stage{background:#fcfaf3;border-radius:18px;overflow:hidden;bo
 .person{cursor:pointer}.person:is(:focus,:hover) .tag{fill:#945e38}
 @media(max-width:620px){#who button{flex-direction:column;padding:6px 9px;gap:4px;font-size:15px}#who .portrait{width:49px;height:49px}#who{gap:5px}#here{gap:4px}#here small{font-size:11px}#here button{padding:4px 7px}}
 @media(max-width:540px){header{padding:12px 0}#times button,#who button{padding:6px 8px;font-size:13px}#here,#life{padding:11px}#here b{font-size:16px}#here small{font-size:12px}#mode{font-size:12px}nav{margin:10px 0}h1{font-size:24px}}
+#looks{padding:10px 12px;background:#f5efe3;border-bottom:1px solid #ded7c8}
+#looks .row{margin:0 0 7px;font-size:14px;gap:4px}
+#looks button{padding:7px 2px;font-size:14px}
+#looks .row button{font-size:13px;padding:5px 8px}
+#looks .styles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+@media(max-width:640px){#looks .styles{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 <header><strong>AROMAKER</strong><small>G E N E S I S　 /　倫敦部落</small></header>
 <div class="row" style="margin-top:14px"><small id="mode"></small><a id="switch" href="/tribe" style="color:#24564c">前往雲端部落</a></div>
 <nav><div><small id="stats"></small><h1>泰晤士河畔</h1></div><div><button id="play">▷ 自動生活</button> <button onclick="advance(1)">過一天</button> <button class="on" onclick="advance(7)">＋ 一週</button></div></nav>
 <div class="grid"><main><div id="who" aria-label="選擇要跟隨的居民"></div>
 <div id="stage"><div id="here"></div><div id="scene"></div>
-<div id="life"><p id="doing"></p><small id="address"></small><div id="times"></div></div></div>
+<div id="looks" aria-label="人物造型"></div><div id="life"><p id="doing"></p><small id="address"></small><div id="times"></div></div></div>
 
 <div id="tabs"></div><section id="panel"></section></main><aside><h2>部落日誌</h2><p><small>居民的相遇、選擇與共同回憶</small></p><div id="feed"></div><div id="people"></div></aside></div>
 <footer id="status">本機規則模擬 · 30 天為一個模擬年 · 只在頁面開啟時運作 · 自動儲存在此瀏覽器</footer>
@@ -208,31 +214,61 @@ function routine(i,t){
  return {place,title,action,address}
 }
 let closeUp=true
+const styles={auto:'隨作息',work:'倫敦時裝',home:'溫柔居家',street:'日系街頭',royal:'奇幻宮廷',doll:'針織公仔'}
+const lookKey=key+'-looks-'+(cloud?'cloud':'local')
+let looks={}
+try{looks=JSON.parse(localStorage.getItem(lookKey))||{}}catch{}
+const lookId=i=>i+'-'+p[i].name
+const validLook=v=>Object.hasOwn(styles,v)
+const preview=sceneLink.get('look')
+if(preview==='mix'||validLook(preview)){
+ looks={}
+ p.forEach((a,i)=>{if(adult(a))looks[lookId(i)]=preview==='mix'?['royal','work','street','doll'][i%4]:preview})
+}
+function chosen(i){
+ const v=looks[lookId(i)]
+ return validLook(v)?v:'auto'
+}
+function dress(v,all=false){
+ const style=v==='all'?chosen(focusId):v
+ if(!validLook(style))return
+ p.forEach((a,i)=>{if(adult(a)&&(all||i===focusId))looks[lookId(i)]=style})
+ try{localStorage.setItem(lookKey,JSON.stringify(looks))}catch{}
+ if(sceneLink.has('look')){
+  sceneLink.delete('look')
+  history.replaceState(null,'',location.pathname+'?'+sceneLink+location.hash)
+ }
+ showLife()
+}
+function wardrobe(i){
+ if(!adult(p[i]))return '<small>成長期 · 依年齡穿搭</small>'
+ const controls=Object.entries(styles).map(([id,title])=>button(title,"dress('"+id+"')",chosen(i)===id)).join('')
+ return '<div class="row"><b>'+name(i)+' 的造型</b>'+button('套用至全體成人',"dress('all',true)")+'</div><div class="styles">'+controls+'</div>'
+}
 function outfit(i,home=false){
  const a=p[i],kid=!adult(a),column=kid?(a.age<12?0:2)+i%2:i%4
- return {
-  sheet:kid?'youth':home?'home':'work',
-  center:(kid?[223,662,1112,1543]:[225,669,1113,1561])[column],
-  face:(kid?[215,650,1100,1560]:[227,668,1112,1570])[column],
-  head:kid&&a.age<12?127:0
- }
+ const sheet=kid?'youth':chosen(i)==='auto'?(home?'home':'work'):chosen(i)
+ const center=({youth:[223,662,1112,1543],royal:[221,653,1084,1547],street:[216,658,1100,1545],doll:[215,659,1111,1550]}[sheet]||[225,669,1113,1561])[column]
+ const face=({youth:[215,650,1100,1560],royal:[221,663,1101,1534],street:[228,652,1105,1545],doll:[215,650,1102,1540]}[sheet]||[227,668,1112,1570])[column]
+ return {sheet,center,face,head:kid&&a.age<12?127:0,span:sheet==='royal'?422:394}
 }
-function portrait(i){
- const {sheet,face,head}=outfit(i)
- return `<svg class="portrait" aria-hidden="true" viewBox="${face-112} ${head-12} 224 224"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg>`
+function portrait(i,home){
+ const {sheet,face,head}=outfit(i,home)
+ const side=sheet==='doll'?344:224
+ return `<svg class="portrait" aria-hidden="true" viewBox="${face-side/2} ${head-12} ${side} ${side}"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg>`
 }
 function resident(i,x,flip,count,home){
- const {sheet,center,head}=outfit(i,home)
+ const {sheet,center,head,span}=outfit(i,home)
  const small=p[i].age<12
- const factor=closeUp ? [1,1,.91,.75][count-1] : .432
+ const factor=closeUp ? (sheet==='doll'?[.85,.81,.71,.56]:[1,1,.91,.75])[count-1] : .432
  const size=factor*(small?.78:p[i].age<18?.9:i%2?.99:.95)
- const height=(887-head)*size,width=394*size
+ const height=(887-head)*size,width=span*size
  const y=closeUp?26+(small?85:i%2?0:30):405-height
  const label=esc(Array.from(p[i].name).slice(0,9).join(''))
  return `<g transform="translate(${x} 0)" class="person" role="button" tabindex="0" aria-label="跟隨 ${name(i)}" onclick="go(0,${i})" onkeydown="if(event.key==='Enter')go(0,${i})">
  ${closeUp?'':'<ellipse cy="403" rx="71" ry="9" fill="#30170e" opacity=".32"/>'}
  <g transform="scale(${flip?-1:1} 1)">
- <svg x="${-width/2}" y="${y}" width="${width}" height="${height}" viewBox="${center-197} ${head} 394 ${887-head}" overflow="hidden"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg></g>
+ <svg x="${-width/2}" y="${y}" width="${width}" height="${height}" viewBox="${center-span/2} ${head} ${span} ${887-head}" overflow="hidden"><image href="./portraits/${sheet}.png" width="1774" height="887"/></svg></g>
  <rect class="tag" x="-81" y="414" width="162" height="44" rx="22" fill="${i===focusId?'#18524b':'#1a211fed'}" stroke="${i===focusId?'#ffdfaa':'#fff5'}" stroke-width="2"/>
  <text y="445" text-anchor="middle" fill="#fff8ed" font-family="Georgia,serif" font-size="29">${label}</text></g>`
 }
@@ -249,7 +285,8 @@ function showLife(){
  const t=view<0?lastPhase:view,slot=routine(focusId,t),park=slot.place==='park'
  const group=p.map((a,i)=>i).filter(i=>routine(i,t).place===slot.place&&i!==focusId)
  const visible=[focusId,...group.slice(0,3)]
- $('who').innerHTML=p.map((a,i)=>button(portrait(i)+name(i),'go(0,'+i+')',focusId===i)).join('')
+ $('who').innerHTML=p.map((a,i)=>button(portrait(i,routine(i,t).place.startsWith('home'))+name(i),'go(0,'+i+')',focusId===i)).join('')
+ $('looks').innerHTML=wardrobe(focusId)
  $('times').innerHTML=['現在','早晨','白天','傍晚','晚上'].map((v,i)=>button(v,'view='+(i-1)+';showLife()',view===i-1)).join('')
  $('here').innerHTML='<b>'+slot.title+'</b><small>作息模擬 · '+['早晨','白天','傍晚','晚上'][t]+'</small>'
  $('doing').innerHTML='<b>'+name(focusId)+'</b>　'+slot.action+(group.length?'，同在這裡的有 '+group.map(name).join('、')+'。':'。')
